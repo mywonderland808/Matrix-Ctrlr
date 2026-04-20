@@ -1,5 +1,5 @@
 
-#include "midi.h"
+#include "Midi.h"
 #include "din.h"
 #include "chaosmatrix.h"
 #include "device.h"
@@ -302,7 +302,7 @@ void MIDI_EnterRemoteEditMode(unsigned char interface)
 /////////////////////////////////////////////////////////////////////////////
 void MIDI_BankRequest(unsigned char interface, unsigned char bank_req)
 {
-  static byte sysex_setbank[] = { 0xf0, 0x10, 0x06, 0x0a, bank_req, 0xF7};
+  byte sysex_setbank[] = { 0xf0, 0x10, 0x06, 0x0a, bank_req, 0xF7};
   static byte sysex_request[] = { 0xf0, 0x10, 0x06, 0x04, 0x00, 0x00, 0xF7};
   static byte sysex_delock[] = { 0xf0, 0x10, 0x06, 0x0c, 0xF7};
 

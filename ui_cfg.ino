@@ -4,13 +4,13 @@
 #include "din.h"
 #include "lcd.h"
 #include "memo.h"
-#include "midi.h"
+#include "Midi.h"
 #include "ui_matrix.h"
 #include "device.h"
 #include "define.h"
 #include "ui_filter.h"
 #include "oner.h"
-#include "uclock.h"
+#include <uClock.h>
 
 ////////// Vibrato waveform /////////////////////////////////////////////////////////
 const char VIB_Waves_Name0[] PROGMEM = {"TRI"};
@@ -572,13 +572,13 @@ void UI_Handle_Cfg()
       if (SoftPanel.EditButton == Edit1) {
         SetEncoderValue(&GlobalParameters[1], 63);
       }
-      if (SoftPanel.EditButton == Edit2) {
+      else if (SoftPanel.EditButton == Edit2) {
         SetEncoderValue(&GlobalParameters[2], 2);
       }
-      if (SoftPanel.EditButton == Edit3) {
+      else if (SoftPanel.EditButton == Edit3) {
         SetEncoderValue(&GlobalParameters[3], 63);
       }
-      if (SoftPanel.EditButton == Edit4) {
+      else if (SoftPanel.EditButton == Edit4) {
         SetEncoderValue(&GlobalParameters[4], 5); // same as for LFO : Tri DnSaw, UpSaw, Sqr, Rnd, noise
       }
       else return;
@@ -632,13 +632,13 @@ void UI_Handle_Cfg()
       if (SoftPanel.EditButton == Edit1) {
         SetEncoderValue(&GlobalParameters[5], 63);
       }
-      if (SoftPanel.EditButton == Edit2) {
+      else if (SoftPanel.EditButton == Edit2) {
         SetEncoderValue(&GlobalParameters[6], 2);
       }
-      if (SoftPanel.EditButton == Edit3) {
+      else if (SoftPanel.EditButton == Edit3) {
         SetEncoderValue(&GlobalParameters[7], 63);
       }
-      if (SoftPanel.EditButton == Edit4) {
+      else if (SoftPanel.EditButton == Edit4) {
         SetEncoderValue(&GlobalParameters[164], 24);
       }
       else return;

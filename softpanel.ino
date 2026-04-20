@@ -2,7 +2,7 @@
 #include "lcd.h"
 #include "din.h"
 #include "chaosmatrix.h"
-#include "midi.h"
+#include "Midi.h"
 #include "softpanel.h"
 #include "memo.h"
 #include "EEPROM.h"
@@ -424,7 +424,7 @@ char SetEncoder7Signed(unsigned char *value)
     *value = 0;
     return 1;
   }
-  else if (*value == 127 && SoftPanel.EncoderValue - 1 )
+  else if (*value == 127 && SoftPanel.EncoderValue == -1 )
   {
     *value += SoftPanel.EncoderValue;
     return 1;

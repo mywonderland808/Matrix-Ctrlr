@@ -536,7 +536,12 @@ void HandleControlChange(byte channel, byte controlNumber, byte value)
         break;
 
       case 94: // GliGli Unison Detune
-        UnisonDetune[channel + MIDI_CHANNEL - 1] = value;
+      {
+        int unison_index = (int)channel - (int)MIDI_CHANNEL;
+        if (unison_index >= 0 && unison_index < 4) {
+          UnisonDetune[unison_index] = value;
+        }
+      }
         // transmit stuff
         if (channel == MIDI_CHANNEL + 0)
           MIDI1.sendControlChange(94, value, channel);
@@ -618,12 +623,13 @@ void HandleProgramChange(byte channel, byte program)
 {
   MIDI_Incoming = true;
 
-  if ((channel >= MIDI_CHANNEL) && (channel <= MIDI_CHANNEL + 4) && (program < 100))
+  if ((channel >= MIDI_CHANNEL) && (channel <= MIDI_CHANNEL + 3) && (program < 100))
   {
+    unsigned char deviceIndex = channel - MIDI_CHANNEL;
     //if you want to display stuff received :
     // // device = channel + 0x09; /// pas bon P.M bug M1000 26.2.17
-    device = channel + MATRIX_DEVICE_A - MIDI_CHANNEL;
-    uPatch[channel + MATRIX_DEVICE_A - MIDI_CHANNEL] = program;
+    device = MATRIX_DEVICE_A + deviceIndex;
+    uPatch[device] = program;
     Show_Selected_Device(device);
     //INTERFACE_SERIAL = channel;
 
@@ -879,6 +885,9 @@ void HandleSystemExclusive(byte *sysex, unsigned int length)
 ////////////////////////////////////////////////////////
 unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
 {
+  if (length < 4)
+    return 0;
+
   if ((sysex[1] == 0x10) && (sysex[2] == 0x06)) // for matrix synths and Matrix Ctrlr units
   {
     switch (length)
@@ -898,7 +907,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           SendEditBuffer( device, INTERFACE_SERIAL3);
         }
         // parameter sysex
-        if (sysex[3] = 0x06)
+        if (sysex[3] == 0x06)
         {
           // get parameter and its value -> sysex[4] & sysex[5]
           // update editbuffer & UI (dout) of the selected device,
@@ -1251,7 +1260,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           return 8;
         }
 
-        else if (sysex[3] == 0x0f && sysex[4] == 0x01) // echo on all midi outputs
+        else if (sysex[3] == 0x0f && sysex[4] == 0x02) // echo on all midi outputs
         {
           MIDI_Rcv_Diagnostics(INTERFACE_SERIAL3, sysex[5], sysex[6]);
           MIDI_Rcv_Diagnostics(INTERFACE_SERIAL1, sysex[5], sysex[6]);

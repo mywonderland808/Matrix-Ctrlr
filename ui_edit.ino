@@ -3,7 +3,7 @@
 #include "softpanel.h"
 #include "lcd.h"
 #include "din.h"
-#include "midi.h"
+#include "Midi.h"
 //#include "patchnames.h"
 #include "memo.h"
 #include "ui_patch.h"
@@ -231,6 +231,9 @@ void UI_Handle_Edit(void)
   }
   else if (SoftPanel.Page == SOFT_PAGE2) //////////////////////////////////////////////////////////////////  PAGE 2 /////////
   {
+    if (curseur > 7)
+      curseur = 0;
+
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
@@ -239,7 +242,10 @@ void UI_Handle_Edit(void)
         break;
 
       case SOFT_EDIT_1: // "<-"
-        --curseur;
+        if (curseur == 0)
+          curseur = 7;
+        else
+          --curseur;
         break;
 
       case SOFT_EDIT_5: // "->"
@@ -268,6 +274,8 @@ void UI_Handle_Edit(void)
 
     // encoder
     curseur += encoderClic;
+    if (curseur > 7)
+      curseur = 0;
 
     // cursor 0 .. 8 : set name of the patch
     if (EditBuffer[device][curseur] >= 90) // limit letters to human readable range (cf ASCII table)
@@ -276,8 +284,6 @@ void UI_Handle_Edit(void)
       EditBuffer[device][curseur] = 32;
 
     EditBuffer[device][curseur] += SoftPanel.EncoderValue;
-    if (curseur > 7)
-      curseur = 0;
 
     lcd.setCursor(8 + curseur, 1);
     lcd.blink();
