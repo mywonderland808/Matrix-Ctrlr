@@ -300,6 +300,12 @@ enum PanelMode_t getpanelmode()
 {
   enum PanelMode_t mode = SoftPanel.Mode; // default
   unsigned char menu_select = 0;
+  unsigned char allow_submenu_shortcuts = 0;
+
+  // Submenu shortcuts must only be active from Edit root context.
+  // In all other modes, these shared keys are local SOFT_EDIT controls.
+  if (SoftPanel.Mode == Edit && SoftPanel.Page == SOFT_PAGE1)
+    allow_submenu_shortcuts = 1;
 
   switch (SoftPanel.Button)
   {
@@ -323,30 +329,46 @@ enum PanelMode_t getpanelmode()
       menu_select = 1;
       break;
 
-    // Edit submenus are directly reachable from anywhere.
+    // Edit submenus are directly reachable from navigation modes.
+    // In submenu edit modes, these keys must remain SOFT_EDIT_1..5.
     case DIN_OSCILLATORS:
-      mode = Oscillators;
-      menu_select = 1;
+      if (allow_submenu_shortcuts)
+      {
+        mode = Oscillators;
+        menu_select = 1;
+      }
       break;
 
     case DIN_FILTER:
-      mode = Filter;
-      menu_select = 1;
+      if (allow_submenu_shortcuts)
+      {
+        mode = Filter;
+        menu_select = 1;
+      }
       break;
 
     case DIN_ENVELOPES:
-      mode = Envelopes;
-      menu_select = 1;
+      if (allow_submenu_shortcuts)
+      {
+        mode = Envelopes;
+        menu_select = 1;
+      }
       break;
 
     case DIN_KEYBOARD:
-      mode = Keyboard;
-      menu_select = 1;
+      if (allow_submenu_shortcuts)
+      {
+        mode = Keyboard;
+        menu_select = 1;
+      }
       break;
 
     case DIN_MATRIX:
-      mode = Matrix;
-      menu_select = 1;
+      if (allow_submenu_shortcuts)
+      {
+        mode = Matrix;
+        menu_select = 1;
+      }
       break;
 
     default:

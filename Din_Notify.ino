@@ -287,7 +287,8 @@ void DIN_NotifyChange(void)
       }
       else if ((din_pin_value == 0) && (DIN_ConfigMap[din_pin].group == BUTGRP_SHIFT))
       {
-        Shift = 0; // reset Shift to zero
+        if (din_pin == DIN_SHIFT)
+          Shift = 0; // reset Shift to zero only when Shift button is released
 #if DEBUG_din
 
         Serial.print("Shift="); Serial.println(Shift);
