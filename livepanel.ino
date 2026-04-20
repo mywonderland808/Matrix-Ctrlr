@@ -427,12 +427,13 @@ void LivePanel_HandleAin(unsigned char pin , unsigned char pin_value)
     //app_flags.Display_Pot_Req = 1;
   }
 
-  // filter sustain is bugged, handle it here, and return
-  if ((pin == POT_FILTER_SUSTAIN) && (Alt == 0)) // create bug on ENV3 AMP
+  // Filter sustain on Matrix-1000 has legacy side-effects on ENV3 AMP.
+  // Keep this dedicated path to optionally force a full-buffer resend.
+  if ((pin == POT_FILTER_SUSTAIN) && (Alt == 0))
   {
     if (FilterSustainMode == FILTER_ENV_MODE_HACKED)
     {
-      MIDI_SendSustainBuffer(value); // send the whole editbuffer with new param updated (HACK)
+      MIDI_SendSustainBuffer(value); // explicit workaround mode
     }
     else
     {

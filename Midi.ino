@@ -119,13 +119,13 @@ void MIDI_SendPatchNumber(unsigned char interface, unsigned char bank, unsigned 
 
 #if SOFTSERIAL_ENABLED
     case INTERFACE_SERIAL4:
-      MIDI4.sendControlChange (0x20, bank, MIDI_CHANNEL + 2);
+      MIDI4.sendControlChange (0x00, bank, MIDI_CHANNEL + 2);
       MIDI4.sendControlChange (0x20, 0, MIDI_CHANNEL + 2);
       MIDI4.sendProgramChange(program, MIDI_CHANNEL + 2);
       break;
 
     case INTERFACE_SERIAL5:
-      MIDI5.sendControlChange (0x20, bank, MIDI_CHANNEL + 3);
+      MIDI5.sendControlChange (0x00, bank, MIDI_CHANNEL + 3);
       MIDI5.sendControlChange (0x20, 0, MIDI_CHANNEL + 3);
       MIDI5.sendProgramChange(program, MIDI_CHANNEL + 3);
       break;
@@ -347,8 +347,12 @@ void MIDI_BankRequest(unsigned char interface, unsigned char bank_req)
 /////////////////////////////////////////////////////////////////////////////
 void MIDI_SendVoiceParam(unsigned char interface, unsigned char param, unsigned char value, bool midiThru)
 {
-  static unsigned char lastparam;
-  static unsigned char lastvalue;
+  static unsigned char lastparam[6];
+  static unsigned char lastvalue[6];
+  static unsigned char has_last_value[6];
+  unsigned char iface_idx = interface;
+  if (iface_idx > 5)
+    iface_idx = 0;
 
   byte sysex[] = { 0xf0, 0x10, 0x06, 0x06, 0, 0, 0xf7 };
 
@@ -356,7 +360,7 @@ void MIDI_SendVoiceParam(unsigned char interface, unsigned char param, unsigned 
   sysex[5] = value;
 
   // don't send the same message twice in a row
-  if (param != lastparam || value != lastvalue)
+  if (!has_last_value[iface_idx] || param != lastparam[iface_idx] || value != lastvalue[iface_idx])
   {
     //    //update_EditBuffer(device, param, value);
     //    switch (interface)
@@ -489,8 +493,9 @@ void MIDI_SendVoiceParam(unsigned char interface, unsigned char param, unsigned 
     }
 
   }
-  lastparam = param;
-  lastvalue = value;
+  lastparam[iface_idx] = param;
+  lastvalue[iface_idx] = value;
+  has_last_value[iface_idx] = 1;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -607,8 +612,9 @@ void MIDI_HandleMatrixModTransmitDelay(unsigned char interface)
   {
     if (matrix_modele == MATRIX_6)
     {
-      // MIDI_EnterRemoteEditMode(interface);
-      SendEditBuffer(device, interface); // BUG of M6 : can't handle those sysex modmatrix messages :( #hack
+      // Matrix-6 cannot reliably consume mod-matrix SysEx edits.
+      // Keep full EditBuffer resend as compatibility fallback.
+      SendEditBuffer(device, interface);
     }
     else
     {

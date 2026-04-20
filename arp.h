@@ -4,6 +4,7 @@
 // STANDALONE ARPEGGIATOR
 #define EXT_MIDI_TRIG 0x0f // = channel 16, whatever is the event
 #define EXT_CV_TRIG 0x01 // trig for the arp and seq on jack J1 (+5V DC 1 ms pulse)
+#define ARP_MAX_NOTES 8
 
 extern byte mClock; // clock tick
 extern unsigned int ui_aSpeed;

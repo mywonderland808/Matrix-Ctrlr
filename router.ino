@@ -68,7 +68,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
 
     if (SetAB)
     {
-      if ((pitch > aSplit) && router_arp_tag && (arpN - 1 < 7)) // ARP
+      if ((pitch > aSplit) && router_arp_tag && (arpN < ARP_MAX_NOTES)) // ARP
       {
         // send to arp buffer
         Update_Arp(pitch, velocity, channel, 0);
@@ -122,7 +122,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
     }
     else
     {
-      if ((pitch <= aSplit) && (router_arp_tag) && (arpN - 1 < 7)) // ARP
+      if ((pitch <= aSplit) && (router_arp_tag) && (arpN < ARP_MAX_NOTES)) // ARP
       {
         // send to arp buffer
         Update_Arp(pitch, velocity, channel, 0);
@@ -270,7 +270,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
       if (SetAB)
       {
         // ARPEGIO
-        if ((pitch > aSplit) && (router_arp_tag) && (arpN < 7 - 1)) // was only 'if(active_arp)'
+        if ((pitch > aSplit) && (router_arp_tag) && (arpN < ARP_MAX_NOTES)) // was only 'if(active_arp)'
         {
           Update_Arp(pitch, velocity, channel, 1);
           Play_Arp(pitch, velocity, channel, 1);
@@ -333,7 +333,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
       else
       {
         // ARPEGIO
-        if ((pitch <= aSplit) && (router_arp_tag) && (arpN < 7 - 1)) // was only 'if(active_arp)'
+        if ((pitch <= aSplit) && (router_arp_tag) && (arpN < ARP_MAX_NOTES)) // was only 'if(active_arp)'
         {
           Update_Arp(pitch, velocity, channel, 1);
           Play_Arp(pitch, velocity, channel, 1);
@@ -1170,34 +1170,85 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
         {
           SR.Led_Pin_Write(DOUT_CFG, 1);
 
+          // Clamp received values before persisting to avoid invalid runtime/EEPROM state.
+          unsigned char rx_midi_channel = sysex[4];
+          if (rx_midi_channel < 1 || rx_midi_channel > 16) rx_midi_channel = 1;
+
+          unsigned char rx_filter_sustain_mode = sysex[5];
+          if (rx_filter_sustain_mode > FILTER_ENV_MODE_HACKED) rx_filter_sustain_mode = FILTER_ENV_MODE_HACKED;
+
+          unsigned char rx_bank_a = sysex[6];
+          unsigned char rx_patch_a = sysex[7];
+          unsigned char rx_bank_b = sysex[8];
+          unsigned char rx_patch_b = sysex[9];
+          unsigned char rx_bank_c = sysex[10];
+          unsigned char rx_patch_c = sysex[11];
+          unsigned char rx_bank_d = sysex[12];
+          unsigned char rx_patch_d = sysex[13];
+          if (rx_bank_a > uBANK_MAX) rx_bank_a = uBANK_MAX;
+          if (rx_patch_a > uPATCH_MAX) rx_patch_a = uPATCH_MAX;
+          if (rx_bank_b > uBANK_MAX) rx_bank_b = uBANK_MAX;
+          if (rx_patch_b > uPATCH_MAX) rx_patch_b = uPATCH_MAX;
+          if (rx_bank_c > uBANK_MAX) rx_bank_c = uBANK_MAX;
+          if (rx_patch_c > uPATCH_MAX) rx_patch_c = uPATCH_MAX;
+          if (rx_bank_d > uBANK_MAX) rx_bank_d = uBANK_MAX;
+          if (rx_patch_d > uPATCH_MAX) rx_patch_d = uPATCH_MAX;
+
+          unsigned char rx_device = sysex[14];
+          if (rx_device > MATRIX_DEVICE_D) rx_device = MATRIX_DEVICE_A;
+
+          unsigned char rx_model_a = sysex[15] ? 1 : 0;
+          unsigned char rx_model_b = sysex[16] ? 1 : 0;
+          unsigned char rx_model_c = sysex[17] ? 1 : 0;
+          unsigned char rx_model_d = sysex[18] ? 1 : 0;
+          unsigned char rx_encoder_inverted = sysex[19] ? 1 : 0;
+          unsigned char rx_mthru_xcc = sysex[20] ? 1 : 0;
+
+          unsigned char rx_zone[4][5];
+          for (unsigned char i = 0; i < 4; ++i)
+          {
+            for (unsigned char j = 0; j < 5; ++j)
+            {
+              rx_zone[i][j] = sysex[22 + 5 * i + j];
+            }
+            if (rx_zone[i][0] < 1 || rx_zone[i][0] > 16) rx_zone[i][0] = ZONE[i][0];
+            if (rx_zone[i][1] > 127) rx_zone[i][1] = ZONE[i][1];
+            if (rx_zone[i][2] > 5) rx_zone[i][2] = ZONE[i][2];
+            if (rx_zone[i][3] > 127) rx_zone[i][3] = ZONE[i][3];
+            if (rx_zone[i][4] < 1 || rx_zone[i][4] > 16) rx_zone[i][4] = ZONE[i][4];
+          }
+
+          unsigned char rx_z_active = sysex[42] ? 1 : 0;
+          unsigned char rx_local_control = sysex[43] ? 1 : 0;
+
           // update system cfg parameters in RAM
-          MIDI_CHANNEL = sysex[4];
-          FilterSustainMode = sysex[5];
-          uBank[MATRIX_DEVICE_A] = sysex[6];
-          uPatch[MATRIX_DEVICE_A] = sysex[7];
-          uBank[MATRIX_DEVICE_B] = sysex[8];
-          uPatch[MATRIX_DEVICE_B] = sysex[9];
-          uBank[MATRIX_DEVICE_C] = sysex[10];
-          uPatch[MATRIX_DEVICE_C] = sysex[11];
-          uBank[MATRIX_DEVICE_D] = sysex[12];
-          uPatch[MATRIX_DEVICE_D] = sysex[13];
-          device = sysex[14];
-          matrix_model_A = sysex[15];
-          matrix_model_B = sysex[16];
-          matrix_model_C = sysex[17];
-          matrix_model_D = sysex[18];
-          encoder_inverted = sysex[19];
-          mThru_XCc = sysex[20];
+          MIDI_CHANNEL = rx_midi_channel;
+          FilterSustainMode = rx_filter_sustain_mode;
+          uBank[MATRIX_DEVICE_A] = rx_bank_a;
+          uPatch[MATRIX_DEVICE_A] = rx_patch_a;
+          uBank[MATRIX_DEVICE_B] = rx_bank_b;
+          uPatch[MATRIX_DEVICE_B] = rx_patch_b;
+          uBank[MATRIX_DEVICE_C] = rx_bank_c;
+          uPatch[MATRIX_DEVICE_C] = rx_patch_c;
+          uBank[MATRIX_DEVICE_D] = rx_bank_d;
+          uPatch[MATRIX_DEVICE_D] = rx_patch_d;
+          device = rx_device;
+          matrix_model_A = rx_model_a;
+          matrix_model_B = rx_model_b;
+          matrix_model_C = rx_model_c;
+          matrix_model_D = rx_model_d;
+          encoder_inverted = rx_encoder_inverted;
+          mThru_XCc = rx_mthru_xcc;
           // dummy sysex[21] EEPROM.read(EEPROM_EXTCLOCK) -> not used
           for (unsigned char i = 0; i < 4; ++i)
           {
             for (unsigned char j = 0; j < 5; ++j)
             {
-              ZONE[i][j] = sysex[22 + 5 * i + j];
+              ZONE[i][j] = rx_zone[i][j];
             }
           }
-          zActive = sysex[42];
-          localControl = sysex[43];
+          zActive = rx_z_active;
+          localControl = rx_local_control;
 
 #if DEBUG_sysexhandler
           Serial.println(F("SystemCfg msg received "));

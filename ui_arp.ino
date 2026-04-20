@@ -970,7 +970,7 @@ void UI_Handle_Arp()
 
       case Edit2:
         DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 1);
-        SetEncoderValueARP(&arp_div_index, 127);
+        SetEncoderValueARP(&arp_div_index, 13);
         break;
 
       case Edit3:
@@ -1203,10 +1203,8 @@ void UI_Handle_Arp()
 ///////////////////////////////////////////////////////////////////////////////////
 void ui_aSpeedGateGrooveLimits()
 {
+  if (arp_div_index > 13) arp_div_index = 13;
   ui_aSpeed = arp_div[arp_div_index];
-
-  if (arp_div_index > 254) arp_div_index = 254;
-  if (arp_div_index == 255) arp_div_index = 0;
 
 #if DEBUG_ARP
   Serial.println(F("ui_aSpeedGateGrooveLimits() happened"));
@@ -1250,10 +1248,8 @@ char SetEncoderValueARP(unsigned char *value, unsigned char max)
     //    if (Shift)
     //      *value = *value + 9;
 
+    if (arp_div_index > 13) arp_div_index = 13;
     ui_aSpeed = arp_div[arp_div_index];
-
-    if (arp_div_index < 1) arp_div_index = 1;
-    if (arp_div_index > 254) arp_div_index = 254;
 
     return 1;
   }
@@ -1271,10 +1267,9 @@ int SetEncoderValue2ARP(unsigned int *value, unsigned int max)
   {
     *value += SoftPanel.EncoderValue;
 
-    ui_aSpeed = arp_div[arp_div_index];
-
     if (arp_div_index > 13) arp_div_index = 0;
     if (arp_div_index == 255) arp_div_index = 13;
+    ui_aSpeed = arp_div[arp_div_index];
 
     return 1;
   }

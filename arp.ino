@@ -314,94 +314,85 @@ void Active_Arp(unsigned char state)
 /////////////////////////////////////////////////////////////////////////////////////
 void Update_Arp(unsigned char pitch, unsigned char velocity, unsigned char channel, unsigned char type)
 {
-  if (arpN < 7) // limit the quantity of notes in the Chord
+  // updating the notestack
+  switch (type)
   {
+    case 0: // noteOff
+      // if hold (arp) is active and keys released, don't forward event to aChord
+      if (ui_aHold)
+      {
+        // feed the arp latch  buffer to release notes later, and return
+        Feed_aChordLatch(pitch, velocity, channel);
+        return;
+      }
 
-    // updating the notestack
-    switch (type)
-    {
-      case 0: // noteOff
-        // if hold (arp) is active and keys released, don't forward event to aChord
-        if (ui_aHold)
+      // remove element from aChord
+      for (unsigned char i = 0; i < arpN; i++) // we compare all the pitch of the arp to the pitch of the Note Off in order to find which to remove
+      {
+        if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
         {
-          // feed the arp latch  buffer to release notes later, and return
-          Feed_aChordLatch(pitch, velocity, channel);
+          for (unsigned char j = i; (j + 1) < arpN; j++)
+          {
+            aChord [j][0] = aChord [j + 1][0];
+            aChord [j][1] = aChord [j + 1][1];
+          }
+          // decrease length
+          --arpN; // "there are null elements in the chord (arpN = 0)"
+          if (arpN == 255) arpN = 0;
+          break; // return;
+        }
+      }
+      break;
+
+    case 1: // noteOn
+      for (unsigned char i = 0; i < arpN; i++)
+      {
+        if (pitch == aChord[i][0])
+        {
+          aChord[i][0] = pitch; // overwrite Note already here
+          aChord[i][1] = velocity;
+          // don't increment chord length,
+          // don't change order,
+          // quit
           return;
         }
-        else
-        {
-          // remove element from aChord
-          for (unsigned char i = 0; i <= arpN; i++) // we compare all the pitch of the arp to the pitch of the Note Off in order to find which to remove
-          {
-            if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
-            {
-              for (unsigned char j = i; j <= arpN; j++)
-              {
-                aChord [j][0] = aChord [j + 1][0];
-                aChord [j][1] = aChord [j + 1][1];
-              }
-              // decrease length
-              --arpN; // "there are null elements in the chord (arpN = 0)"
-              if (arpN == 255) arpN = 0;
-              break; // return;
-            }
-          }
-        }
-        break;
+      }
+      if (arpN < ARP_MAX_NOTES) // limit the quantity of notes in the chord buffer
+      {
+        // there is one more element in the Chord
+        aChord[arpN][0] = pitch;
+        aChord[arpN][1] = velocity;
+        ++arpN; // "there are arpN elements in the chord (at least one, i.e arpN=1)
+      }
+      break;
 
-      case 1: // noteOn
-        for (unsigned char i = 0; i <= arpN; i++)
+    case 3: // HOLD Notes released (act like notesOff events)
+      // remove element from aChord
+      for (unsigned char i = 0; i < arpN; i++) // we compare all the pitch of the arp to the pitch of the Note Off in order to find which to remove
+      {
+        if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
         {
-          if (pitch == aChord[i][0])
+          for (unsigned char j = i; (j + 1) < arpN; j++)
           {
-            aChord[i][0] = pitch; // overwrite Note already here
-            aChord[i][1] = velocity;
-            // don't increment chord length,
-            // don't change order,
-            // quit
-            return;
+            aChord [j][0] = aChord [j + 1][0];
+            aChord [j][1] = aChord [j + 1][1];
           }
-          else
-          {
-            // there is one more element in the Chord
-            aChord[arpN][0] = pitch;
-            aChord[arpN][1] = velocity;
-            ++arpN; // "there are arpN elements in the chord (at least one, i.e arpN=1)
-            break; // on se casse
-          }
+          // decrease length
+          --arpN; // "there are null elements in the chord (arpN = 0)"
+          //if (arpN < 0) arpN = 0; <- arduino_modified_sketch_701809/arp.ino:388:22: warning: comparison is always false due to limited range of data type [-Wtype-limits]
+          if (arpN == 255) arpN = 0;
+          break; // return;
         }
-        break;
+      }
+      break;
 
-      case 3: // HOLD Notes released (act like notesOff events)
-        // remove element from aChord
-        for (unsigned char i = 0; i <= arpN; i++) // we compare all the pitch of the arp to the pitch of the Note Off in order to find which to remove
-        {
-          if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
-          {
-            for (unsigned char j = i; j <= arpN; j++)
-            {
-              aChord [j][0] = aChord [j + 1][0];
-              aChord [j][1] = aChord [j + 1][1];
-            }
-            // decrease length
-            --arpN; // "there are null elements in the chord (arpN = 0)"
-            //if (arpN < 0) arpN = 0; <- arduino_modified_sketch_701809/arp.ino:388:22: warning: comparison is always false due to limited range of data type [-Wtype-limits]
-            if (arpN == 255) arpN = 0;
-            break; // return;
-          }
-        }
-        break;
-
-      default:
-        break;
-    }
-#if DEBUG_ARPN
-    Serial.println(F("Update_Arp()"));
-    Serial.print(F("arpN = ")); Serial.println(arpN, DEC); Serial.println();
-#endif
+    default:
+      break;
   }
-  else // there are too much element in aChord, so return
-    return;
+#if DEBUG_ARPN
+  Serial.println(F("Update_Arp()"));
+  Serial.print(F("arpN = ")); Serial.println(arpN, DEC); Serial.println();
+#endif
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
@@ -452,7 +443,7 @@ void Play_Arp(byte pitch, byte velocity, byte channel, bool type)
 //}
 
 {
-  if (router_arp_tag && channel == MIDI_CHANNEL && (arpN < 7))
+  if (router_arp_tag && channel == MIDI_CHANNEL && (arpN <= ARP_MAX_NOTES))
   {
     if (type) { // type == NoteOn
       // we can't record :
@@ -864,6 +855,9 @@ void ARP3(bool trig)
 /////////////////////////////////////////////////////////////////////////////////////
 void Feed_aChordLatch(byte pitch, byte velocity, byte channel)
 {
+  if (latchCounter >= 8)
+    return;
+
   aChordLatch[latchCounter][0] = pitch;
   aChordLatch[latchCounter][1] = velocity;
   aChordLatch[latchCounter][2] = channel;

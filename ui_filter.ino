@@ -241,7 +241,8 @@ void UI_Handle_Filter()
           param = SX_VCA2_AMPBYENV2;
           value = EditBuffer[device][EB_VCA2_AMPBYENV2];
           MIDI_SendDelayedVoiceParam(param, value);
-          send_vcaenvelope = 1; // can't send this as a single sysex... bugged. prompt user to send entire buffer instead
+          // Legacy Matrix behavior: prefer full-buffer resend path for reliability.
+          send_vcaenvelope = 1;
           break;
 
         default: break;
@@ -290,7 +291,7 @@ void UI_Handle_Filter()
 
         break;
 
-      case SOFT_EDIT_4: // toggle env1 filter mode to handle sustain bug. enable/disable
+      case SOFT_EDIT_4: // toggle sustain workaround mode (single-parameter send vs full-buffer resend)
         FilterSustainMode = FilterSustainMode == FILTER_ENV_MODE_BUGGED ? FILTER_ENV_MODE_HACKED : FILTER_ENV_MODE_BUGGED;
         EEPROM.update(EEPROM_FILTERSUSTAIN_MODE, FilterSustainMode); // save this
         break;
