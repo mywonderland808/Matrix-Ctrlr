@@ -119,6 +119,16 @@ void SoftPanel_Handler (unsigned char pin, unsigned char encval)
   SoftPanel.Button = pin;
   SoftPanel.EncoderValue = encval;
 
+  // Global page-back shortcut: SHIFT + PAGE.
+  // Keep Cfg untouched because it has explicit SHIFT+PAGE hidden-feature handlers.
+  if (SoftPanel.Button == DIN_PAGE && Shift && SoftPanel.Mode != Cfg)
+  {
+    if (SoftPanel.Page > SOFT_PAGE1)
+      --SoftPanel.Page;
+
+    SoftPanel.Button = 255; // consume button to avoid normal DIN_PAGE forward handling
+  }
+
   SoftPanel.Mode = getpanelmode();
 
 #if(DEBUG_softpanel)
@@ -289,65 +299,65 @@ void scan_edit_buttons()
 enum PanelMode_t getpanelmode()
 {
   enum PanelMode_t mode = SoftPanel.Mode; // default
+  unsigned char menu_select = 0;
 
   switch (SoftPanel.Button)
   {
     case DIN_PATCH:  // set panel mode to patch
       mode = Patch;
+      menu_select = 1;
       break;
 
     case DIN_EDIT:  // set panel mode to edit
       mode = Edit;
+      menu_select = 1;
       break;
 
     case DIN_ARP: // // set panel mode to arp
       mode = Arp;
+      menu_select = 1;
       break;
 
     case DIN_CFG:
       mode = Cfg;
+      menu_select = 1;
+      break;
+
+    // Edit submenus are directly reachable from anywhere.
+    case DIN_OSCILLATORS:
+      mode = Oscillators;
+      menu_select = 1;
+      break;
+
+    case DIN_FILTER:
+      mode = Filter;
+      menu_select = 1;
+      break;
+
+    case DIN_ENVELOPES:
+      mode = Envelopes;
+      menu_select = 1;
+      break;
+
+    case DIN_KEYBOARD:
+      mode = Keyboard;
+      menu_select = 1;
+      break;
+
+    case DIN_MATRIX:
+      mode = Matrix;
+      menu_select = 1;
       break;
 
     default:
       break;
   }
 
-  switch (mode)
+  if (menu_select)
   {
-    case Edit:
-      if (SoftPanel.Page == SOFT_PAGE1)
-      {
-        // user is being prompted to select a edit mode below
-        switch (SoftPanel.Button)
-        {
-          case DIN_OSCILLATORS:
-            mode = Oscillators;
-            break;
-
-          case DIN_FILTER:
-            mode = Filter;
-            break;
-
-          case DIN_ENVELOPES:
-            mode = Envelopes;
-            break;
-
-          case DIN_KEYBOARD:
-            mode = Keyboard;
-            break;
-
-          case DIN_MATRIX:
-            mode = Matrix;
-            break;
-
-          default:
-            break;
-        }
-      }
-      break;
-
-    default:
-      break;
+    // Menu key press always returns to the first page of targeted menu.
+    SoftPanel.Page = SOFT_PAGE1;
+    return mode;
   }
 
   // if the mode changes, reset the page to zero

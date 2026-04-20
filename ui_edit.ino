@@ -333,6 +333,10 @@ void UI_Handle_Edit(void)
         SoftPanel.Page = SOFT_PAGE5;
         break;
 
+      case DIN_EDIT:
+        SoftPanel.Page = SOFT_PAGE1;
+        break;
+
       case SOFT_EDIT_1:
         WizardEditBuffer( device, 1);
         break;
@@ -362,7 +366,11 @@ void UI_Handle_Edit(void)
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE4; // aller/retour page 4, 5
+        SoftPanel.Page = SOFT_PAGE1; // leave randomizer and return to edit root
+        break;
+
+      case DIN_EDIT:
+        SoftPanel.Page = SOFT_PAGE1;
         break;
 
       case SOFT_EDIT_1:
