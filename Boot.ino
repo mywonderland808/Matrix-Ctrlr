@@ -17,7 +17,7 @@ void Boot(void)
 
   for (unsigned char i = 0; i < NBR_LED; ++i)
   {
-    SR.Led_Pin_Write(i, 0); // éteint toutes les LEDS
+    SR.Led_Pin_Write(i, 0); // turn off all LEDs
     SR.Led_Pin_Write(i, 1); // allume d'abord toutes les LEDS
     delay(10);
   }
@@ -83,7 +83,7 @@ void Boot(void)
   SendGlobalParameters(INTERFACE_SERIAL4);
   SendGlobalParameters(INTERFACE_SERIAL5);
 
-  // enfin éteint les LEDS
+  // finally turn off LEDs
   for (unsigned char i = 0; i < NBR_LED; ++i)
     SR.Led_Pin_Write(i, 0);
 
@@ -101,12 +101,12 @@ void Boot(void)
     2. charger le(s) matrix_modele, passer en MIDI_EnterRemoteEditMode si besoin
     3. envoyer le(s) editbuffer
     puis :
-    4. chercher le dernier device sauvé
-    5. afficher le dernier device sauvé
+    4. find the last saved device
+    5. display the last saved device
     6. choisir l'editBufferOrig correspondant
     7. selectionner l'editBuffer corespondant
-    8. (mettre à jour les LEDs)
-    9. récupérer les ui_ARP à partir de MatrixA
+    8. (update LEDs)
+    9. load ui_ARP from MatrixA
   */
   Serial.println(F("recall patch config"));
 
@@ -119,7 +119,7 @@ void Boot(void)
   for (unsigned char d = MATRIX_DEVICE_A; d <= MATRIX_DEVICE_D; d++) {
     // recall device configuration
     Device_Init(d);
-    // recall last patch (rappeler le dernier patch et bank sauvé, charger l'EditBuffer[device] depuis les 24LC512, l'envoyer)
+    // recall last patch (restore last saved patch and bank, load EditBuffer[device] from 24LC512, send it)
     PATCH_Init(d);
   }
 
@@ -156,7 +156,7 @@ void Boot(void)
   MIDI5.sendControlChange(123, 0, MIDI_CHANNEL + 3);
 #endif
 
-  // METTRE CES 3 lignes dans une fonction accessible depuis la page ARP afin d'initilaiser ARP&SEQ : done above
+  // PUT THESE 3 lines in a function accessible from the ARP page to initialize ARP&SEQ: done above
   //  ArpParameters_Init(); // set default arp parameters
   //  Init_aChord();
   //  Init_Seq();
@@ -167,7 +167,7 @@ void Boot(void)
   SoftPanel_Init();
   UpdateDinStates();
 
-  // on est prêt à démarrer :)
+  // ready to start :)
   send_start = send_tick = true;
 
   Serial.println(F("End of Boot.")); Serial.println();

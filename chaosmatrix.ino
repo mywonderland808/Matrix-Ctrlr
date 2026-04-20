@@ -235,7 +235,7 @@ const char * const EnvelopeTriggerModes[] PROGMEM =
 };
 
 //// ENV LFO TRIGGER MODES description ////////////////////////////////////////////////////////// bidouille PROGMEM ui_envelopes
-const char ENV_LFOTriggerModes0[] PROGMEM =   {"NORM"}; // élucider les valeurs envoyées
+const char ENV_LFOTriggerModes0[] PROGMEM =   {"NORM"}; // clarify sent values
 const char ENV_LFOTriggerModes1[] PROGMEM =   {"GLFO"};
 const char ENV_LFOTriggerModes2[] PROGMEM =   {"LFO1"};
 const char ENV_LFOTriggerModes3[] PROGMEM =   {"----"};
@@ -694,7 +694,7 @@ const unsigned char DefaultGlobalParameters[172] PROGMEM = // PROGMEM
   64, // MIDI Pedal2 controller (64 sustain) : 0-127
   1, // MIDI Lever2 controller (1 Modwheel) : 0-127
   2, // MIDI Lever3 controller (2 Breath) : 0-127
-  0, // not used [bytes 21 à 31]
+  0, // not used [bytes 21 to 31]
   0, // not used
   0, // not used
   0, // not used
@@ -751,7 +751,7 @@ void InitEditBuffer()
     //    EditBufferOrig[i] = pgm_read_byte_near(&DefaultEditBuffer[i]); // commenting allow an undo
   }
   UnisonDetune[device] = UnisonDetuneOrig = 0;
-  UpdateDinStates(); // mise à jour des Leds
+  UpdateDinStates(); // update LEDs
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1884,7 +1884,7 @@ void WizardEditBuffer(unsigned char device, unsigned char cmd)
 /////////////////////////////////////////////////////////////////////////////
 unsigned char Convert_7bit_Signed(unsigned char value) {
   return  ((value + 0x40) & 0x7f); // truc d'origine
-  //  return  (value - 64); // NE MARCHE PAS
+  //  return  (value - 64); // DOES NOT WORK
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -1892,7 +1892,7 @@ unsigned char Convert_7bit_Signed(unsigned char value) {
 /////////////////////////////////////////////////////////////////////////////
 unsigned char Convert_6bit_Signed(unsigned char value) {
   return (value + 0x60) & 0x7f; // truc d'origine
-  //  return ((value >> 1 ) - 32); // NE MARCHE PAS
+  //  return ((value >> 1 ) - 32); // DOES NOT WORK
 }
 
 /////////////////////////////////////////////////////////////////////////////

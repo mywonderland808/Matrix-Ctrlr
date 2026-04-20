@@ -53,8 +53,8 @@
 #define MINIBUFFER 128 //default 16
 #define DELAYMINIBUFFER 5 // default 5
 
-//// augmenter la taille du buffer d'entrée pour les données midi.
-//// Par défaut, la taille du buffer est de 64 octets
+//// increase input buffer size for MIDI data.
+//// by default, buffer size is 64 bytes
 //// HardwareSerial.cpp:
 //#if (RAMEND < 1024)
 //#define SERIAL_BUFFER_SIZE 128
@@ -64,7 +64,7 @@
 
 
 // taille maxi de sysex prise en compte par l'appareil
-//#define SYSEXMAXSIZE 479 // NE PAS METTRE , éditer direct midi_settings.h
+//#define SYSEXMAXSIZE 479 // DO NOT SET HERE, edit midi_settings.h directly
 
 // http://www.electronic-engineering.ch/microchip/datasheets/lcd/charset.gif
 #define CHAR_DOWN   B01111111 // ASCII left arrow

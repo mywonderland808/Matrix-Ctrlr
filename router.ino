@@ -87,7 +87,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
           MIDI1.sendNoteOff(pitch, velocity, channel); // to listen what you rec !
         }
 
-        if (ui_seqPlay && seqMonoMode && (pitch == seqPushedKey)) // if we play a seq and we release the pushed key of NoteOn used before to trig the sequence // CA MARCHE TROP BIEN ! :)
+        if (ui_seqPlay && seqMonoMode && (pitch == seqPushedKey)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
         {
           // play notesOff from the sequence following midi clock and gate time and pattern and speed :
           // TO DO : it' done in SEQ() of seq.ino
@@ -141,7 +141,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
           MIDI1.sendNoteOff(pitch, velocity, channel); // to listen what you rec !
         }
 
-        if (ui_seqPlay && seqMonoMode && (pitch == seqPushedKey)) // if we play a seq and we release the pushed key of NoteOn used before to trig the sequence // CA MARCHE TROP BIEN ! :)
+        if (ui_seqPlay && seqMonoMode && (pitch == seqPushedKey)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
         {
           // play notesOff from the sequence following midi clock and gate time and pattern and speed :
           // TO DO : it' done in SEQ() of seq.ino
@@ -171,7 +171,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
 #endif
       }
       else // normal behaviour : play notes thru
-        //MIDI1.sendNoteOff(pitch, velocity, channel); // *** double noteoff dans midimonitor donc commentaire necessaire (voir*** plus haut)
+        //MIDI1.sendNoteOff(pitch, velocity, channel); // *** double noteoff in midimonitor, comment required (see *** above)
         return;
     }
   }
@@ -480,7 +480,7 @@ void HandleControlChange(byte channel, byte controlNumber, byte value)
             else
             ui_aHold = false;
           */
-          // compliqué au relachment de la pédale
+          // complicated on pedal release
         }
         else {
           if (channel == MIDI_CHANNEL + 0)
@@ -627,7 +627,7 @@ void HandleProgramChange(byte channel, byte program)
   {
     unsigned char deviceIndex = channel - MIDI_CHANNEL;
     //if you want to display stuff received :
-    // // device = channel + 0x09; /// pas bon P.M bug M1000 26.2.17
+    // // device = channel + 0x09; /// not correct P.M M1000 bug 26.2.17
     device = MATRIX_DEVICE_A + deviceIndex;
     uPatch[device] = program;
     Show_Selected_Device(device);
@@ -653,7 +653,7 @@ void HandleProgramChange(byte channel, byte program)
         ARP_GLOBAL_INIT(device);
         Reset_UI_ARP();                                            // stop arp parameters
         Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-        UpdateDinStates();                                         // mise à jour des Leds
+        UpdateDinStates();                                         // update LEDs
         SendEditBuffer(device, INTERFACE_SERIAL1);
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL1, UnisonDetune[device]); // send Unison detune value
         ArpParameters_Load(device);                                      // load arp parameters
@@ -661,21 +661,21 @@ void HandleProgramChange(byte channel, byte program)
 
       case MATRIX_DEVICE_B:
         Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-        UpdateDinStates();                                         // mise à jour des Leds
+        UpdateDinStates();                                         // update LEDs
         SendEditBuffer(device, INTERFACE_SERIAL2);
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL2, UnisonDetune[device]); // send Unison detune value
         break;
 
       case MATRIX_DEVICE_C:
         Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-        UpdateDinStates();                                         // mise à jour des Leds
+        UpdateDinStates();                                         // update LEDs
         SendEditBuffer(device, INTERFACE_SERIAL4);
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL4, UnisonDetune[device]); // send Unison detune value
         break;
 
       case MATRIX_DEVICE_D:
         Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-        UpdateDinStates();                                         // mise à jour des Leds
+        UpdateDinStates();                                         // update LEDs
         SendEditBuffer(device, INTERFACE_SERIAL5);
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL5, UnisonDetune[device]); // send Unison detune value
         break;
@@ -732,7 +732,7 @@ void HandlePitchBend(byte channel, int bend)
 {
   MIDI_Incoming = true;
 
-  // ça merdouille :/
+  // this glitches :/
   if (channel == MIDI_CHANNEL + 0)
     MIDI1.sendPitchBend(bend, channel);
 
@@ -777,7 +777,7 @@ void HandleClock(void)
     if (mClock > 23) // 24 ppqn
       mClock = 0;    // reset
 
-    // Flash on each beat during a half quarter (métronome) : 6 pulses x 4 = 24 ppqn
+  // Flash on each beat during a half quarter (metronome): 6 pulses x 4 = 24 ppqn
     // ||  0  1  2  3  4  5 |  6  7  8  9 10 11 | 12 13 14 15 16 17 | 18 19 20 21 22 23 ||  //
     if (mClock > 5)
       DOUT_PinSet(DOUT_ACTIVITY2, 0); // heartbeat led
@@ -923,7 +923,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
         switch (sysex[3])
         {
           case 0x01:
-            // sysex[4]: numéro de patch 0-99
+            // sysex[4]: patch number 0-99
             // EXTRATRICK here : scoot patch 0, next will be 1 then delay, then 3 etc.
             // Initiate a second pass manually accepting zero, delay, 2, delay, 4 etc :
             if (sysex[4] > 99)
@@ -974,8 +974,8 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
               elapsedTime = 0;         //reset tmpMessage
 
               Write_Bank_To_BS(device, uBank[device], sysex[4]); // write received patch without setting its number bankpatch in internal EEPROM !
-              // Wire.h de l'arduino n'est pas assez rapide et n'arrive pas à faire cette fonction v0.96 : introduction dun delai de 300ms lors de l upload
-              // corrigé dans 1.00c avec MINIBUFFER 128 et delay(1). corrigé encore mieux avec extratrick dans 1.02
+              // Arduino Wire.h was not fast enough for this function in v0.96: introduced a 300ms delay during upload
+              // fixed in 1.00c with MINIBUFFER 128 and delay(1). improved again with extra trick in 1.02
 
 #if (DEBUG_sysexhandler)
               Serial.print(F("sysex[4]=patch num : "));
@@ -1350,7 +1350,7 @@ void disableMidiCallbacks(void)
 /*
   //
   //
-  // A VOIR SI ON LA GARDE, un peu débile comme fonction
+  // TODO decide if we keep this, somewhat pointless function
   //
   void GetBank(unsigned char interface, unsigned char bankRequested)
   {
@@ -1410,13 +1410,13 @@ void disableMidiCallbacks(void)
     lcd.setCursor(11, 1);
     lcd.print(programRequested, DEC);
     //MIDI_RequestEditBuffer[device](interface, programRequested);
-    //MIDI1.sendSysEx(sizeof(sysex_patch), sysex_patch, true); // enfin ! ça marche !!
+    //MIDI1.sendSysEx(sizeof(sysex_patch), sysex_patch, true); // finally! it works!!
     MIDI_RequestSinglePatch(interface, programRequested);
     while (millis() < (startTime + 150)) // Matrix6 uses 133 msec to request and send his patchbuffer !!!
     {
       // wait ... to get EditBuffer[device] thanks to MIDI_HandleBank()
     }
-    // so write it onto extEEPROM : NE PAS CHANGER delay(5) dans la lib 24LC512 sinon ça marche plus ! delayMicroseconds useless !!
+    // so write it onto extEEPROM: DO NOT CHANGE delay(5) in the 24LC512 lib or it stops working! delayMicroseconds is useless!!
     Write_Patch_To_BS(device, bankRequested, programRequested - 1); // trick is here : -1
     // then wait as this process is long :/
     while (millis() < (startTime + 700)) // at least 670 msec

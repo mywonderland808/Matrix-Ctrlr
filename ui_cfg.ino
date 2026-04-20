@@ -766,8 +766,8 @@ void UI_Handle_Cfg()
       else
         return;
       /*
-        // ceci deconne et ne met pas à jour en temps réel les valeurs des Globalparam : normal c'est pas dans les conditions !
-           SendGlobalParameters(INTERFACE_SERIAL); // matrix à éditer
+        // this is buggy and does not refresh Globalparam values in real time: expected, it is outside the conditions!
+           SendGlobalParameters(INTERFACE_SERIAL); // matrix to edit
            SendGlobalParameters(INTERFACE_SERIAL3); // core OUT to DAW
       */
 

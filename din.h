@@ -15,7 +15,7 @@
 #define MMOD_DEST_DCO1_Freq 1
 #define DOUT_NULLPIN	  63
 
-//mon proto à moi sous arduino :
+//my own Arduino prototype:
 // DIN CONFIG LIVE PANEL
 // DCO
 #define DIN_DCO1_PULSE   24 // was 27

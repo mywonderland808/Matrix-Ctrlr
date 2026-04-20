@@ -290,7 +290,7 @@ void UI_Handle_Edit(void)
 
   }
 
-  else if  (SoftPanel.Page == SOFT_PAGE6) ////////////////////////////////////// PAGE6///////////////// provisoire pour test lcd ascii
+  else if  (SoftPanel.Page == SOFT_PAGE6) ////////////////////////////////////// PAGE6///////////////// temporary for lcd ascii test
   {
     ascii += SoftPanel.EncoderValue;
 

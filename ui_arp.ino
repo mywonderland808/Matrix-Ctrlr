@@ -15,20 +15,20 @@
 
 // array to correspond ui_aSpeed and musical beat denominations
 const unsigned int arp_div[14] = { // for 24ppqn
-  0,  // 64:4 = 16:1 = quadruple croche (16 plays per 1black)
-  2,  // 12:1  = quadruple croche pointée
-  3, // 32:4 = 8:1 = triple croche
-  4, // 6:1 = triple croche pointée
-  6, // 16:4 = 4:1 = double croche
+  0,  // 64:4 = 16:1 = thirty-second note (16 plays per quarter note)
+  2,  // 12:1 = dotted thirty-second note
+  3, // 32:4 = 8:1 = sixteenth note
+  4, // 6:1 = dotted sixteenth note
+  6, // 16:4 = 4:1 = eighth note
   8, // 3:1 = 3 play per 1 black
-  12, // 8:4 = 2:1 = croche
-  16, // 3:2 = croche pointée
-  24, // 1:1 = noire (24 ppqn)
-  36, // 2:3 = noire pointée
-  48, // 1:2 = blanche
-  72, // 3:4 blanche pointée (dure 3 temps dans une mesure 4/4)
-  96, // 1:4 = ronde (dure 4 temps dans une mesure 4/4)
-  144,// ronde pointée
+  12, // 8:4 = 2:1 = quarter note
+  16, // 3:2 = dotted eighth note
+  24, // 1:1 = quarter note (24 ppqn)
+  36, // 2:3 = dotted quarter note
+  48, // 1:2 = half note
+  72, // 3:4 dotted half note (lasts 3 beats in 4/4)
+  96, // 1:4 = whole note (lasts 4 beats in 4/4)
+  144,// dotted whole note
 };
 
 ////////// explain note in a musical way instead of unsigned char :
@@ -391,7 +391,7 @@ void UI_Display_Arp()
 
       // ui_aSpeed :
       lcd.setCursor(4, 1);
-      switch (arp_div_index) // 24PPQN (24 pulsations à la noire)
+      switch (arp_div_index) // 24PPQN (24 pulses per quarter note)
       {
         // case a : lcd.print("b/c") // (a+1) x c = 24*b
         case 0:
@@ -424,7 +424,7 @@ void UI_Display_Arp()
           break;
 
         case 23:
-          lcd.print(F("1/1 ")); // 23+1 x1 = 24*1 // noire (quarter note)
+          lcd.print(F("1/1 ")); // 23+1 x1 = 24*1 // quarter note
           break;
 
         case 35:

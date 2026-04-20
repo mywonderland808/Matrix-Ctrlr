@@ -26,7 +26,7 @@ bool previousEncoderClic;
 /////////////////////////////////////////////////////////
 // ENCODER MANAGEMENT
 /////////////////////////////////////////////////////////
-void encoder() // Youhouhouuuu !!!! ça marcheeee :)
+void encoder() // Woohoo!!!! it works :)
 {
   static signed char encSmooth; // several *clics* of the encoder are needed to increment/decrement (nicer touch feel)
   long newPos = mainEncoder.read(); // reading encoder position
@@ -96,7 +96,7 @@ void encoder() // Youhouhouuuu !!!! ça marcheeee :)
 /////////////////////////////////////////////////////////
 // ENCODER CLIC management (use pull up)
 /////////////////////////////////////////////////////////
-void Encoder_Clic() // OK elle marche 15/12/2016
+void Encoder_Clic() // OK it works 15/12/2016
 {
   // scan
   if (digitalRead(encoderClicPin) == HIGH)

@@ -290,8 +290,8 @@ void Read_Patch_From_BS(unsigned char device, unsigned char bank, unsigned char 
   }
 
 
-  //	Recall_LastBankPatch_from_EEPROM(); // <-- surtout ne pas mettre ça crée une boucle sur uBS uPatch[device]
-  //UpdateDinStates(); // séparé
+  //	Recall_LastBankPatch_from_EEPROM(); // <-- do not enable this here, it creates a loop on uBS uPatch[device]
+  //UpdateDinStates(); // separate call
 
 #if DEBUG_eeprom
   Serial.print(F("Read_Patch_From_BS()/ extEEPROM")); Serial.print(F(" / device = ")); Serial.print(device + 0x0a, HEX); Serial.print(F(" / bank = ")); Serial.print(bank, DEC); Serial.print(F(" / patch = " )); Serial.println(patch, DEC);
@@ -1065,7 +1065,7 @@ unsigned char ToneName_Load(unsigned char bank, unsigned char patch)
 
    // print the name on the display top right corner :
    
-//  //(ne marche pas / requete de T.Heckmann 15 aout 2021)
+//  //(does not work / T.Heckmann request 15 Aug 2021)
 //  lcd.setCursor(12, 0); // 12,0
 //  for (i = 0; i < 8; i++)  LCD_PrintChar(ToneName[i]);
 

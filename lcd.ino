@@ -232,7 +232,7 @@ const unsigned char customChar7[] PROGMEM = { // UP arrow
 
 };
 
-//const unsigned char customChar9[] PROGMEM = { // clé de fa
+//const unsigned char customChar9[] PROGMEM = { // bass clef
 //  0b00000,
 //  0b01000,
 //  0b10101,
@@ -393,7 +393,7 @@ void LCD_DisplayParamDescription(const char *data)
 /////////////////////////////////////////////////////////////////////////////
 void LCD_DisplayBarGraph (unsigned char bartype, unsigned char value)
 {
-  // N.B NE PLUS Y TOUCHER CA MARCHE PARFAITEMENT !!! v6.3
+  // N.B. DO NOT TOUCH THIS ANYMORE, IT WORKS PERFECTLY!!! v6.3
 
   unsigned char solid_bars = 0;
   unsigned char tiny_bars = 0;
@@ -426,7 +426,7 @@ void LCD_DisplayBarGraph (unsigned char bartype, unsigned char value)
 
     case UNSIGNED7: // 0/127
       solid_bars = value >> 3;
-      tiny_bars =  (((value) & 7 ) + 1 ) >> 1; // formule Julien arduino qui marche :)
+      tiny_bars =  (((value) & 7 ) + 1 ) >> 1; // Julien Arduino formula that works :)
       for ( i = 0; i < 16; i++)
         lcd.write(byte(pgm_read_byte_near( &barmap_linear[solid_bars][i])));
       lcd.setCursor(LCD_BARGRAPHPOSITION + solid_bars + LCD_Offset , 1);
@@ -439,7 +439,7 @@ void LCD_DisplayBarGraph (unsigned char bartype, unsigned char value)
       break;
 
     case SIGNED6: // there's only one of these, the detune -32/+31
-      solid_bars = value >> 3; // on peut pas faire mieux :(
+      solid_bars = value >> 3; // cannot do better :(
       for ( i = 0; i < 16; i++)
         lcd.write(byte(pgm_read_byte_near( &barmap_signed[solid_bars][i])));
       break;
@@ -451,7 +451,7 @@ void LCD_DisplayBarGraph (unsigned char bartype, unsigned char value)
       break;
   }
 
-  // cette fonction est à améliorer car ça bouffe 800 octets de RAM !!! PROGMEM -> c'est fait 4.4.2016
+  // this function should be improved because it uses 800 bytes of RAM!!! PROGMEM -> done on 4.4.2016
   // https://www.arduino.cc/en/Reference/PROGMEM
 
 #if DEBUG_bargraph

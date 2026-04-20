@@ -78,7 +78,7 @@ void LCD_Clear(void)
   lcd.clear(); // tres lent
 
 
-//// encore plus lent :
+//// even slower:
 //  lcd.setCursor(0, 0);
 //  lcd.print(F("                    "));
 //  lcd.setCursor(0, 1);

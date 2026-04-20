@@ -2,7 +2,7 @@
 
 const char PotDescription0[]PROGMEM = "VCF F /ENV1     "; // ain_pin 0
 const char PotDescription1[]PROGMEM = "VCF RESO        ";
-const char PotDescription2[]PROGMEM = "DCO1 F /LFO1    "; // code à implémenter en Control change
+const char PotDescription2[]PROGMEM = "DCO1 F /LFO1    "; // code to implement as Control Change
 const char PotDescription3[]PROGMEM = "VCF FM          ";
 const char PotDescription4[]PROGMEM = "DCO1 FREQ       ";
 const char PotDescription5[]PROGMEM = "VCF F /PRS      ";

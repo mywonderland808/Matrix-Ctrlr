@@ -333,7 +333,7 @@ void Update_Arp(unsigned char pitch, unsigned char velocity, unsigned char chann
           // remove element from aChord
           for (unsigned char i = 0; i <= arpN; i++) // we compare all the pitch of the arp to the pitch of the Note Off in order to find which to remove
           {
-            if (aChord[i][0] == pitch) // replace ième note by i+1ème  until end of array
+            if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
             {
               for (unsigned char j = i; j <= arpN; j++)
               {
@@ -376,7 +376,7 @@ void Update_Arp(unsigned char pitch, unsigned char velocity, unsigned char chann
         // remove element from aChord
         for (unsigned char i = 0; i <= arpN; i++) // we compare all the pitch of the arp to the pitch of the Note Off in order to find which to remove
         {
-          if (aChord[i][0] == pitch) // replace ième note by i+1ème  until end of array
+          if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
           {
             for (unsigned char j = i; j <= arpN; j++)
             {
@@ -537,7 +537,7 @@ void Sort_aChord(unsigned char typ, unsigned char stepmax, unsigned char transpo
 /////////////////////////////////////////////////////////////////////////////////////
 void ARP2(void)
 {
-  if (active_arp == true)// && (arpN) && (aChord[aStep][0] != 255)) // une seule condition sinon probleme qd aStep == 0
+  if (active_arp == true)// && (arpN) && (aChord[aStep][0] != 255)) // single condition only, otherwise problem when aStep == 0
   {
     ///////////////////////////////////////////
     // trigger : 1st pass is not weak, 2nd pass is weak, and so on...
@@ -568,7 +568,7 @@ void ARP2(void)
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
           for (unsigned char i = 0; i < arpN; ++i) {
-            aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 parce que k commence à 1
+            aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 because k starts at 1
             aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][1] = aChordSorted[i][1];
           }
         }
@@ -709,7 +709,7 @@ void ARP2(void)
 /////////////////////////////////////////////////////////////////////////////////////
 void ARP3(bool trig)
 {
-  if (active_arp == true)// && (arpN) && (aChord[aStep][0] != 255)) // une seule condition sinon probleme qd aStep == 0
+  if (active_arp == true)// && (arpN) && (aChord[aStep][0] != 255)) // single condition only, otherwise problem when aStep == 0
   {
     ///////////////////////////////////////////
     // trigger : 1st pass is not weak, 2nd pass is weak, and so on...
@@ -738,7 +738,7 @@ void ARP3(bool trig)
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
           for (unsigned char i = 0; i < arpN; ++i) {
-            aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 parce que k commence à 1
+            aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 because k starts at 1
             aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][1] = aChordSorted[i][1];
           }
         }
@@ -877,7 +877,7 @@ void Feed_aChordLatch(byte pitch, byte velocity, byte channel)
 /////////////////////////////////////////////////////////////////////////////////////
 void Release_aChordLatch(bool state)
 {
-  //unsigned char latchCounter = sizeof(aChordLatch) / sizeof(aChordLatch[0]); // plante l'arduino !
+  //unsigned char latchCounter = sizeof(aChordLatch) / sizeof(aChordLatch[0]); // crashes Arduino!
   unsigned char i = 0; // our counter
 
   if (state) // if it's true : switch state, release the array and then reset the counter
@@ -990,7 +990,7 @@ void ARPMODE2(unsigned char type, unsigned char stepmax)
             arpUp = false;
           }
         }
-        if (aStep == stepmax ) // si pas -1 ca joue 2 fois le stepmax (pour UpDn)
+        if (aStep == stepmax ) // if not -1 it plays stepmax twice (for UpDn)
         {
           --aStep;
           --aStep;
@@ -1026,7 +1026,7 @@ void ARPMODE2(unsigned char type, unsigned char stepmax)
         aStep = random(0, stepmax - 1); // too easy ^^
         break;
 
-      case 6: // 1>>3 pas bon
+      case 6: // 1>>3 not good
         if (arpUp)
           aStep += 2;
         else
@@ -1041,7 +1041,7 @@ void ARPMODE2(unsigned char type, unsigned char stepmax)
         }
         break;
 
-      case 9: // 1<<3 pas bon
+      case 9: // 1<<3 not good
         if (aChordPlay[aStep + 1][0] == 0) {
           aStep = 0;
           arpUp = true;
@@ -1055,7 +1055,7 @@ void ARPMODE2(unsigned char type, unsigned char stepmax)
         arpUp = !arpUp;
         break;
 
-      case 7: // bounce down completemnt buggé
+      case 7: // bounce down completely bugged
         if (arpUp)
         {
           ++aStep;
@@ -1086,7 +1086,7 @@ void ARPMODE2(unsigned char type, unsigned char stepmax)
         //return;
         break;
 
-      case 8: // donwup pas bon
+      case 8: // downup not good
         if (arpUp)
         {
           ++aStep;

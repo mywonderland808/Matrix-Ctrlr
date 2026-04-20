@@ -40,7 +40,7 @@ void Triggers()
   //////// case SYNC24 ////////////////////////////////////////////////
   if (systmClock == S24CLK && previousAnalogClock != analogClock) // same behaviour as midi msg 0xF8
   {
-    klock = !klock; // sinon ça compte 2 par 2
+    klock = !klock; // otherwise it counts by 2
 
     if (klock)
     {
@@ -51,7 +51,7 @@ void Triggers()
       ++mClock;
       if (mClock > 23) // 24 ppqn
         mClock = 0; // reset
-      // Flash on each beat during a half quarter (métronome) : 6 pulses x 4 = 24 ppqn
+      // Flash on each beat during a half quarter (metronome): 6 pulses x 4 = 24 ppqn
       // ||  0  1  2  3  4  5 | 6  7  8  9 10 11 | 12 13 14 15 16 17 | 18 19 20 21 22 23 ||  //
       if (mClock > 5)
         DOUT_PinSet(DOUT_ACTIVITY2, 0); // heartbeat led
@@ -155,7 +155,7 @@ void Triggers()
     ++mClock;
     if (mClock > 23) // 24 ppqn
       mClock = 0; // reset
-    // Flash on each beat during a half quarter (métronome) : 6 pulses x 4 = 24 ppqn
+    // Flash on each beat during a half quarter (metronome): 6 pulses x 4 = 24 ppqn
     // ||  0  1  2  3  4  5 |  6  7  8  9 10 11 | 12 13 14 15 16 17 | 18 19 20 21 22 23 ||  //
     if (mClock > 5)
       DOUT_PinSet(DOUT_ACTIVITY2, 0); // heartbeat led

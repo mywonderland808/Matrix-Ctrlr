@@ -233,7 +233,7 @@ void DIN_NotifyChange(void)
     else
     {
       if ((din_pin_value == true) && (DIN_ConfigMap[din_pin].group != BUTGRP_IGNORE))
-      { // if button pressed,  == 1 && qu'on est pas IGNORE
+      { // if button pressed == 1 && not in IGNORE mode
         switch (DIN_ConfigMap[din_pin].group)
         {
           case BUTGRP_LIVE:
@@ -246,7 +246,7 @@ void DIN_NotifyChange(void)
 
           case BUTGRP_SOFT:
             SoftPanel_Handler(din_pin, 0); // no encoder inc/dec
-            SoftPanel_DisplayHandler(); // à mettre dans display tick avec un req
+            SoftPanel_DisplayHandler(); // move to display tick with a request
 #if DEBUG_din
             Serial.println("btngrp soft");
 #endif
@@ -261,7 +261,7 @@ void DIN_NotifyChange(void)
 
           case BUTGRP_SHIFT:
             if (din_pin == DIN_SHIFT)
-              Shift = SHIFT_VALUE; // mise à 1 de Shift
+              Shift = SHIFT_VALUE; // set Shift to 1
             if (din_pin == DIN_ALT)
             {
               ++Alt;
@@ -287,7 +287,7 @@ void DIN_NotifyChange(void)
       }
       else if ((din_pin_value == 0) && (DIN_ConfigMap[din_pin].group == BUTGRP_SHIFT))
       {
-        Shift = 0; // remise à zero de Shift
+        Shift = 0; // reset Shift to zero
 #if DEBUG_din
 
         Serial.print("Shift="); Serial.println(Shift);
@@ -313,7 +313,7 @@ void TestMode(void)
 
   for (unsigned char i = 0; i < NBR_LED; ++i)
   {
-    SR.Led_Pin_Write(i, 0); // éteint toutes les LEDS
+    SR.Led_Pin_Write(i, 0); // turn off all LEDs
   }
 
   Serial.println(F("TestMode()"));

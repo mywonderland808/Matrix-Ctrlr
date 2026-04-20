@@ -80,8 +80,8 @@ const char * const DinDescription [] PROGMEM =
  
 };
 
-const buttons_t DIN_ConfigMap[32] = {     // arduino SRIO pin (to place in order) : mettre des define pour la 3 eme colonne, + facile à paraméterer
- //mon proto à moi sous arduino LED :
+const buttons_t DIN_ConfigMap[32] = {     // arduino SRIO pin (place in order): add defines for the 3rd column, easier to configure
+ //my own Arduino LED prototype:
  // BUTGRP_LIVE BUTGRP_IGNORE BUTGRP_SOFT  BUTGRP_DEVICE  BUTGRP_SHIFT
  //   { group,  dout }// Din_pin / nom / led
  /* 4 */ { BUTGRP_LIVE, DOUT_DCO2_PULSE, }, // 3 DCO2 PULSE 

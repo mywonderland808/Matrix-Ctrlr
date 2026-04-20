@@ -59,7 +59,7 @@
 #define firmware "1.42 "
 
 // http://www.arduino.cc/cgi-bin/yabb2/YaBB.pl?num=1208715493/11
-#define FASTADC 0 // à essayer à 1 plus tard quand les ain non utilisés seront reliés à la masse
+#define FASTADC 0 // try setting to 1 later when unused AINs are tied to ground
 //defines for setting and clearing register bits
 #ifndef cbi
 #define cbi(sfr, bit) (_SFR_BYTE(sfr) &= ~_BV(bit))
@@ -116,7 +116,7 @@ const unsigned char PS_128 = (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
 // LCD display defines
 #define  LCD_ROWS  2
 #define  LCD_COLS  20
-hd44780_pinIO lcd(44, 45, 40, 43, 41, 42); // lcd(RS, Enable, D4, D5, D6, D7) julien proto arduino (ne marche pas en 47/48) ... pour les 2 premieres entrées A4 A5 ok
+hd44780_pinIO lcd(44, 45, 40, 43, 41, 42); // lcd(RS, Enable, D4, D5, D6, D7) julien arduino prototype (does not work on 47/48) ... first two inputs A4 A5 are OK
 #define HD44780_LCDOBJECT
 
 ////////////////////////////////////////////////////////////////////////////////////////////

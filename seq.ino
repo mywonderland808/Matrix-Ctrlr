@@ -484,7 +484,7 @@ void SerialPrintSeq(void)
 /////////////////////////////////////////////////////////////////////////////////////
 // Populate the sequnce array with pitch, velocity and seqOption (rest or tie)
 //////////////////////////////////////////////////////////////////////////////////////
-void Rec_Seq(byte pitch, byte velo, byte channel, unsigned char opt) // 0.97a c'est bon tout marche pour remplir le tableau
+void Rec_Seq(byte pitch, byte velo, byte channel, unsigned char opt) // 0.97a is good, everything works to fill the array
 {
 
   if (ui_seqRec && (channel == MIDI_CHANNEL)) // if we record the sequence and receive on right channel
@@ -631,10 +631,10 @@ void SEQ(void)
     seqPlayStep = seqPlayStep + skipSeqStep;
 
     // extract an elemnt E contained in sequence, and play it as NoteOn
-    // apres une certaine temporisation (correspond à la resolution):
+    // after a certain delay (matches the resolution):
     if (ui_seqPlay && seqTrig)
     {
-      //MIDI1.sendNoteOn(sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] dans velo // ça marche 0.97b quand on ne prend pas le parametre rest/tie
+      //MIDI1.sendNoteOn(sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
       // new model with triggers:
       // pitch = Seq[i] - Seq[0] + trigger
       // idem velocity,
@@ -652,7 +652,7 @@ void SEQ(void)
       else // else normal note
       {
         MIDI1.sendNoteOn(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
-        // NOTA : limits 0 & 127 are automatically made by sendNoteOn function Edit : pas tout à fait, ça revient à zero si >127
+        // NOTE: limits 0 & 127 are automatically handled by sendNoteOn function Edit: not exactly, it wraps to zero if >127
         //      lastPlayedSeqStep = seqPlayStep; // for very last resting note
         if (arp_send_notes)
         {
@@ -662,7 +662,7 @@ void SEQ(void)
         // update display lcd :
         if (SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE2) {   
           app_flags.Display_ARP_Req = 1;
-          //UI_Display_Arp(); // ralenti bcp trop les bpm émis : 115 au lieu de 120 -> usage du flag à la place
+          //UI_Display_Arp(); // slows emitted BPM too much: 115 instead of 120 -> use flag instead
         }
       }
 #if DEBUG_SEQ
@@ -750,7 +750,7 @@ void SEQ(void)
       // increment next step to play :
       ++seqPlayStep;
       skipSeqStep = 0; // reset
-      if (seqPlayStep > seqLength - 1) // ça MARCHE !!! 0.97b :) RTZ when reaching end
+      if (seqPlayStep > seqLength - 1) // this WORKS!!! 0.97b :) RTZ when reaching end
         seqPlayStep = 0;
 #if DEBUG_SEQ
       Serial.print(F("seqPlayStep = ")); Serial.println(seqPlayStep, DEC); Serial.println();
@@ -763,7 +763,7 @@ void SEQ(void)
   ++seqTick;
 
   // loop reset :
-  if (seqTick == (sGate + sGate)) // modulé par ui_aSpeed (=24) arp_div[arp_div_index] // non ! on fixe la durée de note et le reset se fera au double. travailler sur les gates plutot
+  if (seqTick == (sGate + sGate)) // modulated by ui_aSpeed (=24) arp_div[arp_div_index] // no! note length is fixed and reset occurs at double. work on gates instead
   {
     seqTick = 0;
   }
@@ -792,15 +792,15 @@ void SEQ2(bool trig)
     seqPlayStep = seqPlayStep + skipSeqStep;
 
     // extract an elemnt E contained in sequence, and play it as NoteOn
-    // apres une certaine temporisation (correspond à la resolution):
+    // after a certain delay (matches the resolution):
     if (ui_seqPlay && seqTrig)
     {
       //      // increment next step to play :
       ++seqPlayStep;
       skipSeqStep = 0; // reset
-      if (seqPlayStep > seqLength - 1) // ça MARCHE !!! 0.99x :) RTZ when reaching end
+      if (seqPlayStep > seqLength - 1) // this WORKS!!! 0.99x :) RTZ when reaching end
         seqPlayStep = 0;
-      //MIDI1.sendNoteOn(sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] dans velo // ça marche 0.97b quand on ne prend pas le parametre rest/tie
+      //MIDI1.sendNoteOn(sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
       // new model with triggers:
       // pitch = Seq[i] - Seq[0] + trigger
       // idem velocity,
@@ -818,7 +818,7 @@ void SEQ2(bool trig)
       else // else normal note
       {
         MIDI1.sendNoteOn(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
-        // NOTA : limits 0 & 127 are automatically made by sendNoteOn function Edit : pas tout à fait, ça revient à zero si >127
+        // NOTE: limits 0 & 127 are automatically handled by sendNoteOn function Edit: not exactly, it wraps to zero if >127
         //      lastPlayedSeqStep = seqPlayStep; // for very last resting note
         if (arp_send_notes)
         {
@@ -828,7 +828,7 @@ void SEQ2(bool trig)
         // update display lcd :
         if (SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE2) {   
           app_flags.Display_ARP_Req = 1;
-          //UI_Display_Arp(); // ralenti bcp trop les bpm émis : 115 au lieu de 120 -> usage du flag à la place
+          //UI_Display_Arp(); // slows emitted BPM too much: 115 instead of 120 -> use flag instead
         }
       }
 #if DEBUG_SEQ

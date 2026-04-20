@@ -191,7 +191,7 @@ void set_panelmode_led()
   }
   switch (SoftPanel.Mode)
   {
-    case Patch: // allumer ou pas les leds ici : question ?
+    case Patch: // turn LEDs on or off here: question?
       break;
     case Edit:
       break;

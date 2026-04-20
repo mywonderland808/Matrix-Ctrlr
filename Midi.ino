@@ -442,7 +442,7 @@ void MIDI_SendVoiceParam(unsigned char interface, unsigned char param, unsigned 
       }
     }
     // send CC to DAW :
-    // filtrer les CC reconnus par le m1000 et les mettre sur un autre CC de façon à pouvoir recupérer les automations du DAW dans handleControlChange() & les CC affectants réellement le son
+    // filter CC recognized by the M1000 and remap to another CC to recover DAW automation in handleControlChange() & keep CC that really affects the sound
     // depend of the midiThru condition (SysEx/CC translator) 0.97d
     if (midiThru && (Translate_SX_CC(param) == 1 // or Modwheel = LEVER2 / exclude those specific Control number as they are used for something else
                      || Translate_SX_CC(param) == 2 // or breath control = LEVER3
@@ -561,8 +561,8 @@ void MIDI_HandleDelayedVoiceParam(unsigned char interface, bool midiThru)
     param_in_queue = 0;
 
     // send CC to DAW
-    // filtrer les CC reconnus par le m1000 et les mettre sur un autre CC de façon à pouvoir recupérer
-    // les automations du DAW dans handleControlChange() & les CC affectants réellement le son
+    // filter CC recognized by the M1000 and remap to another CC to recover
+    // DAW automation in handleControlChange() & keep CC that really affects the sound
     if (midiThru) // accepted values CC_ with Translate_SX_CC(last_delayed_enc_param)
     {
       // MIDI3.sendControlChange( last_delayed_enc_param, last_delayed_enc_value, MIDI_CHANNEL + interface - 1);

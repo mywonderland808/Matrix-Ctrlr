@@ -112,7 +112,7 @@ void UI_Display_Matrix()
         lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(RampModes[EditBuffer[device][EB_RAMP2_MODE]]))));
 
       LCD_CursorSet(LCD_SECONDROWSTARTPOSITION + 15 + LCD_Offset);
-      lcd.print(F("|")); // mise en page
+      lcd.print(F("|")); // layout
       //LCD_PrintCString(MMOD_Sources[EditBuffer[device][EB_TRACK_INPUT]]);
       lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(MMOD_Sources[EditBuffer[device][EB_TRACK_INPUT]]))));
       break;

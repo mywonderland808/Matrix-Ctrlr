@@ -217,7 +217,7 @@ void UI_Handle_Filter()
 
     if (SoftPanel.EncoderValue != 0)
     {
-      switch (SoftPanel.EditButton) // n'envoie pas de sysex ! à corriger pour OS 2.14 et 1.20
+      switch (SoftPanel.EditButton) // does not send sysex! fix for OS 2.14 and 1.20
       {
         case Edit2:
           // vca amount

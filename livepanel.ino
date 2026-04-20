@@ -160,7 +160,7 @@ void LivePanel_DinHandler(unsigned char pin)
 /////////////////////////////////////////////////////////////////////////////
 void LivePanel_DisplayDin (unsigned char pin) // , unsigned char value
 {
-  LCD_Clear(); // risque de foutre la merde dans les menus EDIT : pas du tout :)
+  LCD_Clear(); // might mess up EDIT menus: not at all :)
   RefreshSoftPanel = 1; // soft panel display may have been overwritten, make sure it completely refreshes on a button click
 
   switch (pin) {
@@ -240,7 +240,7 @@ void LivePanel_DisplayDin (unsigned char pin) // , unsigned char value
       break;
 
   }
-  //  UpdateDinStates(); // NE PAS METTRE PLANTE LE TRUC
+  //  UpdateDinStates(); // DO NOT ENABLE, IT CRASHES THINGS
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -309,14 +309,14 @@ void LivePanel_BlinkLEDs(void)
 //  if (trigger && (systmClock == TRGCLK))
 //  {
 //    DOUT_PinSet(DOUT_ACTIVITY2, DIN_STATE_ON);
-//    //DOUT_PinSet(DOUT_ARP, DIN_STATE_ON); // nuit à la compréhension
+//    //DOUT_PinSet(DOUT_ARP, DIN_STATE_ON); // hurts readability
 //
 //    trigger = 0;
 //  }
 //  else if ((DOUT_PinGet(DOUT_ACTIVITY2) == DIN_STATE_ON) && (systmClock == TRGCLK))
 //  {
 //    DOUT_PinSet(DOUT_ACTIVITY2, DIN_STATE_OFF);
-//    //DOUT_PinSet(DOUT_ARP, DIN_STATE_OFF); // nuit à compréhension
+//    //DOUT_PinSet(DOUT_ARP, DIN_STATE_OFF); // hurts readability
 //
 //  }
 //  else
@@ -414,7 +414,7 @@ void LivePanel_HandleAin(unsigned char pin , unsigned char pin_value)
   param = getparam(pin);
   value = getvalue(pin, pin_value);
 
-  update_EditBuffer(device, param, value); //mis a jour dans la fct suivante
+  update_EditBuffer(device, param, value); //updated in the following function
 
   if (param == SX_PORTAMENTO_SPEEDBYVELOCITY) // Alt Pot PORTA/VELO is sloooooow
     MIDI_SendDelayedVoiceParam(param, value);
@@ -470,7 +470,7 @@ void LivePanel_HandleAin(unsigned char pin , unsigned char pin_value)
 unsigned char getparam(unsigned char pin)
 {
   unsigned char param = 0;
-  param = PotConfigMap[pin + Alt * 32].param; // attention à ne pas mettre dans MIDI_Sendvoiceparam() !!! // ici mettre + ALT*32
+  param = PotConfigMap[pin + Alt * 32].param; // be careful not to put this in MIDI_Sendvoiceparam()!!! // use + ALT*32 here
   return param;
 }
 
@@ -656,7 +656,7 @@ void LivePanel_DisplayAin( char param, byte value)
   }
   LCD_DisplayParamValue(ain_val, valtype);
 
-  LCD_DisplayBarGraph(valtype, ain_val); // bouffe 0,8 K de RAM !!! https://zestedesavoir.com/tutoriels/374/gestion-de-la-memoire-sur-arduino/  : déjà la Macro F() dans les Serial.print
+  LCD_DisplayBarGraph(valtype, ain_val); // uses 0.8 KB RAM!!! https://zestedesavoir.com/tutoriels/374/gestion-de-la-memoire-sur-arduino/  : already using the F() macro in Serial.print
 
 #if DEBUG_bargraph
   Serial.print(F("valtype = ")); Serial.print(valtype, DEC); Serial.print(F(" ain_val = ")); Serial.println(ain_val, DEC);

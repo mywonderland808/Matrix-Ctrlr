@@ -6,7 +6,7 @@
    https://www.arduino.cc/en/Reference/Long
    https://github.com/thomasfredericks/Metro-Arduino-Wiring/tree/master/Metro
 
-   solution : http://playground.arduino.cc/Main/FlexiTimer2 avec PPQNDIV dans la resolution  2880 pulses/min quand on est à 120bpm
+   solution: http://playground.arduino.cc/Main/FlexiTimer2 with PPQNDIV in resolution 2880 pulses/min at 120bpm
 
 */
 #include "arp.h"

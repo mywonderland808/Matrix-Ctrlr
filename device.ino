@@ -124,10 +124,10 @@ void Device_Select(unsigned char pin)  // unsigned char Device_Select(unsigned c
 
   // store in eeprom which device is edited -> NO, only when a patch is saved , don't use too much write.eeprom
 
-  // envoie le patch >>> surtout pas ! on perd les reglages sinon, et on coupe les notes
+  // sends the patch >>> definitely not! otherwise we lose settings and cut notes
   //  SendEditBuffer();
 
-  // define which EditBuffer[device] to use >> euhh ??? fait automatiquement dans le debut de la fonction par la variable device
+  // define which EditBuffer[device] to use >> uh ??? automatically done at function start by device variable
 
   // set interface
   switch (device)

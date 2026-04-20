@@ -48,8 +48,8 @@ void initChords(void)
 ///////////////////////////////////////////////////////////////////
 bool learnChord(bool state)
 {
-  // active en ON quand on appuie sur KEY1 et en Off des la premiere noteOff reçue
-  // sera utilisé par l'affichage pour mettre * ou o
+  // active ON when KEY1 is pressed and OFF on first noteOff received
+  // used by display to show * or o
 
   //learningChord = !learningChord;
   return state;
@@ -103,14 +103,14 @@ void LEARN_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem
 #endif
 
     // rapport harmonique des differents membres du tableau :
-    /* // méthode Alpes Machines
+    /* // Alpes Machines method
       for (unsigned char i = chordPosition + 1; i > 0; --i) { // for (int i = 10; i > 0; --i) {
       unsigned char newPitch = chordsMemoArray[chordmem - 1][i - 1][0] - chordsMemoArray[chordmem - 1][0][0];
       chordsMemoArray[chordmem - 1][i - 1][0] = newPitch;
       }
     */
-    // méthode Roland Juno2
-    signed char transposition = 60 - chordsMemoArray[chordmem - 1][0][0]; // pour ramener l'accord enregistré sur le C4 central
+    // Roland Juno2 method
+    signed char transposition = 60 - chordsMemoArray[chordmem - 1][0][0]; // to bring the recorded chord back to center C4
     for (unsigned char i = chordSize[chordmem] + 1; i > 0; --i) { // for (int i = 10; i > 0; --i) {
       unsigned char newPitch = chordsMemoArray[chordmem - 1][i - 1][0] - chordsMemoArray[chordmem - 1][0][0];
       chordsMemoArray[chordmem - 1][i - 1][0] = newPitch - transposition;

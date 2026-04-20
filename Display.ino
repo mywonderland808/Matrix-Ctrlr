@@ -7,7 +7,7 @@
 app_flags_t app_flags;
 
 ///////////////////////////////////////////////////////////
-// affichage démarage du firmware
+// firmware startup display
 ///////////////////////////////////////////////////////////
 void Display_FW(void) {
   lcd.setCursor(0, 0); lcd.print(F("ALPES MACHINES 2017 "));
@@ -41,7 +41,7 @@ void Display_Tick(void) {
   // display buttons
   if (app_flags.Display_DIN_Req)
   {
-    // NE PAS METTRE CETTE SECTION SINON DCO2 ClIC affiché au démarrage :
+    // DO NOT ENABLE THIS SECTION OR DCO2 ClIC is shown at startup:
     //    if (DIN_ConfigMap[last_din_pin].group == BUTGRP_LIVE && SoftPanel.Mode == Patch )
     //     LivePanel_DisplayDin(last_din_pin);
     //  else

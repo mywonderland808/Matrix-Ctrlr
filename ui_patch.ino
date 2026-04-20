@@ -341,7 +341,7 @@ void UI_Handle_Patch(void)
     Serial.print(F("uPatch = ")); Serial.println(uPatch[device]);
 #endif
 
-    // insérer ici la lecture du nom du tone en page B.PP (T.Heckmann)
+    // insert tone name read here on page B.PP (T.Heckmann)
     ToneName_Load(tBank, tPatch);
     elapsedTime = 0; // for temporary msg
     UI_Display_Patch(); // to update patch name on display
@@ -394,7 +394,7 @@ void UI_Handle_Patch(void)
         Write_Patch_To_BS(device, uBank[device], uPatch[device]); // save patch buffer in BS
         Store_LastBankPatch_to_EEPROM(device, uBank[device], uPatch[device]); // save device & patch numbers in eeprom
         //Read_Patch_From_BS(device, uBank[device], uPatch[device]); // reload what's just been saved
-        UpdateDinStates(); // mise à jour des Leds
+        UpdateDinStates(); // update LEDs
         // send EditBuffer[device] to core out for copy/past in MidiMonitor.app if necessary
         SendEditBuffer(device, INTERFACE_SERIAL3);
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]);
@@ -460,7 +460,7 @@ void UI_Handle_Patch(void)
           Reset_UI_ARP(); // stop arp parameters
 
           Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-          UpdateDinStates(); // mise à jour des Leds
+          UpdateDinStates(); // update LEDs
           SendEditBuffer(device, INTERFACE_SERIAL);  // send edit buffer :)
           // send Unison detune value :
           MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]);
@@ -492,7 +492,7 @@ void UI_Handle_Patch(void)
           ARP_GLOBAL_INIT(device);
           Reset_UI_ARP(); // stop arp parameters
           Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-          UpdateDinStates(); // mise à jour des Leds
+          UpdateDinStates(); // update LEDs
           SendEditBuffer(device, INTERFACE_SERIAL);
           // send Unison detune value TO DO :
           MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]);
@@ -527,7 +527,7 @@ void UI_Handle_Patch(void)
             tPatch = uPatch[device];
           }
           Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-          UpdateDinStates(); // mise à jour des Leds
+          UpdateDinStates(); // update LEDs
           SendEditBuffer(device, INTERFACE_SERIAL);
           MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]); // send Unison detune value
           ArpParameters_Load(device); // load arp parameters
@@ -637,7 +637,7 @@ void UI_Handle_Patch(void)
         else
         {
           MIDI_SetBank(INTERFACE_SERIAL, BankNumber);
-          MIDI_RequestSinglePatch(INTERFACE_SERIAL, ProgramNumber); // 0.99 marche tres bien ne pas changer
+          MIDI_RequestSinglePatch(INTERFACE_SERIAL, ProgramNumber); // 0.99 works very well, do not change
         }
         break;
 

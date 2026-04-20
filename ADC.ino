@@ -37,7 +37,7 @@ void ReadAnalog()
   delayMicroseconds (20);
 
   // we read pots 8 by 4 on each loop ;)
-  Analog[i]       = (Analog[i] * (10 - filter_ratio) + analogRead(A0) * filter_ratio) / 10; // nouveauté 1.10c : digital noise filtering !!
+  Analog[i]       = (Analog[i] * (10 - filter_ratio) + analogRead(A0) * filter_ratio) / 10; // new in 1.10c: digital noise filtering!!
   Analog[i + 8]   = (Analog[i + 8] * (10 - filter_ratio) + analogRead(A1) * filter_ratio) / 10; // (c) soundforce.nl -> EMA filtering (exponential mean average)
   Analog[i + 16]  = (Analog[i + 16] * (10 - filter_ratio) + analogRead(A2) * filter_ratio) / 10; // https://www.norwegiancreations.com/2015/10/tutorial-potentiometers-with-arduino-and-filtering/
   Analog[i + 24]  = (Analog[i + 24] * (10 - filter_ratio) + analogRead(A3) * filter_ratio) / 10; // https://en.wikipedia.org/wiki/Moving_average#Exponential_moving_average
@@ -102,12 +102,12 @@ void AIN_NotifyChange()
       }
     }
   }
-  // booting = 0; -> géré dans la loop() car utilisé par DIN_Notify
+  // booting = 0; -> handled in loop() because used by DIN_Notify
   RefreshSoftPanel = 0;
 }
 
 ///////////////////////////////////////////////////////////
-// Recall du loop, sert au démarrage ANALOG INIT
+// Loop recall, used during ANALOG INIT startup
 ///////////////////////////////////////////////////////////
 void Recall()
 {
