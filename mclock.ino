@@ -28,10 +28,10 @@ void mClockInit()
   send_stop = true;
   send_tick = false;
   // Set the callback function for the clock output to send MIDI Sync message.
-  uClock.setClock96PPQNOutput(ClockOut96PPQN);
+  uClock.setOnOutputPPQN(ClockOut96PPQN);
   // Set the callback function for MIDI Start and Stop messages.
-  uClock.setOnClockStartOutput(onClockStart);
-  uClock.setOnClockStopOutput(onClockStop);
+  uClock.setOnClockStart(onClockStart);
+  uClock.setOnClockStop(onClockStop);
   // Set the clock BPM to 126 BPM
   uClock.setTempo(bpm);
 
@@ -68,7 +68,7 @@ void onClockStop()
 ////////////////////////////////////////////////////////////////////////////////////////////
 // The callback function wich will be called by Clock each Pulse of 96PPQN clock resolution.
 //////////////////////////////////////////////////////////////////////////////////////////
-void ClockOut96PPQN(uint32_t * tick_)
+void ClockOut96PPQN(uint32_t tick_)
 {
   if (send_tick)
   {

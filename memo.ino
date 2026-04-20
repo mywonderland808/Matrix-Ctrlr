@@ -685,10 +685,10 @@ void FORMAT_Memory(unsigned char memory)
         lcd.print(F("ext.EEPROM page "));
         LCD_PrintBCD3(page);
 
-        mem_0.writePageFast(page, dataPage );
-        mem_1.writePageFast(page, dataPage );
-        mem_2.writePageFast(page, dataPage );
-        mem_3.writePageFast(page, dataPage );
+        mem_0.writePage(page, dataPage );
+        mem_1.writePage(page, dataPage );
+        mem_2.writePage(page, dataPage );
+        mem_3.writePage(page, dataPage );
 
       }
 #if DEBUG_eeprom
@@ -795,8 +795,8 @@ void FORMAT_Memory(unsigned char memory)
         Serial.print(F("ext.EEPROM page "));
         Serial.println(page, DEC);
 #endif
-        mem_0.writePageFast(page, dataPage );
-        mem_2.writePageFast(page, dataPage );
+        mem_0.writePage(page, dataPage );
+        mem_2.writePage(page, dataPage );
       }
 
 #if DEBUG_eeprom
@@ -838,8 +838,8 @@ void FORMAT_Memory(unsigned char memory)
         Serial.print(F("ext.EEPROM page "));
         Serial.println(page, DEC);
 #endif
-        mem_1.writePageFast(page, dataPage );
-        mem_3.writePageFast(page, dataPage );
+        mem_1.writePage(page, dataPage );
+        mem_3.writePage(page, dataPage );
       }
 #if DEBUG_eeprom
       Serial.println(F("FORMAT_Memory(3) / 512 pages INITIALISE ARP&SEQ finished"));

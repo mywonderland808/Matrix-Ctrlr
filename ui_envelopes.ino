@@ -3,7 +3,7 @@
 #include "chaosmatrix.h"
 #include "softpanel.h"
 #include "lcd.h"
-#include "midi.h"
+#include "Midi.h"
 #include "din.h"
 #include "device.h"
 

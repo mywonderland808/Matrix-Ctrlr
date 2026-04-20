@@ -44,7 +44,7 @@
 // project internal libraries
 #include "arp.h"
 #include "din.h"
-#include "midi.h"
+#include "Midi.h"
 #include "Display.h"
 #include "livepanel.h"
 #include "device.h"
@@ -216,6 +216,7 @@ struct MatrixCtrlrSettings : public MIDI_NAMESPACE::DefaultSettings
 {
   static const bool Use1ByteParsing = false; // set to false to process long sysex
   static const unsigned SysExMaxSize = 351;
+  static const long BaudRate = 31250;
   static const bool UseSenderActiveSensing = true;
   static const uint16_t SenderActiveSensingPeriodicity = 1000;
 };
@@ -223,10 +224,12 @@ struct Matrix1000Settings : public MIDI_NAMESPACE::DefaultSettings
 {
   static const bool Use1ByteParsing = false; // set to false to process long sysex
   static const unsigned SysExMaxSize = 351;
+  static const long BaudRate = 31250;
 };
 struct smallSysEx : public MIDI_NAMESPACE::DefaultSettings
 {
   static const unsigned SysExMaxSize = 32;
+  static const long BaudRate = 31250;
 };
 
 MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial1, MIDI3,  MatrixCtrlrSettings); // CORE DIN Midi

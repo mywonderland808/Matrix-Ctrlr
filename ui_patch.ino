@@ -3,7 +3,7 @@
 #include "softpanel.h"
 #include "lcd.h"
 #include "din.h"
-#include "midi.h"
+#include "Midi.h"
 #include "device.h"
 #include <EEPROM.h>
 
