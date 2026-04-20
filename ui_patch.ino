@@ -779,7 +779,7 @@ void UI_Handle_Patch(void)
 
         if (paste && (copyBuffer[135] == 1))        //pasting
         {
-          for (unsigned char i = 0; i < 128; i++)
+          for (unsigned char i = 0; i < 134; i++)
           {
             EditBuffer[device][i] = copyBuffer[i];
           }

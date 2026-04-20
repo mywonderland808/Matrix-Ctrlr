@@ -471,10 +471,10 @@ void Write_Default_Patchname(unsigned char device, unsigned char bank, unsigned 
 
     //sequence default (Carpenter)
     for ( j = 0; j < 32; j++)
-      dataPage[ j + 29] = pgm_read_byte_near (&Default_Sequence[3][32][0]);
+      dataPage[ j + 29] = pgm_read_byte_near (&Default_Sequence[3][j][0]);
 
     for ( j = 0; j < 32; j++)
-      dataPage[ j + 29 + 32] = pgm_read_byte_near (&Default_Sequence[3][32][1]);
+      dataPage[ j + 29 + 32] = pgm_read_byte_near (&Default_Sequence[3][j][1]);
 
     for ( j = 0; j < 34; j++)
       dataPage[ j + 29 + 32 + 32] = 0; // additional data : 34 bytes -> chords[3][6][2] ?
@@ -815,8 +815,8 @@ void FORMAT_Memory(unsigned char memory)
 
       for (unsigned char i = 0; i < 32; i++)
       {
-        dataPage[2 * i + 0 + 29] =  pgm_read_byte_near(&Default_Sequence[3][32][0]); // seq data
-        dataPage[2 * i + 1 + 29] =  pgm_read_byte_near(&Default_Sequence[3][32][1]); // seq data
+        dataPage[2 * i + 0 + 29] =  pgm_read_byte_near(&Default_Sequence[3][i][0]); // seq data
+        dataPage[2 * i + 1 + 29] =  pgm_read_byte_near(&Default_Sequence[3][i][1]); // seq data
 
       }
 
@@ -1024,7 +1024,7 @@ void READ_GlobalParameters(void)
 {
   for (unsigned char i = (EEPROM_GLOBALPARAMETERS - EEPROM_GLOBALPARAMETERS); i < (EEPROM_GLOBALPARAMETERS + 172 - EEPROM_GLOBALPARAMETERS); ++i)
   {
-    GlobalParameters[i]  = EEPROM.read(EEPROM_GLOBALPARAMETERS);
+    GlobalParameters[i]  = EEPROM.read(EEPROM_GLOBALPARAMETERS + i);
   }
 
 #if DEBUG_inteeprom

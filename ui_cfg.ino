@@ -698,6 +698,8 @@ void UI_Handle_Cfg()
     if (SoftPanel.EncoderValue != 0) {
       if (SoftPanel.EditButton == Edit1) {
         SetEncoderValue(&MIDI_CHANNEL, 16);
+        if (MIDI_CHANNEL < 1)
+          MIDI_CHANNEL = 1;
       }
     }
   }

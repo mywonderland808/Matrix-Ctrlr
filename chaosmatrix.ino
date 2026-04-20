@@ -1572,8 +1572,8 @@ void Set_OrigArpUniSeq_toDefault(void)
 
   //sequence default (Carpenter)
   for (unsigned char j = 0; j < 32; j++) {
-    sequenceOrig[j][0] = pgm_read_byte_near (&Default_Sequence[3][32][0]);
-    sequenceOrig[j][1] = pgm_read_byte_near (&Default_Sequence[3][32][1]);
+    sequenceOrig[j][0] = pgm_read_byte_near (&Default_Sequence[3][j][0]);
+    sequenceOrig[j][1] = pgm_read_byte_near (&Default_Sequence[3][j][1]);
   }
 }
 

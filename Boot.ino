@@ -46,7 +46,7 @@ void Boot(void)
   filter_ratio = EEPROM.read(EEPROM_FILTER_RATIO);
   if (filter_ratio == 0 || filter_ratio > 9) {
     filter_ratio = 1;
-    EEPROM.update(filter_ratio, EEPROM_FILTER_RATIO);
+    EEPROM.update(EEPROM_FILTER_RATIO, filter_ratio);
   }
 
   // recall interface behaviour:
