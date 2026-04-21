@@ -264,6 +264,7 @@ void DIN_NotifyChange(void)
                 LED_SetWriteLayer(previous_layer);
               }
               {
+                enum PanelMode_t mode_before = SoftPanel.Mode;
                 unsigned char page_before = SoftPanel.Page;
                 signed char incdec_step = SoftPanel_IncDecAsEncoderStep(din_pin);
                 unsigned char route_pin = din_pin;
@@ -274,14 +275,22 @@ void DIN_NotifyChange(void)
                   route_enc = incdec_step;
                 }
                 SoftPanel_Handler(route_pin, route_enc);
-                if (!UI_TempMessageActive())
                 {
-                  if (app_flags.Display_DIN_Req || SoftPanel.Page != page_before)
+                  const unsigned char transitioned_mode_or_page =
+                      (unsigned char)(SoftPanel.Mode != mode_before || SoftPanel.Page != page_before);
+                  /* Real menu transitions must redraw immediately even during temp-message lock,
+                     otherwise ResetTmpMsg() can restore the previous mode/page. */
+                  if (transitioned_mode_or_page)
                     SoftPanel_DisplayHandler();
-                  else if (din_pin == DIN_PAGE)
-                    SoftPanel_RefreshPageLed();
-                  else
-                    SoftPanel_DisplayHandler();
+                  else if (!UI_TempMessageActive())
+                  {
+                    if (app_flags.Display_DIN_Req || SoftPanel.Page != page_before)
+                      SoftPanel_DisplayHandler();
+                    else if (din_pin == DIN_PAGE)
+                      SoftPanel_RefreshPageLed();
+                    else
+                      SoftPanel_DisplayHandler();
+                  }
                 }
               }
               if (is_key_row && SoftPanel.SoftKeyFxAck)
