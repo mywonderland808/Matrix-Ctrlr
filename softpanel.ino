@@ -6,6 +6,9 @@
 #include "softpanel.h"
 #include "memo.h"
 #include "EEPROM.h"
+#include "ui_softkey_semantics.h"
+
+extern bool RefreshSoftPanel;
 
 SoftPanel_t SoftPanel;
 enum PanelMode_t getpanelmode();
@@ -25,7 +28,10 @@ void display_arp(void);
 void display_cfg(void);
 void set_panelmode_led(void);
 void scan_edit_buttons(void);
-
+static unsigned char mode_has_subpages(enum PanelMode_t mode);
+static void clear_softkey_overlay_leds(void);
+static unsigned char edit_button_matches_key_pin(unsigned char din_pin, enum EditButton_t eb);
+static unsigned char din_pin_for_edit_button(enum EditButton_t eb);
 /////////////////////////////////////////////////////////////////////////////
 //  Initializes variables for the softpanel
 /////////////////////////////////////////////////////////////////////////////
@@ -46,23 +52,91 @@ void SoftPanel_Init()
   // light up the led for panel mode
   DOUT_PinSet(DOUT_PATCH_SELECT, 1);
 
+  SoftPanel.SoftKeyFxAck           = 0;
+  SoftPanel.SubmenuNavKeyBlink     = 0;
+  SoftPanel.SuppressOneSoftButton = 255;
+
   FilterSustainMode       = EEPROM.read(EEPROM_FILTERSUSTAIN_MODE);
   FilterCutoffMode        = FILTER_FREQ_MODE_SYSEX;
 
   SoftPanel_DisplayHandler();
 }
 
-/////////////////////////////////////////////////////////////////////////////
-//  Handles display of the softpanel
-/////////////////////////////////////////////////////////////////////////////
+static unsigned char edit_button_matches_key_pin(unsigned char din_pin, enum EditButton_t eb)
+{
+  if (eb < Edit1 || eb > Edit5)
+    return 0;
+  if (din_pin == DIN_OSCILLATORS && eb == Edit1)
+    return 1;
+  if (din_pin == DIN_FILTER && eb == Edit2)
+    return 1;
+  if (din_pin == DIN_ENVELOPES && eb == Edit3)
+    return 1;
+  if (din_pin == DIN_KEYBOARD && eb == Edit4)
+    return 1;
+  if (din_pin == DIN_MATRIX && eb == Edit5)
+    return 1;
+  return 0;
+}
+
+static unsigned char din_pin_for_edit_button(enum EditButton_t eb)
+{
+  switch (eb)
+  {
+    case Edit1: return DIN_OSCILLATORS;
+    case Edit2: return DIN_FILTER;
+    case Edit3: return DIN_ENVELOPES;
+    case Edit4: return DIN_KEYBOARD;
+    case Edit5: return DIN_MATRIX;
+    default: return 255;
+  }
+}
+
+static void apply_softkey_arm_leds(void)
+{
+  unsigned char k1 = 0, k2 = 0, k3 = 0, k4 = 0, k5 = 0;
+
+  if (SoftPanel.EditButton >= Edit1 && SoftPanel.EditButton <= Edit5)
+  {
+    unsigned char p = din_pin_for_edit_button(SoftPanel.EditButton);
+    if (p != 255 && SoftPanel_EncoderArmPinAllowed(p))
+    {
+      switch (SoftPanel.EditButton)
+      {
+        case Edit1: k1 = 1; break;
+        case Edit2: k2 = 1; break;
+        case Edit3: k3 = 1; break;
+        case Edit4: k4 = 1; break;
+        case Edit5: k5 = 1; break;
+        default: break;
+      }
+    }
+  }
+  LED_SetWriteLayer(LED_LAYER_SELECTION);
+  DOUT_PinSet_Keypanel(k1, k2, k3, k4, k5, 0);
+}
+
 void SoftPanel_DisplayHandler()
 {
+  const unsigned char transitioned_mode_or_page =
+      (unsigned char)(SoftPanel.Mode != SoftPanel.LastMode || SoftPanel.LastPage != SoftPanel.Page);
+
   if (SoftPanel.Mode != SoftPanel.LastMode || SoftPanel.LastPage != SoftPanel.Page || RefreshSoftPanel)
   {
     SoftPanel.IsNewPage = 1;
     RefreshSoftPanel    = 0; // we're currently handled, so reset
   }
+  if (SoftPanel.IsNewPage)
+    clear_softkey_overlay_leds();
+  if (transitioned_mode_or_page)
+    SoftPanel.EditButton = Edit0;
+  /* Edit patch-name page uses lcd.blink(); turn off elsewhere to avoid a blinking block cursor. */
+  if (!(SoftPanel.Mode == Edit && SoftPanel.Page == SOFT_PAGE2))
+    lcd.noBlink();
+  LED_ClearLayer(LED_LAYER_SELECTION);
+  LED_SetWriteLayer(LED_LAYER_SELECTION);
   set_panelmode_led();
+  LED_SetWriteLayer(LED_LAYER_TOGGLE);
 
   switch (SoftPanel.Mode)
   {
@@ -106,21 +180,65 @@ void SoftPanel_DisplayHandler()
       break;
   }
 
+  apply_softkey_arm_leds();
+
+  // PAGE LED: ON if (!Shift && plain PAGE advances) OR (Shift && SHIFT+PAGE can go back one page).
+  // Holding Shift on the first page of a menu/submenu turns the LED off (no backward move).
+  LED_SetWriteLayer(LED_LAYER_TOGGLE);
+  DOUT_PinSet(DIN_ConfigMap[DIN_PAGE].dout_pin, mode_has_subpages(SoftPanel.Mode));
+
   SoftPanel.LastMode = SoftPanel.Mode;
   SoftPanel.LastPage = SoftPanel.Page;
   SoftPanel.IsNewPage = 0;
+  LED_Commit();
 }
 
 /////////////////////////////////////////////////////////////////////////////
 //  Sends MIDI and updates EditBuffer[device]
 /////////////////////////////////////////////////////////////////////////////
-void SoftPanel_Handler (unsigned char pin, unsigned char encval)
+void SoftPanel_AckSoftKeyActivity(void)
+{
+  if (DIN_IsSoftKeyRowPin(SoftPanel.Button))
+    SoftPanel.SoftKeyFxAck = 1;
+}
+
+void SoftPanel_ClearKeyArmOverlays(void)
+{
+  SoftPanel.EditButton = Edit0;
+  LED_InitLayersIfNeeded();
+  LED_SetWriteLayer(LED_LAYER_SELECTION);
+  DOUT_PinSet0(DOUT_DCO);
+  DOUT_PinSet0(DOUT_FILTER);
+  DOUT_PinSet0(DOUT_ENV);
+  DOUT_PinSet0(DOUT_KBD);
+  DOUT_PinSet0(DOUT_MATRIXMOD);
+  LED_SetWriteLayer(LED_LAYER_ACTIVITY);
+  DOUT_PinSet0(DOUT_DCO);
+  DOUT_PinSet0(DOUT_FILTER);
+  DOUT_PinSet0(DOUT_ENV);
+  DOUT_PinSet0(DOUT_KBD);
+  DOUT_PinSet0(DOUT_MATRIXMOD);
+  LED_Commit();
+  RefreshSoftPanel = true;
+}
+
+void SoftPanel_Handler(unsigned char pin, signed char encval)
 {
   SoftPanel.Button = pin;
   SoftPanel.EncoderValue = encval;
+  SoftPanel.SoftKeyFxAck = 0;
 
-  // Global page-back shortcut: SHIFT + PAGE.
-  // Keep Cfg untouched because it has explicit SHIFT+PAGE hidden-feature handlers.
+  /* SOFT_EDIT_1..5 share DIN values with submenu keys; capture hub before getpanelmode(). */
+  unsigned char was_edit_hub = (unsigned char)(SoftPanel.Mode == Edit && SoftPanel.Page == SOFT_PAGE1);
+
+  SoftPanel.Mode = getpanelmode();
+
+  if (SoftPanel.SuppressOneSoftButton != 255 && SoftPanel.Button == SoftPanel.SuppressOneSoftButton)
+    SoftPanel.Button = 255;
+  SoftPanel.SuppressOneSoftButton = 255;
+
+  /* Global page-back: SHIFT+PAGE steps back within the current mode until page 1, then stops
+     (no wrap to last page). Cfg uses local SHIFT+PAGE handlers instead. */
   if (SoftPanel.Button == DIN_PAGE && Shift && SoftPanel.Mode != Cfg)
   {
     if (SoftPanel.Page > SOFT_PAGE1)
@@ -129,8 +247,6 @@ void SoftPanel_Handler (unsigned char pin, unsigned char encval)
     SoftPanel.Button = 255; // consume button to avoid normal DIN_PAGE forward handling
   }
 
-  SoftPanel.Mode = getpanelmode();
-
 #if(DEBUG_softpanel)
   Serial.print(F("SoftPanel_Handler()/ pin ")); Serial.print(SoftPanel.Button, DEC); 
   Serial.print(F(" /encval : "));Serial.print(SoftPanel.EncoderValue, DEC); 
@@ -138,6 +254,11 @@ void SoftPanel_Handler (unsigned char pin, unsigned char encval)
 #endif
 
   scan_edit_buttons();
+
+  /* getpanelmode() clears EditButton on menu_select, but scan_edit_buttons() maps the same
+     pin (e.g. SOFT_EDIT_1 == DIN_OSCILLATORS) back to Edit1..5 — that latched the nav key LED. */
+  if (was_edit_hub && (SoftPanel.Mode == Oscillators || SoftPanel.Mode == Filter || SoftPanel.Mode == Envelopes || SoftPanel.Mode == Keyboard || SoftPanel.Mode == Matrix))
+    SoftPanel.EditButton = Edit0;
 
   switch (SoftPanel.Mode)
   {
@@ -181,6 +302,46 @@ void SoftPanel_Handler (unsigned char pin, unsigned char encval)
     default:
       break;
   }
+
+  {
+    unsigned char ack_from_handlers = SoftPanel.SoftKeyFxAck;
+    unsigned char key_pin = SoftPanel.Button;
+
+    if (!ack_from_handlers && key_pin != 255 && SoftPanel_EncoderArmPinAllowed(key_pin)
+        && SoftPanel.EditButton >= Edit1 && SoftPanel.EditButton <= Edit5
+        && edit_button_matches_key_pin(key_pin, SoftPanel.EditButton))
+      SoftPanel_AckSoftKeyActivity();
+
+    if (ack_from_handlers && key_pin != 255 && DIN_IsSoftKeyRowPin(key_pin))
+      SoftPanel.EditButton = Edit0;
+  }
+
+  if (SoftPanel.SubmenuNavKeyBlink)
+  {
+    SoftPanel.SoftKeyFxAck = 1;
+    SoftPanel.SubmenuNavKeyBlink = 0;
+  }
+}
+
+static void clear_softkey_overlay_leds(void)
+{
+  unsigned char previous_layer = LED_GetWriteLayer();
+
+  LED_SetWriteLayer(LED_LAYER_TOGGLE);
+  DOUT_PinSet0(DOUT_DCO);
+  DOUT_PinSet0(DOUT_FILTER);
+  DOUT_PinSet0(DOUT_ENV);
+  DOUT_PinSet0(DOUT_KBD);
+  DOUT_PinSet0(DOUT_MATRIXMOD);
+
+  LED_SetWriteLayer(LED_LAYER_ACTIVITY);
+  DOUT_PinSet0(DOUT_DCO);
+  DOUT_PinSet0(DOUT_FILTER);
+  DOUT_PinSet0(DOUT_ENV);
+  DOUT_PinSet0(DOUT_KBD);
+  DOUT_PinSet0(DOUT_MATRIXMOD);
+
+  LED_SetWriteLayer(previous_layer);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -188,24 +349,30 @@ void SoftPanel_Handler (unsigned char pin, unsigned char encval)
 /////////////////////////////////////////////////////////////////////////////
 void set_panelmode_led()
 {
-  DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);		// off
-  DOUT_PinSet1(DIN_ConfigMap[DIN_EDIT].dout_pin); 		// on
-  DOUT_PinSet0(DIN_ConfigMap[DIN_ARP].dout_pin); 		// on
-  DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
+  LED_SetWriteLayer(LED_LAYER_SELECTION);
+  DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);
+  DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);
+  DOUT_PinSet0(DIN_ConfigMap[DIN_ARP].dout_pin);
+  DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);
+  /* Edit submenus share the same soft keys as DCO/FLT/ENV/...; keep those mode LEDs off here
+     so only DIN_Notify's activity layer gives momentary press feedback. */
+  DOUT_PinSet0(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin);
+  DOUT_PinSet0(DIN_ConfigMap[DIN_FILTER].dout_pin);
+  DOUT_PinSet0(DIN_ConfigMap[DIN_ENVELOPES].dout_pin);
+  DOUT_PinSet0(DIN_ConfigMap[DIN_KEYBOARD].dout_pin);
+  DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX].dout_pin);
 
-  DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
-
-  if (SoftPanel.Page > SOFT_PAGE1)
-  {
-    DOUT_PinSet1(DIN_ConfigMap[DIN_PAGE].dout_pin); 	// on
-  }
+  DOUT_PinSet0(DIN_ConfigMap[DIN_PAGE].dout_pin); // enforced later by centralized PAGE policy
   switch (SoftPanel.Mode)
   {
-    case Patch: // turn LEDs on or off here: question?
+    case Patch:
+      DOUT_PinSet1(DIN_ConfigMap[DIN_PATCH].dout_pin);
       break;
     case Edit:
+      DOUT_PinSet1(DIN_ConfigMap[DIN_EDIT].dout_pin);
       break;
     case Arp:
+      DOUT_PinSet1(DIN_ConfigMap[DIN_ARP].dout_pin);
       break;
 
     case Cfg :
@@ -213,28 +380,106 @@ void set_panelmode_led()
       break;
 
     case Oscillators:
-      DOUT_PinSet1(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin);
-      break;
-
     case Filter:
-      DOUT_PinSet1(DIN_ConfigMap[DIN_FILTER].dout_pin);
-      break;
-
     case Envelopes:
-      DOUT_PinSet1(DIN_ConfigMap[DIN_ENVELOPES].dout_pin);
-      break;
-
     case Keyboard:
-      DOUT_PinSet1(DIN_ConfigMap[DIN_KEYBOARD].dout_pin);
-      break;
-
     case Matrix:
-      DOUT_PinSet1(DIN_ConfigMap[DIN_MATRIX].dout_pin);
+      /* Still in the Edit workflow: keep EDIT lit; section key LEDs stay momentary-only. */
+      DOUT_PinSet1(DIN_ConfigMap[DIN_EDIT].dout_pin);
       break;
 
     default:
       break;
   }
+}
+
+/* Cfg: PAGE advances only while there is a forward next page (no wrap); terminal pages LED off. */
+static unsigned char cfg_plain_page_advances(void)
+{
+  switch (SoftPanel.Page)
+  {
+    case SOFT_PAGE1:    /* hub -> advanced / hidden index */
+    case SOFT_PAGE11:   /* VIB -> page 12 */
+    case SOFT_PAGE2:    /* MID -> page 21 */
+    case SOFT_PAGE21:   /* MID -> page 22 */
+    case SOFT_PAGE51:   /* FORMAT -> return to hub secrets */
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+/* CFG: Shift+PAGE can step back only on these pages (matches UI_Handle_Cfg). */
+static unsigned char cfg_shift_page_can_go_back(void)
+{
+  switch (SoftPanel.Page)
+  {
+    case SOFT_PAGE12:   /* -> VIB p1 */
+    case SOFT_PAGE21:   /* -> MID p1 */
+    case SOFT_PAGE22:   /* -> MID p2 */
+    case SOFT_PAGE13:   /* advanced hub -> main hub */
+      return 1;
+    default:
+      return 0;
+  }
+}
+
+static unsigned char shift_page_can_go_back(enum PanelMode_t mode)
+{
+  if (!Shift)
+    return 0;
+  if (mode == Cfg)
+    return cfg_shift_page_can_go_back();
+  return SoftPanel.Page > SOFT_PAGE1;
+}
+
+static unsigned char plain_page_advances(enum PanelMode_t mode)
+{
+  switch (mode)
+  {
+    case Cfg:
+      return cfg_plain_page_advances();
+
+    case Patch:
+      /* P1–P3: PAGE forward; P4 copy/paste: terminal (plain PAGE no-op). */
+      return (SoftPanel.Page <= SOFT_PAGE3) ? 1 : 0;
+
+    case Edit:
+      return (SoftPanel.Page <= SOFT_PAGE4) ? 1 : 0;
+
+    case Arp:
+      return (SoftPanel.Page <= SOFT_PAGE4) ? 1 : 0;
+
+    case Oscillators:
+    case Filter:
+    case Envelopes:
+    case Matrix:
+      /* Three-page edit submenus: forward PAGE only until last page (no wrap). */
+      return (SoftPanel.Page < SOFT_PAGE3) ? 1 : 0;
+
+    case Keyboard:
+      /* Two-page edit submenu: forward PAGE only from first page. */
+      return (SoftPanel.Page < SOFT_PAGE2) ? 1 : 0;
+
+    default:
+      return 0;
+  }
+}
+
+/* PAGE LED: plain PAGE hint only while Shift is not held; Shift+PAGE hint only when back is possible. */
+static unsigned char mode_has_subpages(enum PanelMode_t mode)
+{
+  unsigned char forward = (unsigned char)(!Shift && plain_page_advances(mode));
+  unsigned char sback   = shift_page_can_go_back(mode);
+  return forward || sback;
+}
+
+void SoftPanel_RefreshPageLed(void)
+{
+  LED_InitLayersIfNeeded();
+  LED_SetWriteLayer(LED_LAYER_TOGGLE);
+  DOUT_PinSet(DIN_ConfigMap[DIN_PAGE].dout_pin, mode_has_subpages(SoftPanel.Mode));
+  LED_Commit();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -264,14 +509,6 @@ void scan_edit_buttons()
       SoftPanel.EditButton = Edit5;
       break;
 
-    case SOFT_EDIT_INC:
-      SoftPanel.EditButton = EditInc;
-      break;
-
-    case SOFT_EDIT_DEC:
-      SoftPanel.EditButton = EditDec;
-      break;
-
     case SOFT_EDIT_SHIFT:
       SoftPanel.EditButton = EditShift;
       break;
@@ -281,7 +518,8 @@ void scan_edit_buttons()
       break;
 
     case SOFT_EDIT_ENC_CLIC:
-      SoftPanel.EditButton = EditEncClic;
+      // Encoder push is handled via SoftPanel.Button in each mode; do not overwrite
+      // the selected soft key (Edit1..5) used for encoder routing and ARP focus LEDs.
       break;
 
     default:
@@ -377,8 +615,24 @@ enum PanelMode_t getpanelmode()
 
   if (menu_select)
   {
+    unsigned char from_edit_hub = (unsigned char)(SoftPanel.Mode == Edit && SoftPanel.Page == SOFT_PAGE1);
+
     // Menu key press always returns to the first page of targeted menu.
     SoftPanel.Page = SOFT_PAGE1;
+    /* Avoid carrying Edit1..Edit5 into a new mode (stale encoder routing / hub edge cases). */
+    SoftPanel.EditButton = Edit0;
+    /* Same DIN as KEY1..5: do not run submenu handler for this press (navigation only). */
+    if (from_edit_hub
+        && (mode == Oscillators || mode == Filter || mode == Envelopes || mode == Keyboard || mode == Matrix))
+    {
+      SoftPanel.SuppressOneSoftButton = SoftPanel.Button;
+      SoftPanel.SubmenuNavKeyBlink = 1;
+    }
+    else
+    {
+      SoftPanel.SuppressOneSoftButton = 255;
+      SoftPanel.SubmenuNavKeyBlink = 0;
+    }
     return mode;
   }
 

@@ -19,6 +19,18 @@ unsigned char BankNumberDump;
 unsigned char copyBuffer[136];
 static bool copy, paste;
 
+// Patch page 1: show preview slot + tone name while browsing; revert after idle (Display_Tick poll).
+#define PATCH_SCROLL_PREVIEW_MS 5000UL
+#define PATCH_SCROLL_POLL_TAIL_MS 1000UL
+#define PATCH_SCROLL_POLL_INTERVAL_MS 50UL
+static unsigned long patch_scroll_poll_window_end_ms = 0;
+static unsigned char patch_scroll_poll_snap_page = 255;
+
+void UI_Patch_SyncScrollSlotsFromLoaded(void)
+{
+  tBank = uBank[device];
+  tPatch = uPatch[device];
+}
 
 /////////////////////////////////////////////////////////////////////////////
 //  Display patch pages, page 1 for bank and program changes,
@@ -27,6 +39,12 @@ static bool copy, paste;
 /////////////////////////////////////////////////////////////////////////////
 void UI_Display_Patch (void)
 {
+  if (SoftPanel.Page != patch_scroll_poll_snap_page)
+  {
+    patch_scroll_poll_snap_page = SoftPanel.Page;
+    patch_scroll_poll_window_end_ms = 0;
+  }
+
   switch (SoftPanel.Page) {
 
     /*
@@ -46,7 +64,6 @@ void UI_Display_Patch (void)
       DOUT_PinSet0(DIN_ConfigMap[DIN_ENVELOPES].dout_pin); 	// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_KEYBOARD].dout_pin); 	// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX].dout_pin); 		// off
-      DOUT_PinSet1(DIN_ConfigMap[DIN_PAGE].dout_pin); 		// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
 
       //lcd.clear();
@@ -71,48 +88,48 @@ void UI_Display_Patch (void)
         default:
           break;
       }
-      if (elapsedTime < 100) {
-        //print temp Patch,Bank
-        LCD_PrintBCD1(tBank);
-        LCD_PrintBCD2(tPatch);
-        if (tPatch < 10)
-        {
-          lcd.setCursor(9, 0);
-          LCD_PrintCString(F("0")); // place a zero here for values below 10
+      {
+        // Preview only while browsing a different slot than loaded; not on boot (t was never synced).
+        unsigned char patch_show_browse_preview =
+            (elapsedTime < PATCH_SCROLL_PREVIEW_MS) &&
+            (tBank != uBank[device] || tPatch != uPatch[device]);
+        if (patch_show_browse_preview) {
+          LCD_PrintBCD1(tBank);
+          LCD_PrintBCD2(tPatch);
+          if (tPatch < 10)
+          {
+            lcd.setCursor(9, 0);
+            LCD_PrintCString(F("0"));
+          }
         }
-      }
-      else {
-        //lcd.print(F("-"));
-        LCD_PrintBCD1(uBank[device]);
-        LCD_PrintBCD2(uPatch[device]);
-        if (uPatch[device] < 10)
-        {
-          lcd.setCursor(9, 0);
-          LCD_PrintCString(F("0")); // place a zero here for values below 10
+        else {
+          LCD_PrintBCD1(uBank[device]);
+          LCD_PrintBCD2(uPatch[device]);
+          if (uPatch[device] < 10)
+          {
+            lcd.setCursor(9, 0);
+            LCD_PrintCString(F("0"));
+          }
+          tBank = uBank[device];
+          tPatch = uPatch[device];
         }
 
-        //reset:
-        tBank = uBank[device];
-        tPatch = uPatch[device];
-      }
-
-      // display patchname
-      lcd.setCursor(11, 0);
-      // temporary display of the name :
-      if (elapsedTime < 100) { // affiche temporaire 500 millisec
-        LCD_PrintCString(F(" ")); // LCD_PrintChar(CHAR_UP);
-        for (j = 0; j < 8; j++) {
-          LCD_PrintChar(ToneName[j]);
+        lcd.setCursor(11, 0);
+        if (patch_show_browse_preview) {
+          LCD_PrintCString(F(" "));
+          for (j = 0; j < 8; j++) {
+            LCD_PrintChar(ToneName[j]);
+          }
         }
-      }
-      else {
-        LCD_PrintCString(F(" "));
-        for (j = 0; j < 8; j++) {
-          if (EditBuffer[device][j] < 0x20) // cf ASCII tables
-            EditBuffer[device][j] = EditBuffer[device][j] + 0x40; // +64 (0x40) compatible with Matrix 1000 patch names
-          else
-            EditBuffer[device][j] = EditBuffer[device][j];
-          LCD_PrintChar( EditBuffer[device][j]);
+        else {
+          LCD_PrintCString(F(" "));
+          for (j = 0; j < 8; j++) {
+            if (EditBuffer[device][j] < 0x20) // cf ASCII tables
+              EditBuffer[device][j] = EditBuffer[device][j] + 0x40; // +64 (0x40) compatible with Matrix 1000 patch names
+            else
+              EditBuffer[device][j] = EditBuffer[device][j];
+            LCD_PrintChar(EditBuffer[device][j]);
+          }
         }
       }
 
@@ -136,10 +153,9 @@ void UI_Display_Patch (void)
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin); 		// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin); // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_FILTER].dout_pin); 		// off
-      DOUT_PinSet1(DIN_ConfigMap[DIN_ENVELOPES].dout_pin); 	// on "store to ?"
+      DOUT_PinSet0(DIN_ConfigMap[DIN_ENVELOPES].dout_pin); 	// off (no guidance LEDs)
       DOUT_PinSet0(DIN_ConfigMap[DIN_KEYBOARD].dout_pin); 	// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX].dout_pin); 		// off
-      DOUT_PinSet1(DIN_ConfigMap[DIN_PAGE].dout_pin); 		// on
       DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
 
       //1st line
@@ -188,10 +204,9 @@ void UI_Display_Patch (void)
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin); 		// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin); // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_FILTER].dout_pin); 		// off
-      DOUT_PinSet1(DIN_ConfigMap[DIN_ENVELOPES].dout_pin); 	// on "store to ?"
+      DOUT_PinSet0(DIN_ConfigMap[DIN_ENVELOPES].dout_pin); 	// off (no guidance LEDs)
       DOUT_PinSet0(DIN_ConfigMap[DIN_KEYBOARD].dout_pin); 	// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX].dout_pin); 		// off
-      DOUT_PinSet1(DIN_ConfigMap[DIN_PAGE].dout_pin); 		// on
       DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
 
       //1st line
@@ -247,7 +262,6 @@ void UI_Display_Patch (void)
     */
     case SOFT_PAGE4:
       DOUT_PinSet1(DIN_ConfigMap[DIN_PATCH].dout_pin);    // on
-      DOUT_PinSet1(DIN_ConfigMap[DIN_PAGE].dout_pin);     // on
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);     // off
 
       LCD_Clear();
@@ -255,21 +269,30 @@ void UI_Display_Patch (void)
       lcd.print(F("COPY & PASTE :      "));
       lcd.setCursor(0, 1);
       lcd.print(F("Cpy|Pst> Edt Arp Seq"));
+      LED_SetWriteLayer(LED_LAYER_TOGGLE);
       DOUT_PinSet(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin, copy);
       DOUT_PinSet(DIN_ConfigMap[DIN_FILTER].dout_pin, paste);
+      LED_SetWriteLayer(LED_LAYER_SELECTION);
       break;
 
-    case SOFT_PAGE5:
-      DOUT_PinSet1(DIN_ConfigMap[DIN_PATCH].dout_pin);    // on
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
-      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 1);
-      // 1st line
-      LCD_Clear();
-      lcd.setCursor(0, 0);
-      lcd.print(F("PATCH page5"));
-      break;
   }
+}
+
+void UI_Patch_PollScrollPreview(void)
+{
+  if (SoftPanel.Mode != Patch || SoftPanel.Page != SOFT_PAGE1)
+  {
+    patch_scroll_poll_window_end_ms = 0;
+    return;
+  }
+  unsigned long now = millis();
+  if (now >= patch_scroll_poll_window_end_ms)
+    return;
+  static unsigned long last_poll_ms;
+  if ((unsigned long)(now - last_poll_ms) < PATCH_SCROLL_POLL_INTERVAL_MS)
+    return;
+  last_poll_ms = now;
+  SoftPanel_DisplayHandler();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -344,6 +367,11 @@ void UI_Handle_Patch(void)
     // insert tone name read here on page B.PP (T.Heckmann)
     ToneName_Load(tBank, tPatch);
     elapsedTime = 0; // for temporary msg
+    if (SoftPanel.EncoderValue != 0)
+    {
+      unsigned long t = millis();
+      patch_scroll_poll_window_end_ms = t + PATCH_SCROLL_PREVIEW_MS + PATCH_SCROLL_POLL_TAIL_MS;
+    }
     UI_Display_Patch(); // to update patch name on display
 
 
@@ -383,7 +411,6 @@ void UI_Handle_Patch(void)
         break;
 
       case SOFT_EDIT_5: // SAV
-
         lcd.setCursor(0, 0);
         lcd.print(F("EditBuffer, Unison, "));
         lcd.setCursor(0, 1);
@@ -398,6 +425,7 @@ void UI_Handle_Patch(void)
         // send EditBuffer[device] to core out for copy/past in MidiMonitor.app if necessary
         SendEditBuffer(device, INTERFACE_SERIAL3);
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4: // send edit
@@ -413,6 +441,7 @@ void UI_Handle_Patch(void)
         SendEditBuffer(device, INTERFACE_SERIAL3);
         UpdateDinStates();
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, UnisonDetune[device]);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3: // send Orig
@@ -424,6 +453,7 @@ void UI_Handle_Patch(void)
         SendEditBufferOrig(INTERFACE_SERIAL3);
         UpdateDinStates();
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, UnisonDetuneOrig);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_2: // init patch in EditBuffer
@@ -436,10 +466,12 @@ void UI_Handle_Patch(void)
         }
         SendEditBuffer(device, INTERFACE_SERIAL3);
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, 0);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_1: // set & request patch from the Matrix1000
         MIDI_RequestEditBuffer(device, INTERFACE_SERIAL, uPatch[device]);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_INC: // increment 000-->001  099-->100 :: OK :)
@@ -519,7 +551,7 @@ void UI_Handle_Patch(void)
         {
           ARP_GLOBAL_INIT(device);
           Reset_UI_ARP(); // stop arp parameters
-          if (elapsedTime < 100) {
+          if (tBank != uBank[device] || tPatch != uPatch[device]) {
             uBank[device] = tBank;
             uPatch[device] = tPatch;
           } else {
@@ -558,6 +590,7 @@ void UI_Handle_Patch(void)
         if (BankNumberDump == 255)
           BankNumberDump = 9;
         MIDI_SetBank(INTERFACE_SERIAL, BankNumberDump);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_2: // bank increment
@@ -565,6 +598,7 @@ void UI_Handle_Patch(void)
         if (BankNumberDump > 9)
           BankNumberDump = 0;
         MIDI_SetBank(INTERFACE_SERIAL, BankNumberDump);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3: // click this button to store mBank into uBS
@@ -572,6 +606,7 @@ void UI_Handle_Patch(void)
         MIDI_ReceivingBank = true; // toggle state
         MIDI_SetBank(INTERFACE_SERIAL, BankNumberDump);
         MIDI_BankRequest(INTERFACE_SERIAL, BankNumberDump);
+        SoftPanel_AckSoftKeyActivity();
         // then store is done automatically in router.ino Handle(sysex)
         break;
 
@@ -580,12 +615,14 @@ void UI_Handle_Patch(void)
           uBank[device] = uBANK_MAX;
         else
           uBank[device]--;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_5: // increment BS
         uBank[device]++;
         if (uBank[device] > uBANK_MAX)
           uBank[device] = 0;
+        SoftPanel_AckSoftKeyActivity();
         break;
     }
   }
@@ -619,6 +656,7 @@ void UI_Handle_Patch(void)
           MIDI_RequestSinglePatch(INTERFACE_SERIAL, ProgramNumber);
 
         }
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_2: // increment patch & bank
@@ -639,6 +677,7 @@ void UI_Handle_Patch(void)
           MIDI_SetBank(INTERFACE_SERIAL, BankNumber);
           MIDI_RequestSinglePatch(INTERFACE_SERIAL, ProgramNumber); // 0.99 works very well, do not change
         }
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3: // click this button to store a patch sent by the Matrix1000 in the Ctrlr memory :
@@ -646,6 +685,7 @@ void UI_Handle_Patch(void)
         Set_OrigArpUniSeq_toDefault();
         // then save
         Write_Patch_To_BS(device, uBank[device], uPatch[device]);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4: // decrement BP
@@ -661,6 +701,7 @@ void UI_Handle_Patch(void)
         if (uBank[device] > uBANK_MAX) {
           uBank[device] = 0;
         }
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_5: // increment BP
@@ -676,6 +717,7 @@ void UI_Handle_Patch(void)
         if (uBank[device] > uBANK_MAX) {
           uBank[device] = 0;
         }
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_ENC_CLIC: // encoder clic : load patch
@@ -739,30 +781,20 @@ void UI_Handle_Patch(void)
       }
     }
   } // end of page3
-  else if (SoftPanel.Page == SOFT_PAGE4) ////////////////////////////////////////// PAGE 4 ////////////////////////
+  else if (SoftPanel.Page == SOFT_PAGE4) ////////////////////////////////////////// PAGE 4 (copy/paste) ////////////
   {
     switch (SoftPanel.Button) {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE1;
-        break;
-
-      default:
-        break;
-    }
-  }
-  else //////////////////////////////////////////////// PAGE 5 /////////////////////////
-  {
-    switch (SoftPanel.Button) {
-      case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE1; // goto page 1
         break;
 
       case SOFT_EDIT_1: // cpy
         copy = true;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_2: // past
         paste = true;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3: // EditBuffer copying
@@ -775,6 +807,7 @@ void UI_Handle_Patch(void)
           copyBuffer[134] = UnisonDetune[device]; // unison
           copyBuffer[135] = 1; // typ EB
           copy = false;
+          SoftPanel_AckSoftKeyActivity();
         }
 
         if (paste && (copyBuffer[135] == 1))        //pasting
@@ -785,6 +818,7 @@ void UI_Handle_Patch(void)
           }
           UnisonDetune[device] = copyBuffer[134];
           paste = false;
+          SoftPanel_AckSoftKeyActivity();
         }
         else
           return; // quit
@@ -800,6 +834,7 @@ void UI_Handle_Patch(void)
           }
           copyBuffer[135] = 2; // typ ArpParam
           copy = false;
+          SoftPanel_AckSoftKeyActivity();
         }
 
         if (paste && (copyBuffer[135] == 2))        //pasting
@@ -809,6 +844,7 @@ void UI_Handle_Patch(void)
             ArpParameters[device][i] = copyBuffer[i];
           }
           paste = false;
+          SoftPanel_AckSoftKeyActivity();
         }
         else return;
         break;
@@ -825,6 +861,7 @@ void UI_Handle_Patch(void)
           }
           copyBuffer[135] = 3;
           copy = false;
+          SoftPanel_AckSoftKeyActivity();
         }
 
         if (paste && (copyBuffer[135] == 3))        //pasting
@@ -837,6 +874,7 @@ void UI_Handle_Patch(void)
             }
           }
           paste = false;
+          SoftPanel_AckSoftKeyActivity();
         }
         else return;
         break;

@@ -178,6 +178,7 @@ void UI_Handle_Filter()
         param = SX_FILTER_LEVERMOD;
         value = EditBuffer[device][EB_FILTER_LEVERMOD];
         MIDI_SendVoiceParam(INTERFACE_SERIAL, param, value, true);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_2:
@@ -185,6 +186,7 @@ void UI_Handle_Filter()
         param = SX_FILTER_LEVERMOD;
         value = EditBuffer[device][EB_FILTER_LEVERMOD];
         MIDI_SendVoiceParam(INTERFACE_SERIAL, param, value, true);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3:
@@ -192,6 +194,7 @@ void UI_Handle_Filter()
         param = SX_FILTER_KEYBOARDMOD;
         value = EditBuffer[device][EB_FILTER_KEYBOARDMOD];
         MIDI_SendVoiceParam(INTERFACE_SERIAL, param, value, true);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4:
@@ -199,6 +202,7 @@ void UI_Handle_Filter()
         param = SX_FILTER_KEYBOARDMOD;
         value = EditBuffer[device][EB_FILTER_KEYBOARDMOD];
         MIDI_SendVoiceParam(INTERFACE_SERIAL, param, value, true);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
     } // end switch SoftPanel.Button
@@ -213,6 +217,7 @@ void UI_Handle_Filter()
     {
       SendEditBuffer(device, INTERFACE_SERIAL);
       send_vcaenvelope = 0;
+      SoftPanel_AckSoftKeyActivity();
     }
 
     if (SoftPanel.EncoderValue != 0)
@@ -251,11 +256,11 @@ void UI_Handle_Filter()
   }
   else //////////////////////////////////////////////// page 3 de FLT/VCA //////////////////////////////
   {
-    if (SoftPanel.Button == DIN_PAGE)
-      SoftPanel.Page = SOFT_PAGE1;
-
     switch (SoftPanel.Button)
     {
+      case DIN_PAGE:
+        break;
+
       /////////////////////////////// A REVOIR //////////////////////////////////////////
       case SOFT_EDIT_1:
       case SOFT_EDIT_2: // toggle filter cutoff tweak mode, sysex, or continuous controller, lever 3 (breath)
@@ -272,6 +277,7 @@ void UI_Handle_Filter()
             EditBuffer[device][ EB_FILTER_FREQ] = 0;
             MIDI_SendVoiceParam(INTERFACE_SERIAL, SX_FILTER_FREQ, 0, true);
             MIDI_SendMatrixModParam(filter_cc_modbus, EditBuffer[device][EB_MmodMap[filter_cc_modbus].Source], EditBuffer[device][EB_MmodMap[filter_cc_modbus].Destination], 63); // max
+            SoftPanel_AckSoftKeyActivity();
           }
           else
           {
@@ -286,7 +292,10 @@ void UI_Handle_Filter()
             EditBuffer[device][ EB_MmodMap[filter_cc_modbus].Source ]       = MMOD_SRC_UNUSED;
             EditBuffer[device][ EB_MmodMap[filter_cc_modbus].Destination ]  = MMOD_DEST_UNUSED;
             MIDI_SendMatrixModParam(filter_cc_modbus, EditBuffer[device][EB_MmodMap[filter_cc_modbus].Source], EditBuffer[device][EB_MmodMap[filter_cc_modbus].Destination], EditBuffer[device][ EB_MmodMap[filter_cc_modbus].Amount ]  );
+            SoftPanel_AckSoftKeyActivity();
           }
+          else
+            SoftPanel_AckSoftKeyActivity(); /* mode still toggled */
         } // end FilterCutoffMode
 
         break;
@@ -294,6 +303,7 @@ void UI_Handle_Filter()
       case SOFT_EDIT_4: // toggle sustain workaround mode (single-parameter send vs full-buffer resend)
         FilterSustainMode = FilterSustainMode == FILTER_ENV_MODE_BUGGED ? FILTER_ENV_MODE_HACKED : FILTER_ENV_MODE_BUGGED;
         EEPROM.update(EEPROM_FILTERSUSTAIN_MODE, FilterSustainMode); // save this
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       default:

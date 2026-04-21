@@ -78,6 +78,12 @@
 #define SOFT_EDIT_INC  DIN_INC
 #define SOFT_EDIT_DEC  DIN_DEC
 
+/* KEY1..KEY5 soft row (same pins as submenu shortcuts): DIN 9,8,12,13,14 */
+#define DIN_IsSoftKeyRowPin(p) \
+  ((unsigned char)(p) == (unsigned char)DIN_OSCILLATORS || (unsigned char)(p) == (unsigned char)DIN_FILTER \
+   || (unsigned char)(p) == (unsigned char)DIN_ENVELOPES || (unsigned char)(p) == (unsigned char)DIN_KEYBOARD \
+   || (unsigned char)(p) == (unsigned char)DIN_MATRIX)
+
 // DOUT DEFINES : 
 #define DOUT_LFO1_WAVESELECT 26 // dout pin
 #define DOUT_LFO2_WAVESELECT 27 // dout pin

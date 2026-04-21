@@ -4,6 +4,10 @@
 #include "define.h"
 #include "chaosmatrix.h"
 #include "pots.h"
+#include "softpanel.h"
+#include "ui_softkey_semantics.h"
+#include "Display.h"
+#include "seq.h"
 
 static bool button_state[NBR_BUTTON]; // button state
 static bool old_button_state[NBR_BUTTON];
@@ -167,7 +171,7 @@ void DIN_NotifyChange(void)
           break;
 
         case DIN_PAGE:
-          DOUT_PinSet(DOUT_PAGE, din_pin_value);
+          // PAGE LED is owned by softpanel page-policy rendering.
           break;
 
         case DIN_PATCH:
@@ -245,8 +249,47 @@ void DIN_NotifyChange(void)
             break;
 
           case BUTGRP_SOFT:
-            SoftPanel_Handler(din_pin, 0); // no encoder inc/dec
-            SoftPanel_DisplayHandler(); // move to display tick with a request
+            {
+              const unsigned char is_key_row = DIN_IsSoftKeyRowPin(din_pin);
+              /* INC/DEC on Arp SEQ page: no-op when neither record nor play — skip momentary LED. */
+              const unsigned char arp_seq_incdec_noop =
+                  (unsigned char)((din_pin == DIN_INC || din_pin == DIN_DEC) && SoftPanel.Mode == Arp
+                                  && SoftPanel.Page == SOFT_PAGE2 && !ui_seqRec && !ui_seqPlay);
+              /* KEY1..5: activity only if handler reports real action (after SoftPanel_Handler). */
+              if (!is_key_row && !arp_seq_incdec_noop)
+              {
+                unsigned char previous_layer = LED_GetWriteLayer();
+                LED_SetWriteLayer(LED_LAYER_ACTIVITY);
+                DOUT_PinSet(DIN_ConfigMap[din_pin].dout_pin, 1);
+                LED_SetWriteLayer(previous_layer);
+              }
+              {
+                unsigned char page_before = SoftPanel.Page;
+                signed char incdec_step = SoftPanel_IncDecAsEncoderStep(din_pin);
+                unsigned char route_pin = din_pin;
+                signed char route_enc = 0;
+                if (incdec_step != 0)
+                {
+                  route_pin = SOFTPANEL_PIN_NONE;
+                  route_enc = incdec_step;
+                }
+                SoftPanel_Handler(route_pin, route_enc);
+                if (app_flags.Display_DIN_Req || SoftPanel.Page != page_before)
+                  SoftPanel_DisplayHandler();
+                else if (din_pin == DIN_PAGE)
+                  SoftPanel_RefreshPageLed();
+                else
+                  SoftPanel_DisplayHandler();
+              }
+              if (is_key_row && SoftPanel.SoftKeyFxAck)
+              {
+                unsigned char previous_layer = LED_GetWriteLayer();
+                LED_SetWriteLayer(LED_LAYER_ACTIVITY);
+                DOUT_PinSet(DIN_ConfigMap[din_pin].dout_pin, 1);
+                LED_SetWriteLayer(previous_layer);
+                LED_Commit();
+              }
+            }
 #if DEBUG_din
             Serial.println("btngrp soft");
 #endif
@@ -261,7 +304,10 @@ void DIN_NotifyChange(void)
 
           case BUTGRP_SHIFT:
             if (din_pin == DIN_SHIFT)
+            {
               Shift = SHIFT_VALUE; // set Shift to 1
+              SoftPanel_DisplayHandler(); // PAGE LED may depend on Shift (terminal page hint)
+            }
             if (din_pin == DIN_ALT)
             {
               ++Alt;
@@ -288,13 +334,24 @@ void DIN_NotifyChange(void)
       else if ((din_pin_value == 0) && (DIN_ConfigMap[din_pin].group == BUTGRP_SHIFT))
       {
         if (din_pin == DIN_SHIFT)
+        {
           Shift = 0; // reset Shift to zero only when Shift button is released
+          SoftPanel_DisplayHandler(); // PAGE LED may depend on Shift (terminal page hint)
+        }
 #if DEBUG_din
 
         Serial.print("Shift="); Serial.println(Shift);
         Serial.print("Alt="); Serial.println(Alt);
         Serial.println();
 #endif
+      }
+      else if ((din_pin_value == 0) && (DIN_ConfigMap[din_pin].group == BUTGRP_SOFT))
+      {
+        // Release soft-key feedback overlay.
+        unsigned char previous_layer = LED_GetWriteLayer();
+        LED_SetWriteLayer(LED_LAYER_ACTIVITY);
+        DOUT_PinSet(DIN_ConfigMap[din_pin].dout_pin, 0);
+        LED_SetWriteLayer(previous_layer);
       }
       else
       {

@@ -2,6 +2,7 @@
 #include "livepanel.h"
 #include "memo.h"
 #include "oner.h"
+#include "ui_patch.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -162,6 +163,9 @@ void Boot(void)
   //  Init_Seq();
 
   delay(200);
+
+  // Match browse cursor to loaded patch (tBank/tPatch are otherwise 0 at cold boot → garbage "preview").
+  UI_Patch_SyncScrollSlotsFromLoaded();
 
   // load softpanel (default display)
   SoftPanel_Init();

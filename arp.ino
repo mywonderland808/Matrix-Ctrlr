@@ -82,7 +82,7 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
   {59, 1, 126}, // ui_aSplit = 59; // B before C3
   {3, 0, 6},  //  ui_TrspA = 3
   {3, 0, 6},  //  ui_TrspB = 3
-  {2, 0, 10}, //  SEQ nbr
+  {2, 0, 9}, //  SEQ nbr (Default_Sequence rows are 0..9)
   {0, 0, 5},  //  typ
   {5, 1, 96}, //  arp div index
   {1, 1,  4}, //  arp_mltp
@@ -92,7 +92,7 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
   {false, false, true}, // active arp
   {false, false, true}, // active seq
   {3, 1, 47}, // seq speed max could be 96 (2mes)
-  {0, 0, 32}, // seqLength
+  {0, 0, 32}, // seq Len stored in patch: 0 = no sequence, 1..32 = step count
 };
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -119,6 +119,9 @@ void ArpParameters_Load(unsigned char device)
       else
         ArpParametersOrig[k]  = ArpParametersOrig[k]; // leave unchanged (useful line for later, like random or smtg)
     }
+
+    for (unsigned char k = 0; k < 20; ++k)
+      ArpParameters[device][k] = ArpParametersOrig[k];
 
     //initialise achord
     Init_aChord();

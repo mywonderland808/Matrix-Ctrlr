@@ -8,6 +8,7 @@
 #include "memo.h"
 #include "ui_patch.h"
 #include "device.h"
+#include "define.h"
 #include <LiquidCrystal.h>
 
 unsigned char banksaved;
@@ -20,6 +21,23 @@ unsigned char ascii;
 // for blinking characters
 static unsigned char curseur;
 
+/* Matrix-1000: only the first 200 user patches (bank 0 and 1, program 0-99 each) are RAM;
+   higher banks are factory ROM. Matrix-6: use full bank range from define.h. */
+static unsigned char edit_p3_store_bank_max(void)
+{
+  if (matrix_modele == MATRIX_6)
+    return uBANK_MAX;
+  return 1;
+}
+
+static void edit_p3_clamp_store_target(void)
+{
+  unsigned char mx = edit_p3_store_bank_max();
+  if (banksaved > mx)
+    banksaved = mx;
+  if (programsaved > 99)
+    programsaved = 99;
+}
 
 /*
   EDIT PAGE 1
@@ -31,8 +49,10 @@ static unsigned char curseur;
   EDIT PAGE 3
   []  []   [ ]  []  []
   12345678901234567890
-  BNK SAVE PATCH?
-  0   abcdeghj:00 save
+  Save Mx buffer in
+  Patch: B/PP     STORE
+  KEY3/4 bank +/- enc scrolls B/P (wrap 99->next bn)
+  M1000: bank 0-1 only (200 RAM)
 
    EDIT PAGE 2
    []  []   [ ]  []  []
@@ -54,14 +74,17 @@ void UI_Display_Edit (void)
     case SOFT_PAGE1:
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);			// off
       DOUT_PinSet1(DIN_ConfigMap[DIN_EDIT].dout_pin); 			// on
-      DOUT_PinSet_Keypanel(1, 1, 1, 1, 1, 1);
+      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
       DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
 
-      LCD_Clear();
-      LCD_CursorSet(0 + LCD_Offset);
-      LCD_PrintCString(F("DCO FLT ENV KBD MTRX"));
-      LCD_CursorSet(64 + LCD_Offset);
-      LCD_PrintCString(F("LFO VCA ENV PRTA RMP"));
+      if (SoftPanel.IsNewPage)
+      {
+        LCD_Clear();
+        LCD_CursorSet(0 + LCD_Offset);
+        LCD_PrintCString(F("DCO FLT ENV KBD MTRX"));
+        LCD_CursorSet(64 + LCD_Offset);
+        LCD_PrintCString(F("LFO VCA ENV PRTA RMP"));
+      }
       break;
 
     case SOFT_PAGE2: // name the patch
@@ -77,28 +100,29 @@ void UI_Display_Edit (void)
 
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);			// off
       DOUT_PinSet1(DIN_ConfigMap[DIN_EDIT].dout_pin); 			// on
-      DOUT_PinSet_Keypanel(1, 0, 0, 0, 1, 1);
+      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
       DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
 
-      // display info 1st line
-      LCD_Clear();
-      lcd.setCursor(0, 0);
-      lcd.print(F("Set name w/ encoder:"));
-
-      // display info 2nd line
-      lcd.setCursor(1, 1);
-      LCD_PrintChar(CHAR_DOWN);
+      if (SoftPanel.IsNewPage)
+      {
+        LCD_Clear();
+        lcd.setCursor(0, 0);
+        lcd.print(F("Set name w/ encoder:"));
+        lcd.setCursor(1, 1);
+        LCD_PrintChar(CHAR_DOWN);
+        lcd.setCursor(18, 1);
+        LCD_PrintChar(CHAR_UP);
+        lcd.print(F(" "));
+      }
 
       lcd.setCursor(4, 1);
       lcd.print(uBank[device]);
       lcd.print(uPatch[device]);
       if (uPatch[device] < 10) {
-        lcd.setCursor(5, 1);;
+        lcd.setCursor(5, 1);
         lcd.print(F("0"));
       }
 
-      //      lcd.print(F("  "));
-      // print name :
       lcd.setCursor(8, 1);
       for (unsigned char i = 0; i < 8; i++) {
         if (EditBuffer[device][i] < 0x20) // cf ASCII tables
@@ -108,40 +132,36 @@ void UI_Display_Edit (void)
         LCD_PrintChar(EditBuffer[device][i]);
       }
 
-
-      lcd.setCursor(18, 1);
-      LCD_PrintChar(CHAR_UP);
-      lcd.print(F(" ")); // bug of blinking cursor solved
+      lcd.setCursor((unsigned char)(8 + curseur), 1);
+      lcd.blink();
       break;
 
     /*
       EDIT PAGE 3
       []  []   [ ]  []  []
       01234567890123456789
-      Export currentpatch:
-      Matrix_slot XXX - DO
-       o   o    o   *   *
+      Save Mx buffer in
+      Patch: B/PP     STORE
+      Encoder: continuous B/P (99->+1 bank); M1000 RAM 200.
     */
-    case SOFT_PAGE3: // save patch to matrix1000 memory
+    case SOFT_PAGE3: // Store edit buffer on Matrix (synth program slot)
 
       //      if (SoftPanel.IsNewPage) {
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);      // off
       DOUT_PinSet1(DIN_ConfigMap[DIN_EDIT].dout_pin);       // off
-      DOUT_PinSet_Keypanel(0, 0, 0, 1, 1, 1);
+      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
       DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
 
       LCD_Clear();
       lcd.setCursor(0, 0);
-      lcd.print(F("Export currentpatch:"));
+      lcd.print(F("Save Mx buffer in"));
       lcd.setCursor(0, 1);
-      lcd.print(F("Matrix_slot "));
+      lcd.print(F("Patch: "));
       LCD_PrintBCD1(banksaved);
-      LCD_PrintBCD2(programsaved);
-      if (programsaved < 10) {
-        lcd.setCursor(13, 1);
-        lcd.print(F("0")); // place a zero here for values below 10
-      }
-      saved = 0;
+      lcd.print(F("/"));
+      if (programsaved < 10)
+        lcd.print(F("0"));
+      lcd.print(programsaved, DEC);
       //      }
       //
       //      LCD_PrintBCD2(uPatch[device]);
@@ -164,11 +184,11 @@ void UI_Display_Edit (void)
       //        LCD_PrintCString(F("0")); // place a zero here for values below 10
       //      }
 
-      lcd.setCursor(18, 1);
+      lcd.setCursor(15, 1);
       if (!saved)
-        LCD_PrintCString(F("DO"));
+        lcd.print(F("STORE"));
       else
-        LCD_PrintCString(F("  "));
+        lcd.print(F(" OK "));
       //    }
       break;
 
@@ -239,6 +259,10 @@ void UI_Handle_Edit(void)
       case DIN_PAGE:
         lcd.noBlink();
         SoftPanel.Page = SOFT_PAGE3;
+        banksaved  = uBank[device];
+        programsaved = uPatch[device];
+        edit_p3_clamp_store_target();
+        saved = 0;
         break;
 
       case SOFT_EDIT_1: // "<-"
@@ -246,11 +270,12 @@ void UI_Handle_Edit(void)
           curseur = 7;
         else
           --curseur;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_5: // "->"
         ++curseur;
-
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_INC:
@@ -297,7 +322,6 @@ void UI_Handle_Edit(void)
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE1;
         break;
 
       case SOFT_EDIT_2:
@@ -305,6 +329,7 @@ void UI_Handle_Edit(void)
         LCD_Clear();
         lcd.print(F("all 24LC512 cleared  "));
         elapsedTime = 0;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3:
@@ -312,6 +337,7 @@ void UI_Handle_Edit(void)
         LCD_Clear();
         lcd.print(F("intern EEPROM cleared"));
         elapsedTime = 0;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4:
@@ -319,6 +345,7 @@ void UI_Handle_Edit(void)
         LCD_Clear();
         lcd.print(F("4x24LC512 initiliased"));
         elapsedTime = 0;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       default:
@@ -339,22 +366,27 @@ void UI_Handle_Edit(void)
 
       case SOFT_EDIT_1:
         WizardEditBuffer( device, 1);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_2:
         WizardEditBuffer( device, 2);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3:
         WizardEditBuffer( device, 3);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4:
         WizardEditBuffer( device, 4);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_5:
         WizardEditBuffer( device, 5);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       default:
@@ -366,7 +398,6 @@ void UI_Handle_Edit(void)
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE1; // leave randomizer and return to edit root
         break;
 
       case DIN_EDIT:
@@ -375,14 +406,17 @@ void UI_Handle_Edit(void)
 
       case SOFT_EDIT_1:
         WizardEditBuffer( device, 6);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_2:
         WizardEditBuffer( device, 7);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3:
         WizardEditBuffer( device, 8);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       default:
@@ -395,40 +429,60 @@ void UI_Handle_Edit(void)
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        if (!RefreshSoftPanel)
-          SoftPanel.Page = SOFT_PAGE4;
+        SoftPanel.Page = SOFT_PAGE4;
 #if DEBUG_LCD
         SoftPanel.Page = SOFT_PAGE6; // retour debut
 #endif
         break;
 
-      case SOFT_EDIT_4:
-        if (!RefreshSoftPanel) {
-          banksaved = banksaved == 0 ? 1 : 0;
-          saved = 0;
+      case SOFT_EDIT_3: // bank up
+        {
+          const unsigned char bmx = edit_p3_store_bank_max();
+          if (banksaved >= bmx)
+            banksaved = 0;
+          else
+            ++banksaved;
         }
+        saved = 0;
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_4: // bank down
+        {
+          const unsigned char bmx = edit_p3_store_bank_max();
+          if (banksaved == 0)
+            banksaved = bmx;
+          else
+            --banksaved;
+        }
+        saved = 0;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_5:
-        if (!RefreshSoftPanel) {
-          StoreEditBuffer(INTERFACE_SERIAL, banksaved, programsaved);
-          saved = 1;
-        }
+        edit_p3_clamp_store_target();
+        StoreEditBuffer(INTERFACE_SERIAL, banksaved, programsaved);
+        saved = 1;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case DIN_EDIT:
-        if (!RefreshSoftPanel)
-          SoftPanel.Page = SOFT_PAGE1;
+        SoftPanel.Page = SOFT_PAGE1;
         break;
     }
     if (SoftPanel.EncoderValue != 0)
     {
-      // encoder
-      programsaved += SoftPanel.EncoderValue;
-      if (programsaved > 99)
-        programsaved = 0;
-      if (programsaved > 99)
-        programsaved = 99;
+      const unsigned char bmx = edit_p3_store_bank_max();
+      const int nbanks = (int)bmx + 1;
+      const int slots = nbanks * 100;
+      long idx = (long)banksaved * 100L + (long)programsaved;
+      idx += (long)SoftPanel.EncoderValue;
+      idx %= (long)slots;
+      if (idx < 0)
+        idx += (long)slots;
+      banksaved = (unsigned char)(idx / 100);
+      programsaved = (unsigned char)(idx % 100);
+      edit_p3_clamp_store_target();
       saved = 0;
     } // end if encoder
   } // end else page 3

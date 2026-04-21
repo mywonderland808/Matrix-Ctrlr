@@ -211,24 +211,28 @@ void UI_Handle_Oscillators()
       {
         case SOFT_EDIT_1:
           SoftPanel.Selected_Osc = SoftPanel.Selected_Osc == 0 ? 1 : 0;
+          SoftPanel_AckSoftKeyActivity();
           break;
 
         case SOFT_EDIT_2: // pitch bend, toggle on/off, levermod
           EditBuffer[device][EB_OscillatorMap[SoftPanel.Selected_Osc].LeverMod] ^= (1 << 0); // toggle bit 0
           param = SoftPanel.Selected_Osc == 0 ? SX_OSC1_LEVERMOD : SX_OSC2_LEVERMOD;
           value = EditBuffer[device][EB_OscillatorMap[SoftPanel.Selected_Osc].LeverMod];
+          SoftPanel_AckSoftKeyActivity();
           break;
 
         case SOFT_EDIT_3: // mod wheel, toggle on/off, levermod
           EditBuffer[device][EB_OscillatorMap[SoftPanel.Selected_Osc].LeverMod] ^= (1 << 1); // toggle bit 1
           param = SoftPanel.Selected_Osc == 0 ? SX_OSC1_LEVERMOD : SX_OSC2_LEVERMOD;
           value = EditBuffer[device][EB_OscillatorMap[SoftPanel.Selected_Osc].LeverMod];
+          SoftPanel_AckSoftKeyActivity();
           break;
 
         case SOFT_EDIT_4: // portamento, toggle on/off, keyboardmod
           EditBuffer[device][EB_OscillatorMap[SoftPanel.Selected_Osc].KeyboardMod] ^= (1 << 0); // toggle bit 0
           param = SoftPanel.Selected_Osc == 0 ? SX_OSC1_KEYBOARDMOD : SX_OSC2_KEYBOARDMOD;
           value = EditBuffer[device][EB_OscillatorMap[SoftPanel.Selected_Osc].KeyboardMod];
+          SoftPanel_AckSoftKeyActivity();
           break;
 
         case SOFT_EDIT_5: // keybd tracking, toggle on/off, keyboardmod
@@ -238,7 +242,10 @@ void UI_Handle_Oscillators()
             EditBuffer[device][EB_OscillatorMap[SoftPanel.Selected_Osc].KeyboardMod] ^= (1 << 1); // toggle bit 1
             param = SoftPanel.Selected_Osc == 0 ? SX_OSC1_KEYBOARDMOD : SX_OSC2_KEYBOARDMOD;
             value = EditBuffer[device][EB_OscillatorMap[SoftPanel.Selected_Osc].KeyboardMod];
+            SoftPanel_AckSoftKeyActivity();
           }
+          else
+            SoftPanel.EditButton = Edit0;
           break;
 
         case DIN_PAGE:
@@ -258,6 +265,7 @@ void UI_Handle_Oscillators()
         case SOFT_EDIT_1:
           SoftPanel.Selected_LFO = SoftPanel.Selected_LFO == 0 ? 1 : 0;
           RefreshSoftPanel = 1;
+          SoftPanel_AckSoftKeyActivity();
           break;
 
         case DIN_PAGE:
@@ -269,6 +277,19 @@ void UI_Handle_Oscillators()
       {
         switch (SoftPanel.EditButton)
         {
+          case Edit1:
+            if (SoftPanel.EncoderValue > 0 && SoftPanel.Selected_LFO == 0)
+            {
+              SoftPanel.Selected_LFO = 1;
+              RefreshSoftPanel = 1;
+            }
+            else if (SoftPanel.EncoderValue < 0 && SoftPanel.Selected_LFO == 1)
+            {
+              SoftPanel.Selected_LFO = 0;
+              RefreshSoftPanel = 1;
+            }
+            break;
+
           case Edit2:
             // lfo amp modulation
             SetEncoder7Signed(&EditBuffer[device][EB_LfoMap[SoftPanel.Selected_LFO].AmpModulation]);
@@ -310,27 +331,10 @@ void UI_Handle_Oscillators()
         case SOFT_EDIT_1:  // selected lfo
 
           SoftPanel.Selected_LFO = SoftPanel.Selected_LFO == 0 ? 1 : 0;
-
+          SoftPanel_AckSoftKeyActivity();
           break;
 
-        case SOFT_EDIT_2: // lfo trigger mode
-
-          // increment the value
-          value = (SoftPanel.Selected_LFO == LFO1) ? EditBuffer[device][EB_LFO1_TRIGGERMODE] : EditBuffer[device][EB_LFO2_TRIGGERMODE];
-          value++;
-          if (value > 3)
-            value = 0;
-
-          // update the edit buffer
-          if (SoftPanel.Selected_LFO == LFO1)
-            EditBuffer[device][EB_LFO1_TRIGGERMODE] = value;
-          else
-            EditBuffer[device][EB_LFO2_TRIGGERMODE] = value;
-
-          // send midi
-          param = (SoftPanel.Selected_LFO == LFO1) ? SX_LFO1_TRIGGERMODE : SX_LFO2_TRIGGERMODE;
-          MIDI_SendVoiceParam(INTERFACE_SERIAL, param, value, true);
-
+        case SOFT_EDIT_2: /* MDE: arm Edit2; change with encoder / DATA +/- (no discrete step here). */
           break;
 
         case SOFT_EDIT_4: // lfo lag enable
@@ -349,12 +353,12 @@ void UI_Handle_Oscillators()
           }
 
           MIDI_SendVoiceParam(INTERFACE_SERIAL, param, value, true);
-
+          SoftPanel_AckSoftKeyActivity();
           break;
 
 
         case DIN_PAGE:
-          SoftPanel.Page = SOFT_PAGE1;
+          /* Last page: no wrap to P1 */
           break;
 
       } // end switch button
@@ -363,6 +367,37 @@ void UI_Handle_Oscillators()
       {
         switch (SoftPanel.EditButton)
         {
+          case Edit1:
+            if (SoftPanel.EncoderValue > 0 && SoftPanel.Selected_LFO == 0)
+            {
+              SoftPanel.Selected_LFO = 1;
+              RefreshSoftPanel = 1;
+            }
+            else if (SoftPanel.EncoderValue < 0 && SoftPanel.Selected_LFO == 1)
+            {
+              SoftPanel.Selected_LFO = 0;
+              RefreshSoftPanel = 1;
+            }
+            break;
+
+          case Edit2: // lfo trigger mode (same wrap as SOFT_EDIT_2)
+            value = (SoftPanel.Selected_LFO == LFO1) ? EditBuffer[device][EB_LFO1_TRIGGERMODE] : EditBuffer[device][EB_LFO2_TRIGGERMODE];
+            {
+              int nv = (int)value + (int)SoftPanel.EncoderValue;
+              while (nv < 0)
+                nv += 4;
+              while (nv > 3)
+                nv -= 4;
+              value = (unsigned char)nv;
+            }
+            if (SoftPanel.Selected_LFO == LFO1)
+              EditBuffer[device][EB_LFO1_TRIGGERMODE] = value;
+            else
+              EditBuffer[device][EB_LFO2_TRIGGERMODE] = value;
+            param = (SoftPanel.Selected_LFO == LFO1) ? SX_LFO1_TRIGGERMODE : SX_LFO2_TRIGGERMODE;
+            MIDI_SendVoiceParam(INTERFACE_SERIAL, param, value, true);
+            break;
+
           case Edit3: // lfo sample source
 
             SetEncoderValue(&EditBuffer[device][EB_LfoMap[SoftPanel.Selected_LFO].SampledSource], 20);

@@ -1,5 +1,6 @@
 #include "ui_arp.h"
 #include "ui_cfg.h"
+#include "softpanel.h"
 #include "arp.h"
 #include "seq.h"
 #include "oner.h"
@@ -844,9 +845,14 @@ void HandleContinue(void)
 #endif
 }
 
-///////////////////////////////////////////////////////
-// Midi SysEx handler
-////////////////////////////////////////////////////////
+static void Router_SetActivityLed(unsigned char pin, unsigned char state)
+{
+  unsigned char previous_layer = LED_GetWriteLayer();
+  LED_SetWriteLayer(LED_LAYER_ACTIVITY);
+  DOUT_PinSet(pin, state);
+  LED_SetWriteLayer(previous_layer);
+}
+
 void HandleSystemExclusive(byte *sysex, unsigned int length)
 {
   // thanks to this forum topic :
@@ -856,7 +862,7 @@ void HandleSystemExclusive(byte *sysex, unsigned int length)
   Serial.println(millis());
 #endif
 
-  SR.Led_Pin_Write(DOUT_ACTIVITY, 1); // midi led ON
+  Router_SetActivityLed(DOUT_ACTIVITY, 1); // midi led ON
 
 #if DEBUG_sysexhandler
   //Print Sysex on Serial0 on serial monitor window :
@@ -877,7 +883,7 @@ void HandleSystemExclusive(byte *sysex, unsigned int length)
   //   Serial3.flush();// NRT : stable 2/4/2016
   //   enableMidiCallbacks();  // NRT : stable 2/4/2016
 
-  SR.Led_Pin_Write(DOUT_ACTIVITY, 0); // midi led Off
+  Router_SetActivityLed(DOUT_ACTIVITY, 0); // midi led Off
 }
 
 ///////////////////////////////////////////////////////
@@ -931,11 +937,12 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
 
             if (MIDI_ReceivingBank) // asking bank to the Matrix "GET"
             {
-              SR.Led_Pin_Write(DOUT_F1, 1); // f1 led ON
+              Router_SetActivityLed(DOUT_F1, 1); // f1 led ON
               for (unsigned char i = 0; i < 134; ++i)
               {
                 EditBuffer[device][i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
               }
+              SoftPanel_ClearKeyArmOverlays();
 
               Write_Bank_To_BS2(device, uBank[device], sysex[4]);
 
@@ -953,16 +960,17 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
                 Write_Default_Patchname(device, uBank[device], BankNumberDump);
               }
 
-              SR.Led_Pin_Write(DOUT_F1, 0);
+              Router_SetActivityLed(DOUT_F1, 0);
               return sysex[4];
             }
             else // classic behaviour
             {
-              SR.Led_Pin_Write(DOUT_SHIFT, 1); // shift led ON
+              Router_SetActivityLed(DOUT_SHIFT, 1); // shift led ON
               for (unsigned char i = 0; i < 134; ++i)
               {
                 EditBuffer[device][i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
               }
+              SoftPanel_ClearKeyArmOverlays();
 
               UpdateDinStates(); // update LEDs at the end of the sysex
 
@@ -1020,20 +1028,21 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
               Serial.print(F(" // patch "));
               Serial.println(sysex[4], DEC);
 #endif
-              SR.Led_Pin_Write(DOUT_SHIFT, 0); // shift led Off
+              Router_SetActivityLed(DOUT_SHIFT, 0); // shift led Off
               return sysex[4];
             }
 
             break;
 
           case 0x0d:                        //EditBuffer[device]
-            SR.Led_Pin_Write(DOUT_EDIT, 1); // Shift LED ON
+            Router_SetActivityLed(DOUT_EDIT, 1); // Shift LED ON
 
             // update EditBuffer[device]
             for (unsigned char i = 0; i < 134; ++i)
             {
               EditBuffer[device][i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
             }
+            SoftPanel_ClearKeyArmOverlays();
             UpdateDinStates();
 
             // print temp message on display
@@ -1043,7 +1052,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
 
             // update matrix
             SendEditBuffer(device, INTERFACE_SERIAL);
-            SR.Led_Pin_Write(DOUT_EDIT, 0); // Shift LED Off
+            Router_SetActivityLed(DOUT_EDIT, 0); // Shift LED Off
 
 #if DEBUG_sysexhandler
             Serial.println(F("EditBuffer[device] sysex msg type (received from DAW) !"));
@@ -1068,8 +1077,8 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
       case 351:
         if ((sysex[3] == 0x03) && (sysex[4] == 0x03))
         {
-          SR.Led_Pin_Write(DOUT_SHIFT, 1); // shift led ON
-          SR.Led_Pin_Write(DOUT_CFG, 1);
+          Router_SetActivityLed(DOUT_SHIFT, 1); // shift led ON
+          Router_SetActivityLed(DOUT_CFG, 1);
           //SR.Led_Pin_Write(DOUT_MATRIXMOD, 1);
           for (unsigned char i = 0; i < 172; ++i)
           {
@@ -1101,8 +1110,8 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           lcd.print(F("Master received     "));
           elapsedTime = 0; //reset tmpMessage
 
-          SR.Led_Pin_Write(DOUT_SHIFT, 0); // shift led Off
-          SR.Led_Pin_Write(DOUT_CFG, 0);
+          Router_SetActivityLed(DOUT_SHIFT, 0); // shift led Off
+          Router_SetActivityLed(DOUT_CFG, 0);
           //SR.Led_Pin_Write(DOUT_ARP, 0);
 
           return 3; // code3 = master parameters sysex
@@ -1125,8 +1134,8 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
       case 143:
         if (sysex[3] == 0x09) // arp sysex
         {
-          SR.Led_Pin_Write(DOUT_ARP, 1); // arp led ON
-          SR.Led_Pin_Write(DOUT_EDIT, 1);
+          Router_SetActivityLed(DOUT_ARP, 1); // arp led ON
+          Router_SetActivityLed(DOUT_EDIT, 1);
           // get arrays
           for (unsigned char i = 0; i < 20; ++i)
           {
@@ -1143,8 +1152,8 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           //saving is done by the Bank dump,
           //so upload arpsysex BEFORE PatchData
 
-          SR.Led_Pin_Write(DOUT_ARP, 0); // arp led ON
-          SR.Led_Pin_Write(DOUT_EDIT, 0);
+          Router_SetActivityLed(DOUT_ARP, 0); // arp led ON
+          Router_SetActivityLed(DOUT_EDIT, 0);
           return 0x09;
         }
         else
@@ -1154,11 +1163,11 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
       case 9:
         if (sysex[3] == 0x08) // Unison sysex
         {
-          SR.Led_Pin_Write(DOUT_EDIT, 1);
+          Router_SetActivityLed(DOUT_EDIT, 1);
           UnisonDetuneOrig = (sysex[6] << 4) + (sysex[5] & 0x0f);
           //saving is done by the Bank dump,
           //so upload Unisonsysex BEFORE PatchData
-          SR.Led_Pin_Write(DOUT_EDIT, 0);
+          Router_SetActivityLed(DOUT_EDIT, 0);
           return 6;
         }
         else
@@ -1168,7 +1177,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
       case 52:                // SystemCfg
         if (sysex[3] == 0x0f) // // SystemCfg
         {
-          SR.Led_Pin_Write(DOUT_CFG, 1);
+          Router_SetActivityLed(DOUT_CFG, 1);
 
           // Clamp received values before persisting to avoid invalid runtime/EEPROM state.
           unsigned char rx_midi_channel = sysex[4];

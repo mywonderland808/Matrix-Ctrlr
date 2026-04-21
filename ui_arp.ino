@@ -308,7 +308,62 @@ unsigned char ui_aSplit;
 unsigned char ui_TrspA;
 unsigned char ui_TrspB;
 
+// Encoder-parameter focus for soft keys (survives LED_ClearLayer in SoftPanel_DisplayHandler).
+static enum EditButton_t arp_encoder_focus = Edit0;
+static unsigned char arp_snap_page = 255;
 
+// BPM field on ARP setup page: show numeric value while turning (and briefly after); idle shows
+// external clock labels (Mid, s24, …). INT is internal clock — no separate label, show BPM when idle.
+#define ARP_BPM_NUMERIC_HOLD_MS 750UL
+// Keep polling SoftPanel shortly after hold ends so the LCD repaints to clock labels (Mid, …).
+#define ARP_BPM_POLL_TAIL_MS 150UL
+#define ARP_BPM_POLL_INTERVAL_MS 50UL
+static unsigned long arp_bpm_numeric_visible_until_ms = 0;
+static unsigned long arp_bpm_poll_window_end_ms = 0;
+
+static void UI_Arp_UpdateEncoderFocusFromSelection(void)
+{
+  arp_encoder_focus = Edit0;
+  switch (SoftPanel.Page)
+  {
+    case SOFT_PAGE1:
+      if (SoftPanel.EditButton >= Edit1 && SoftPanel.EditButton <= Edit5)
+        arp_encoder_focus = SoftPanel.EditButton;
+      break;
+    case SOFT_PAGE2:
+      if (SoftPanel.EditButton == Edit1)
+        arp_encoder_focus = Edit1;
+      else if (SoftPanel.EditButton == Edit5)
+        arp_encoder_focus = Edit5;
+      break;
+    case SOFT_PAGE3:
+      if (SoftPanel.EditButton == Edit1 || SoftPanel.EditButton == Edit4)
+        arp_encoder_focus = SoftPanel.EditButton;
+      break;
+    case SOFT_PAGE4:
+      if (SoftPanel.EditButton >= Edit2 && SoftPanel.EditButton <= Edit5)
+        arp_encoder_focus = SoftPanel.EditButton;
+      break;
+    default:
+      break;
+  }
+}
+
+static void UI_Arp_ApplyEncoderFocusLeds(void)
+{
+  unsigned char k1 = 0, k2 = 0, k3 = 0, k4 = 0, k5 = 0;
+  switch (arp_encoder_focus)
+  {
+    case Edit1: k1 = 1; break;
+    case Edit2: k2 = 1; break;
+    case Edit3: k3 = 1; break;
+    case Edit4: k4 = 1; break;
+    case Edit5: k5 = 1; break;
+    default: break;
+  }
+  LED_SetWriteLayer(LED_LAYER_SELECTION);
+  DOUT_PinSet_Keypanel(k1, k2, k3, k4, k5, 0);
+}
 
 /////////////////////////////////////////////////////////////////////////////
 //  Display Arp pages,// page 1// page 2// page 3// page 4
@@ -316,6 +371,16 @@ unsigned char ui_TrspB;
 void UI_Display_Arp()
 {
   if (SoftPanel.Mode != Arp) return; // avoid constantly switch to arp display when editing a patch !
+
+  if (SoftPanel.Page != arp_snap_page)
+  {
+    arp_snap_page = SoftPanel.Page;
+    arp_encoder_focus = Edit0;
+    /* Avoid carrying encoder-column focus across Arp pages (e.g. SPD key1 vs TYP key1). */
+    SoftPanel.EditButton = Edit0;
+    arp_bpm_numeric_visible_until_ms = 0;
+    arp_bpm_poll_window_end_ms = 0;
+  }
 
   switch (SoftPanel.Page)
   {
@@ -330,7 +395,6 @@ void UI_Display_Arp()
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
       DOUT_PinSet1(DIN_ConfigMap[DIN_ARP].dout_pin);     // ON
-      DOUT_PinSet1(DIN_ConfigMap[DIN_PAGE].dout_pin);    // ON
 
       if (SoftPanel.IsNewPage)
       {
@@ -456,10 +520,6 @@ void UI_Display_Arp()
       lcd.setCursor(9, 1);
       lcd.print(F("x"));
       LCD_PrintBCD1(ui_aMltp);
-      if (ui_aMltp > 1)
-        DOUT_PinSet1(DIN_ConfigMap[DIN_ENVELOPES].dout_pin);   // on
-      else
-        DOUT_PinSet0(DIN_ConfigMap[DIN_ENVELOPES].dout_pin);   // off
 
       // groove
       lcd.setCursor(13, 1);
@@ -468,19 +528,14 @@ void UI_Display_Arp()
       // arp oct (0-3):
       lcd.setCursor(18, 1);
       LCD_PrintBCD1(ui_aOctave);
-      if (ui_aOctave)
-        DOUT_PinSet1(DIN_ConfigMap[DIN_MATRIX].dout_pin);    // on
-      else
-        DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX].dout_pin);    // off
       break;
 
     case SOFT_PAGE2:
       /*
-        ARP PAGE 3
-        []  []   [ ]  []  []
-        01234567890123456789
-        SPD REC Opt PLAY StP
-
+        ARP sequencer page (SOFT_PAGE2).
+        SPD = clock div (KEY1 + encoder). REC / PLAY = record & play toggles.
+        R/T = Rest / Tie / pitch (4 chars, cols 12–15) while rec/play; idle blanks.
+        Len: idle=Arp[19] (0 empty); REC=seqRecStep; PLAY= cur/total e.g. 4/32 (cols 15–19); R/T 3ch during play.
       */
 
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
@@ -492,7 +547,7 @@ void UI_Display_Arp()
       {
         LCD_Clear(); //
         lcd.setCursor(0, 0);
-        lcd.print(F("SPD REC PLAY R/T StP"));
+        lcd.print(F("SPD REC PLAY R/T Len"));
       }
 
       // 2nd line
@@ -548,84 +603,140 @@ void UI_Display_Arp()
           lcd.print(F(" "));
           break;
       }
-      if (seqSpeed)
-        DOUT_PinSet0(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin);    // led off
-      else
-        DOUT_PinSet0(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin);    // led off
-
-
+      /* REC column (4 chars): step while rec/play; "End" when buffer full; idle dots. */
       lcd.setCursor(4, 1);
-      if (ui_seqRec)
+      if (ui_seqRec && seqRecStep > 31)
+        lcd.print(F("End "));
+      else if (ui_seqRec)
       {
-        lcd.print(F(" o  "));
-        DOUT_PinSet1(DIN_ConfigMap[DIN_FILTER].dout_pin);
+        lcd.print(F("o"));
+        LCD_PrintBCD2(seqRecStep);
+        lcd.print(F(" ")); /* fixed 4 cols: o + BCD2(<=31) + pad */
+      }
+      else if (ui_seqPlay)
+      {
+        lcd.print(F(">"));
+        LCD_PrintBCD2(seqPlayStep);
+        lcd.print(F(" "));
       }
       else
-      {
         lcd.print(F(" .  "));
-        DOUT_PinSet0(DIN_ConfigMap[DIN_FILTER].dout_pin);
-      }
-
-
 
       lcd.setCursor(8, 1);
       if (ui_seqPlay && ui_toggleSeq)
       {
         lcd.print(F("togl"));
-        DOUT_PinSet1(DIN_ConfigMap[DIN_ENVELOPES].dout_pin);
       }
       else if (ui_seqPlay)
       {
         lcd.write(254); lcd.write((byte)0); lcd.write(254); lcd.write(254);  //lcd.print(F(" >  "));
-        DOUT_PinSet1(DIN_ConfigMap[DIN_ENVELOPES].dout_pin);
       }
       else
       {
         lcd.print(F(" .  "));
-        DOUT_PinSet0(DIN_ConfigMap[DIN_ENVELOPES].dout_pin);
       }
 
-      if (ui_seqRec)
+      /* R/T column: max 4 chars (12–15) so Len column is never overwritten. */
+      lcd.setCursor(12, 1);
+      if (ui_seqRec && seqRecStep > 31)
+        lcd.print(F("    "));
+      else if (ui_seqRec && seqRecStep >= 1 && seqRecStep <= 31)
       {
-        if (seqRecStep > 31)
-        {
-          lcd.setCursor(13, 1);
-          lcd.print(F("   "));
-          lcd.setCursor(17, 1);
-          lcd.print(F("End"));
-        }
+        unsigned char typ = sequence[seqRecStep - 1][1];
+        if (typ == 0)
+          lcd.print(F("Rst "));
+        else if (typ == 128)
+          lcd.print(F("Tie "));
         else
         {
-          // print seq pitch e.g C#3,rest,tie under R/T
-          lcd.setCursor(13, 1);
-          if (sequence[seqRecStep - 1][1] == 0) // rest
-            lcd.print(F("Rest "));
-          else if (sequence[seqRecStep - 1][1] == 128) // tie
-            lcd.print(F("Tie  "));
-          else // pitch
-            lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[sequence[seqRecStep - 1][0]]))));
-          lcd.print(F(" "));
-
-          // print step while recording
-          lcd.setCursor(18, 1);
-          LCD_PrintBCD2(seqRecStep);
+          const char *s = strcpy_P(bufferProgmem,
+              (PGM_P)pgm_read_word(&(pitchNotation[sequence[seqRecStep - 1][0]])));
+          for (unsigned char i = 0; i < 4 && s[i]; ++i)
+            lcd.print((char)s[i]);
         }
       }
-
-      if (ui_seqPlay) {
-        // print seq pitch while playing it e.g C#3,rest,tie under R/T
-        lcd.setCursor(13, 1);
-        if (sequence[seqPlayStep][1] == 0) // rest
-          lcd.print(F("    "));
-        else if (sequence[seqPlayStep][1] == 128) // tie
+      else if (ui_seqPlay)
+      {
+        /* 3 chars at 12–14; cols 15–19 used for Len step/total. */
+        lcd.setCursor(12, 1);
+        lcd.print(F("   "));
+        lcd.setCursor(12, 1);
+        unsigned char typ = sequence[seqPlayStep][1];
+        if (typ == 0)
+          lcd.print(F("Rst"));
+        else if (typ == 128)
+          lcd.print(F("Tie"));
+        else
         {
-          // do nothing
+          const char *s = strcpy_P(bufferProgmem,
+              (PGM_P)pgm_read_word(&(pitchNotation[sequence[seqPlayStep][0]])));
+          for (unsigned char i = 0; i < 3 && s[i]; ++i)
+            lcd.print((char)s[i]);
         }
-        else // pitch
-          lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[sequence[seqPlayStep][0]]))));
-        // print step while playing
-        lcd.setCursor(18, 1);
-        LCD_PrintBCD2(seqPlayStep);
+      }
+      else
+        lcd.print(F("    "));
+
+      /* Pad R/T cell to 4 chars when pitch name is shorter than 4 (rec only). */
+      if (ui_seqRec && seqRecStep >= 1 && seqRecStep <= 31
+          && sequence[seqRecStep - 1][1] != 0 && sequence[seqRecStep - 1][1] != 128)
+      {
+        unsigned char slen = 0;
+        while (slen < 16 && bufferProgmem[slen])
+          ++slen;
+        unsigned char pcount = (slen > 4) ? 4 : slen;
+        for (; pcount < 4; ++pcount)
+          lcd.print(' ');
+      }
+
+      if (ui_seqPlay)
+      {
+        /* Len: current step (1-based) / loop length — cols 15–19 */
+        unsigned char denom = seqLength;
+        if (denom == 0)
+          denom = ArpParameters[device][19];
+        if (denom == 0)
+          denom = 32;
+        if (denom > 32)
+          denom = 32;
+        unsigned char num = (unsigned char)(seqPlayStep + 1u);
+        if (num > 32)
+          num = 32;
+        if (num > denom)
+          num = denom;
+        lcd.setCursor(15, 1);
+        lcd.print(F("     "));
+        lcd.setCursor(15, 1);
+        if (num < 10)
+          lcd.print(F(" "));
+        else
+          lcd.print((int)(num / 10), DEC);
+        lcd.print((int)(num % 10), DEC);
+        lcd.print(F("/"));
+        if (denom < 10)
+          lcd.print(F(" "));
+        else
+          lcd.print((int)(denom / 10), DEC);
+        lcd.print((int)(denom % 10), DEC);
+      }
+      else
+      {
+        /* Gap 16 + clear Len zone 17–19 (rec/idle). */
+        lcd.setCursor(16, 1);
+        lcd.print(F(" "));
+        lcd.setCursor(17, 1);
+        lcd.print(F("   "));
+        lcd.setCursor(17, 1);
+        {
+          unsigned char lenvis;
+          if (ui_seqRec)
+            lenvis = seqRecStep;
+          else
+            lenvis = ArpParameters[device][19];
+          if (lenvis > 32)
+            lenvis = 32;
+          LCD_PrintBCD2(lenvis);
+        }
       }
       break;
 
@@ -650,90 +761,73 @@ void UI_Display_Arp()
         lcd.print(F("BPM ACT THRU GRV HLD"));
       }
 
-      // bpm
+      // BPM column: numeric while encoder is used (short hold), else clock mode for external
+      // clocks (Mid, s24, …). INT = internal clock: no mode label, show BPM when idle.
       lcd.setCursor(0, 1);
-      switch (systmClock)
       {
-        case INTCLK:
+        unsigned long now = millis();
+        unsigned char show_bpm_numeric =
+            (now < arp_bpm_numeric_visible_until_ms) || (systmClock == INTCLK);
+        if (show_bpm_numeric)
+        {
           LCD_PrintBCD3(bpm);
-          break;
-
-        case MIDCLK:
-          lcd.print(F("Mid "));
-          break;
-
-        case S24CLK:
-          lcd.print(F("s24 "));
-          break;
-
-        case TRGCLK:
-          lcd.print(F("Trg "));
-          break;
-
-        case MTRGCLK:
-          lcd.print(F("mTg "));
-          break;
-
-        //        case SYSCLK:
-        //          if (systmClock == systmClock && systmClock == INTCLK)
-        //            LCD_PrintBCD3(bpm);
-        //          else
-        //            lcd.print(F("Sys "));
-        //          break;
-
-        default:
-          lcd.print(F("--- "));
-          break;
+          lcd.print(F(" "));
+        }
+        else
+        {
+          switch (systmClock)
+          {
+            case MIDCLK:
+              lcd.print(F("Mid "));
+              break;
+            case S24CLK:
+              lcd.print(F("s24 "));
+              break;
+            case TRGCLK:
+              lcd.print(F("Trg "));
+              break;
+            case MTRGCLK:
+              lcd.print(F("mTg "));
+              break;
+            default:
+              lcd.print(F("--- "));
+              break;
+          }
+        }
       }
-      //      if (systmClock == INTCLK)
-      //        DOUT_PinSet1(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin);
-      //      else
-      //        DOUT_PinSet0(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin);
-
 
       lcd.setCursor(4, 1); // activate the arp router
       if (router_arp_tag)
       {
         lcd.print(F(" *  "));
-        DOUT_PinSet1(DIN_ConfigMap[DIN_FILTER].dout_pin);    // on
       }
       else
       {
         lcd.print(F(" .  "));
-        DOUT_PinSet0(DIN_ConfigMap[DIN_FILTER].dout_pin);    // off
       }
 
       lcd.setCursor(9, 1); // THRU
       if (arp_send_notes)
       {
         lcd.print(F("Yes "));
-        DOUT_PinSet1(DIN_ConfigMap[DIN_ENVELOPES].dout_pin);
       }
       else
       {
         lcd.print(F("No  "));
-        DOUT_PinSet0(DIN_ConfigMap[DIN_ENVELOPES].dout_pin);
       }
 
       lcd.setCursor(14, 1); // Groove
       lcd.print(ui_aGroove, DEC);
       lcd.print(F(" "));
 
-      if (ui_aGroove)
-        DOUT_PinSet1(DIN_ConfigMap[DIN_KEYBOARD].dout_pin);
-      else
-        DOUT_PinSet0(DIN_ConfigMap[DIN_KEYBOARD].dout_pin);
-
       lcd.setCursor(17, 1); //  HOLD indicator
       if (ui_aHold)
       {
         lcd.print(F(" * "));
-        DOUT_PinSet1(DIN_ConfigMap[DIN_MATRIX].dout_pin);   // on
       }
       else
       {
         lcd.print(F(" . "));
-        DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX].dout_pin);   // off
       }
 
       break;
@@ -762,11 +856,9 @@ void UI_Display_Arp()
       if (ui_SetAB)
       {
         lcd.print(F("S/A "));
-        DOUT_PinSet1(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin);
       }
       else
       {
-        DOUT_PinSet0(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin);
         lcd.print(F("A/S "));
       }
 
@@ -849,6 +941,26 @@ void UI_Display_Arp()
 
     default: break;
   }
+
+  UI_Arp_ApplyEncoderFocusLeds();
+}
+
+// Called from Display_Tick: after the BPM encoder stops, millis() passes the hold deadline but
+// nothing requests a redraw; throttle SoftPanel refreshes until the LCD can switch back to clock labels.
+void UI_Arp_PollBpmDisplay(void)
+{
+  if (SoftPanel.Mode != Arp || SoftPanel.Page != SOFT_PAGE3)
+    return;
+  if (systmClock == INTCLK)
+    return;
+  unsigned long now = millis();
+  if (now >= arp_bpm_poll_window_end_ms)
+    return;
+  static unsigned long last_poll_ms;
+  if ((unsigned long)(now - last_poll_ms) < ARP_BPM_POLL_INTERVAL_MS)
+    return;
+  last_poll_ms = now;
+  SoftPanel_DisplayHandler();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -904,10 +1016,12 @@ void UI_Handle_Arp()
         router_arp_tag = !router_arp_tag;
         if (router_arp_tag == 0)
           active_arp = false;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3:  // THRU
         arp_send_notes = !arp_send_notes;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4: // swing time
@@ -918,6 +1032,7 @@ void UI_Handle_Arp()
         if (ui_aHold)
           Release_aChordLatch(ui_aHold);
         ui_aHold = !ui_aHold;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       default:
@@ -927,7 +1042,6 @@ void UI_Handle_Arp()
     switch (SoftPanel.EditButton)
     {
       case Edit4:
-        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SetEncoderValueARP(&ui_aGroove, 127);
         // rules:
         if (ui_aGroove > (ui_aGate - 1))
@@ -940,10 +1054,28 @@ void UI_Handle_Arp()
         break;
 
       case Edit1:
-        SetEncoderValueARP(&bpm, BPM_Max);
+        // Saturating BPM: SetEncoderValueARP only moves when 0 < bpm < BPM_Max, so out-of-range
+        // values (e.g. 0 or 255 from storage) would ignore the encoder entirely.
         if (bpm < BPM_min)
           bpm = BPM_min;
-        uClock.setTempo(bpm);
+        else if (bpm > BPM_Max)
+          bpm = BPM_Max;
+        if (SoftPanel.EncoderValue != 0)
+        {
+          int v = (int)bpm + (int)SoftPanel.EncoderValue;
+          if (v < (int)BPM_min)
+            v = BPM_min;
+          if (v > (int)BPM_Max)
+            v = BPM_Max;
+          bpm = (unsigned char)v;
+          uClock.setTempo(bpm);
+          {
+            unsigned long t = millis();
+            arp_bpm_numeric_visible_until_ms = t + ARP_BPM_NUMERIC_HOLD_MS;
+            arp_bpm_poll_window_end_ms = t + ARP_BPM_NUMERIC_HOLD_MS + ARP_BPM_POLL_TAIL_MS;
+          }
+        }
+        break;
 
       default:
         break;
@@ -964,29 +1096,24 @@ void UI_Handle_Arp()
     switch (SoftPanel.EditButton)
     {
       case Edit1:
-        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 1);
         SetEncoderValueARP(&ui_aMotif, 5);
         break;
 
       case Edit2:
-        DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 1);
         SetEncoderValueARP(&arp_div_index, 13);
         break;
 
       case Edit3:
-        DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 1);
         SetEncoderValueARP(&ui_aMltp, 4);
         if (ui_aMltp < 1)
           ui_aMltp = 1;
         break;
 
       case Edit4:
-        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 1);
         SetEncoderValueARP(&ui_aGate, 127);
         break;
 
       case Edit5:
-        DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 1);
         SetEncoderValueARP(&ui_aOctave, 3);
         break;
 
@@ -1024,6 +1151,7 @@ void UI_Handle_Arp()
 
       case SOFT_EDIT_1:
         ui_SetAB = !ui_SetAB;
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       default:
@@ -1034,7 +1162,6 @@ void UI_Handle_Arp()
     {
 
       case Edit2:
-        DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
         SetEncoderValueARP(&ui_aSplit, 127);
 
         // here we could implement a midi learn of the pitch for split (only by NoteOn msg)
@@ -1042,19 +1169,18 @@ void UI_Handle_Arp()
         break;
 
       case Edit3:
-        DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
         SetEncoderValueARP(&ui_TrspA, 6);
         break;
 
       case Edit4:
-        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SetEncoderValueARP(&ui_TrspB, 6);
         break;
 
       case Edit5:
-        DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
-        SetEncoderValueARP(&seqNbr, 10);
+        SetEncoderValueARP(&seqNbr, 9);
         DefaultSeq_Load(seqNbr);
+        ArpParameters[device][9]  = seqNbr;
+        ArpParameters[device][19] = seqLength;
         UI_Display_Arp();
         break;
 
@@ -1067,11 +1193,21 @@ void UI_Handle_Arp()
     switch (SoftPanel.EditButton)
     {
       case Edit1:
-        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SetEncoderValueARP(&seqSpeed, 96);
         if (seqSpeed == 0)
           seqSpeed = 1;
         UI_Display_Arp();
+        break;
+
+      case Edit5:
+        if (!ui_seqRec && !ui_seqPlay)
+        {
+          SetEncoderValue(&seqLength, 32);
+          if (seqLength > 32)
+            seqLength = 32;
+          ArpParameters[device][19] = seqLength;
+          UI_Display_Arp();
+        }
         break;
 
       default:
@@ -1086,15 +1222,31 @@ void UI_Handle_Arp()
 
       case SOFT_EDIT_1: //
         // rules (range)
-        if (seqSpeed == 0)
-          seqSpeed = 1;
-        if (seqSpeed > 96)
-          seqSpeed = 96;
+        {
+          unsigned char before = seqSpeed;
+          if (seqSpeed == 0)
+            seqSpeed = 1;
+          if (seqSpeed > 96)
+            seqSpeed = 96;
+          if (before != seqSpeed)
+            SoftPanel_AckSoftKeyActivity();
+        }
         break;
 
       case SOFT_EDIT_2: //
-        DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
-        Init_Seq();
+        /* REC off: commit length from take (same as KEY3 stop path). REC on: Init only then. */
+        if (ui_seqRec)
+        {
+          if (seqRecStep > 0)
+            seqLength = seqRecStep;
+          else
+            seqLength = 0;
+          if (seqLength > 32)
+            seqLength = 32;
+          ArpParameters[device][19] = seqLength;
+        }
+        else
+          Init_Seq();
         ui_seqRec = !ui_seqRec;
 
 #if DEBUG_SEQ
@@ -1102,9 +1254,23 @@ void UI_Handle_Arp()
         Serial.print(F("ui_seqRec = ")); Serial.println(ui_seqRec, DEC);
         Serial.print(F("ui_seqPlay = ")); Serial.println(ui_seqPlay, DEC);
 #endif
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3: // stop record sequence & play/stop sequence
+        {
+          const unsigned char was_rec = ui_seqRec;
+          if (was_rec)
+          {
+            if (seqRecStep > 0)
+              seqLength = seqRecStep;
+            else
+              seqLength = 0;
+            if (seqLength > 32)
+              seqLength = 32;
+            ArpParameters[device][19] = seqLength;
+          }
+        }
         ui_seqRec = false;
         ui_seqPlay = !ui_seqPlay; // + ui_toggleSeq
         seqTick = 0;
@@ -1114,17 +1280,21 @@ void UI_Handle_Arp()
         Serial.print(F("ui_seqRec = ")); Serial.println(ui_seqRec, DEC);
         Serial.print(F("ui_seqPlay = ")); Serial.println(ui_seqPlay, DEC);
 #endif
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4:
-        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
-        // silence if shift = 0 , Tie if Shift = 128
+        // silence if shift = 0 , Tie if Shift = 128 (only while recording)
         Insert_SeqRest(Shift << 7);
+        if (ui_seqRec)
+          SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_5:
-        DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
         DefaultSeq_Load(seqNbr);
+        ArpParameters[device][9]  = seqNbr;
+        ArpParameters[device][19] = seqLength;
+        /* No Ack: keep Edit5 armed for encoder length edit when idle. */
         break;
 
       case SOFT_EDIT_INC: // increment
@@ -1133,12 +1303,13 @@ void UI_Handle_Arp()
           ++seqRecStep;
           if (seqRecStep > 32)
             seqRecStep = 0;
+          seqLength = seqRecStep;
           UI_Display_Arp();
         }
         if (ui_seqPlay)
         {
           skipSeqStep = +1;
-          if (seqPlayStep > seqLength)
+          if (seqLength > 0 && seqPlayStep > seqLength)
             seqPlayStep = 0;
           UI_Display_Arp();
         }
@@ -1150,13 +1321,14 @@ void UI_Handle_Arp()
           --seqRecStep;
           if (seqRecStep == 255)
             seqRecStep = 0;
+          seqLength = seqRecStep;
           UI_Display_Arp();
         }
         if (ui_seqPlay)
         {
           skipSeqStep = -1;
           if (seqPlayStep == 255)
-            seqPlayStep = seqLength;
+            seqPlayStep = (seqLength > 0) ? (unsigned char)(seqLength - 1) : 0;
           UI_Display_Arp();
         }
         break;
@@ -1168,24 +1340,36 @@ void UI_Handle_Arp()
 #endif
 
     }
-    // encoder : set toto
-    // toto += SoftPanel.EncoderValue;
-
-    // realtime display feature
-    app_flags.Display_DIN_Req = 1;
+    if (SoftPanel.Button != 255 && SoftPanel.Button != DIN_PAGE &&
+        SoftPanel.Button >= SOFT_EDIT_1 && SoftPanel.Button <= SOFT_EDIT_5)
+      app_flags.Display_DIN_Req = 1;
   }
   else if (SoftPanel.Page == SOFT_PAGE5) ////////////////////////////////////  page5 : CHORDS ///////////////////PAGE5)
   {
     switch (SoftPanel.Button)
     {
-      case SOFT_EDIT_1: CLEAN_CHORD(currentChords); learningChord = true; break;
+      case SOFT_EDIT_1:
+        CLEAN_CHORD(currentChords);
+        learningChord = true;
+        SoftPanel_AckSoftKeyActivity();
+        break;
       //case SOFT_EDIT_2: learningChord = false; CLEAN_CHORD(currentChords); /*currentChords == CHORDS_MEM0;*/ break;
 
-      case SOFT_EDIT_3: if (currentChords == CHORDS_MEM1) currentChords = CHORDS_MEM0; else currentChords = CHORDS_MEM1; break;
-      case SOFT_EDIT_4: if (currentChords == CHORDS_MEM2) currentChords = CHORDS_MEM0; else currentChords = CHORDS_MEM2; break;
-      case SOFT_EDIT_5: if (currentChords == CHORDS_MEM3) currentChords = CHORDS_MEM0; else currentChords = CHORDS_MEM3; break;
+      case SOFT_EDIT_3:
+        if (currentChords == CHORDS_MEM1) currentChords = CHORDS_MEM0; else currentChords = CHORDS_MEM1;
+        SoftPanel_AckSoftKeyActivity();
+        break;
+      case SOFT_EDIT_4:
+        if (currentChords == CHORDS_MEM2) currentChords = CHORDS_MEM0; else currentChords = CHORDS_MEM2;
+        SoftPanel_AckSoftKeyActivity();
+        break;
+      case SOFT_EDIT_5:
+        if (currentChords == CHORDS_MEM3) currentChords = CHORDS_MEM0; else currentChords = CHORDS_MEM3;
+        SoftPanel_AckSoftKeyActivity();
+        break;
 
-      case DIN_PAGE:    SoftPanel.Page = SOFT_PAGE1;  break;
+      case DIN_PAGE:
+        break;
 
       default: break;
     }
@@ -1194,6 +1378,9 @@ void UI_Handle_Arp()
   {
     // nope
   }
+
+  UI_Arp_UpdateEncoderFocusFromSelection();
+
   // rules between speed gate and groove
   ui_aSpeedGateGrooveLimits();
 }

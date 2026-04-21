@@ -10,6 +10,7 @@ extern bool ui_toggleSeq;
 
 void UI_Display_Arp(void);
 void UI_Handle_Arp(void);
+void UI_Arp_PollBpmDisplay(void);
 void ui_aSpeedGateGrooveLimits(void);
 
 #endif

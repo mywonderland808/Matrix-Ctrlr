@@ -20,6 +20,7 @@
 #include "chaosmatrix.h"
 #include "din.h"
 #include "memo.h"
+#include "softpanel.h"
 #include "ui_patch.h"
 #include "seq.h"
 #include "arp.h"
@@ -317,6 +318,8 @@ void Read_Patch_From_BS(unsigned char device, unsigned char bank, unsigned char 
   }
   Serial.println(F("} "));
 #endif
+
+  SoftPanel_ClearKeyArmOverlays();
 }
 
 /////////////////////////////////////////////////////////////////////////////

@@ -177,6 +177,7 @@ void UI_Handle_Envelopes()
         SoftPanel.Selected_Env++;
         if (SoftPanel.Selected_Env > ENV3)
           SoftPanel.Selected_Env = ENV1;
+        SoftPanel_AckSoftKeyActivity();
       }
 
       // handle page 1 encoder changes
@@ -184,6 +185,18 @@ void UI_Handle_Envelopes()
       {
         switch (SoftPanel.EditButton)
         {
+          case Edit1:
+          {
+            int e = (int)SoftPanel.Selected_Env + (int)SoftPanel.EncoderValue;
+            while (e < 0)
+              e += 3;
+            while (e > 2)
+              e -= 3;
+            SoftPanel.Selected_Env = (unsigned char)e;
+            RefreshSoftPanel = 1;
+            break;
+          }
+
           case Edit2:  // envelope delay
             SetEncoderValue(&EditBuffer[device][EB_EnvelopeMap[SoftPanel.Selected_Env].Delay], 63);
             if (SoftPanel.Selected_Env == ENV1)
@@ -220,13 +233,12 @@ void UI_Handle_Envelopes()
       break; // end page 2
 
     case SOFT_PAGE3:
-      if (SoftPanel.Button == DIN_PAGE)
-        SoftPanel.Page = SOFT_PAGE1;
-      else if (SoftPanel.Button == SOFT_EDIT_1)
+      if (SoftPanel.Button == SOFT_EDIT_1)
       {
         SoftPanel.Selected_Env++;
         if (SoftPanel.Selected_Env > ENV3)
           SoftPanel.Selected_Env = ENV1;
+        SoftPanel_AckSoftKeyActivity();
       }
 
       // handle page 1 encoder changes
@@ -234,6 +246,18 @@ void UI_Handle_Envelopes()
       {
         switch (SoftPanel.EditButton)
         {
+          case Edit1:
+          {
+            int e = (int)SoftPanel.Selected_Env + (int)SoftPanel.EncoderValue;
+            while (e < 0)
+              e += 3;
+            while (e > 2)
+              e -= 3;
+            SoftPanel.Selected_Env = (unsigned char)e;
+            RefreshSoftPanel = 1;
+            break;
+          }
+
           case Edit2:  // envelope trigger mode
           case Edit3:
           case Edit4:

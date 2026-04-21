@@ -91,7 +91,10 @@ void UI_Handle_Keyboard()
       if (SoftPanel.Button == SOFT_EDIT_1)
       {
         if (EditBuffer[device][EB_PORTAMENTO_MODE] > 0)
+        {
           EditBuffer[device][EB_PORTAMENTO_MODE]--;
+          SoftPanel_AckSoftKeyActivity();
+        }
         MIDI_SendVoiceParam(INTERFACE_SERIAL, SX_PORTAMENTO_MODE, EditBuffer[device][EB_PORTAMENTO_MODE], true);
         return;
       }
@@ -99,10 +102,13 @@ void UI_Handle_Keyboard()
       // portamento mode up
       if (SoftPanel.Button == SOFT_EDIT_2)
       {
+        unsigned char old_mode = EditBuffer[device][EB_PORTAMENTO_MODE];
         EditBuffer[device][EB_PORTAMENTO_MODE]++;
         if (EditBuffer[device][EB_PORTAMENTO_MODE] > 3)
           EditBuffer[device][EB_PORTAMENTO_MODE] = 3;
         MIDI_SendVoiceParam(INTERFACE_SERIAL, SX_PORTAMENTO_MODE, EditBuffer[device][EB_PORTAMENTO_MODE], true);
+        if (old_mode != EditBuffer[device][EB_PORTAMENTO_MODE])
+          SoftPanel_AckSoftKeyActivity();
         return;
       }
 
@@ -111,6 +117,23 @@ void UI_Handle_Keyboard()
       {
         switch (SoftPanel.EditButton)
         {
+          case Edit1:
+          case Edit2:
+          {
+            int v = (int)EditBuffer[device][EB_PORTAMENTO_MODE] + (int)SoftPanel.EncoderValue;
+            while (v < 0)
+              v += 4;
+            while (v > 3)
+              v -= 4;
+            if ((unsigned char)v != EditBuffer[device][EB_PORTAMENTO_MODE])
+            {
+              EditBuffer[device][EB_PORTAMENTO_MODE] = (unsigned char)v;
+              MIDI_SendVoiceParam(INTERFACE_SERIAL, SX_PORTAMENTO_MODE, EditBuffer[device][EB_PORTAMENTO_MODE], true);
+              RefreshSoftPanel = 1;
+            }
+            break;
+          }
+
           case Edit4: // portamento rate by velocity
             SetEncoder7Signed(&EditBuffer[device][EB_PORTAMENTO_SPEEDBYVELOCITY]);
            // MIDI_SendDelayedVoiceParam(SX_PORTAMENTO_SPEEDBYVELOCITY, Convert_7bit_Signed(EditBuffer[device][EB_PORTAMENTO_SPEEDBYVELOCITY]));
@@ -134,24 +157,32 @@ void UI_Handle_Keyboard()
       {
         case SOFT_EDIT_1: // keyboard modes down
           if (EditBuffer[device][EB_KEYBOARD_MODE] > 0)
+          {
             EditBuffer[device][EB_KEYBOARD_MODE]--;
+            SoftPanel_AckSoftKeyActivity();
+          }
           MIDI_SendVoiceParam(INTERFACE_SERIAL, SX_KEYBOARD_MODE, EditBuffer[device][EB_KEYBOARD_MODE], true);
           break;
 
         case SOFT_EDIT_2: // keyboard modes up
+        {
+          unsigned char old_kb = EditBuffer[device][EB_KEYBOARD_MODE];
           EditBuffer[device][EB_KEYBOARD_MODE]++;
           if (EditBuffer[device][EB_KEYBOARD_MODE] > 3)
             EditBuffer[device][EB_KEYBOARD_MODE] = 3;
           MIDI_SendVoiceParam(INTERFACE_SERIAL, SX_KEYBOARD_MODE, EditBuffer[device][EB_KEYBOARD_MODE], true);
+          if (old_kb != EditBuffer[device][EB_KEYBOARD_MODE])
+            SoftPanel_AckSoftKeyActivity();
           break;
+        }
 
         case SOFT_EDIT_4: // unison legato enable
           EditBuffer[device][EB_PORTAMENTO_LEGATOENABLE] = EditBuffer[device][EB_PORTAMENTO_LEGATOENABLE] == 0 ? 1 : 0;
           MIDI_SendVoiceParam(INTERFACE_SERIAL, SX_PORTAMENTO_LEGATOENABLE , EditBuffer[device][EB_PORTAMENTO_LEGATOENABLE], true);
+          SoftPanel_AckSoftKeyActivity();
           break;
 
         case DIN_PAGE:
-          SoftPanel.Page = SOFT_PAGE1;
           break;
 
         default: break;

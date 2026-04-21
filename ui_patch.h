@@ -11,5 +11,7 @@ extern unsigned char BankNumberDump;
 
 void UI_Display_Patch(void);
 void UI_Handle_Patch(void);
+void UI_Patch_PollScrollPreview(void);
+void UI_Patch_SyncScrollSlotsFromLoaded(void);
 
 #endif

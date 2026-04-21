@@ -1516,6 +1516,7 @@ void DumpCtrlrBank(unsigned char interface, unsigned char bank)
 void StoreEditBuffer(unsigned char interface, unsigned char bank, unsigned char num)
 {
   // f0 10 06 0e 03 num. bank. ID. f7 - STORE EDIT BUFFER
+  // Matrix-1000: only banks 0-1 (programs 0-99 each, 200 RAM slots); higher banks are ROM.
 
   byte sysex[9]; // Matrix 1000 owner's manual page 45
 

@@ -201,16 +201,10 @@ void handle_matrix_page1()
     {
       SoftPanel.Selected_MatrixBus = MMOD_BUS1;
     }
+    SoftPanel_AckSoftKeyActivity();
   }
 
-  if (SoftPanel.Button == SOFT_EDIT_5) // send midi when this button is pushed
-  {
-    bus = SoftPanel.Selected_MatrixBus;
-    source = EditBuffer[device][EB_MmodMap[SoftPanel.Selected_MatrixBus].Source];
-    dest = EditBuffer[device][EB_MmodMap[SoftPanel.Selected_MatrixBus].Destination];
-    amount = EditBuffer[device][EB_MmodMap[SoftPanel.Selected_MatrixBus].Amount];
-    MIDI_SendMatrixModParam(bus, source, dest, amount);
-  }
+  /* AMNT (KEY5): arm Edit5 only; amount is edited with encoder (MIDI sent on encoder moves). */
 
   // handle page 1 encoder changes
   if (SoftPanel.EncoderValue != 0)
@@ -270,6 +264,7 @@ void handle_matrix_page2()
   {
     case SOFT_EDIT_1: // selected ramp
       SoftPanel.Selected_Ramp = SoftPanel.Selected_Ramp == RAMP1 ? RAMP2 : RAMP1;
+      SoftPanel_AckSoftKeyActivity();
       break;
     case DIN_PAGE:
       SoftPanel.Page = SOFT_PAGE3;
@@ -341,8 +336,7 @@ void handle_matrix_page3()
   unsigned char value = 0;
 
   //	ChooseEditBuffer[device]ABCD(); // define which EditBuffer[device] to use
-  if (SoftPanel.Button == DIN_PAGE)
-    SoftPanel.Page = SOFT_PAGE1;
+  /* Last matrix page: plain PAGE is terminal (no wrap to P1). */
 
   if (SoftPanel.EncoderValue != 0)
   {

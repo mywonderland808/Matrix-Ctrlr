@@ -426,8 +426,8 @@ void Init_Seq(void)
     sequence[i][1] = pgm_read_byte_near(&Default_Sequence[1][i][1]);
   }
 
-  // reset seq length to zero
-  seqLength = 32;
+  /* Logical length 0 until first step is recorded; buffer still holds default pattern. */
+  seqLength = 0;
   seqRecStep = 0;
 
 #if DEBUG_SEQ
@@ -443,6 +443,10 @@ void DefaultSeq_Load(unsigned char index)
 {
   MIDI1.sendControlChange(123, 0, MIDI_CHANNEL); // all notes off msg
 
+  /* Default_Sequence is declared [10][32][2] — valid preset indices are 0..9. */
+  if (index > 9)
+    index = 9;
+
   // set to default array depending of index
   for (unsigned char i = 0; i < 32; ++i)
   {
@@ -450,9 +454,9 @@ void DefaultSeq_Load(unsigned char index)
     sequence[i][1] = pgm_read_byte_near(&Default_Sequence[index][i][1]);
   }
 
-  seqSpeed = ArpParametersOrig[18];
+  /* Do not touch seqSpeed: caller's clock div must stay in sync with the SEQ page. */
 
-  // reset seq length to zero
+  /* Factory preset: full 32-step pattern is musically meaningful. */
   seqLength = 32;
   seqRecStep = 0;
 
@@ -505,18 +509,12 @@ void Rec_Seq(byte pitch, byte velo, byte channel, unsigned char opt) // 0.97a is
 
     // you added a note to the sequence, i.e that its sequence length increments for the next loop
     ++seqRecStep;
+    seqLength = seqRecStep;
 
-    // seqLength is (secReqStep - 1) as we just incremented
-    seqLength = seqRecStep; // ou - 1  ?
-
-    if (seqLength > 32) {
-      // we have reach the end of the seq
-      // do we initialise the array or keep for further modification ?
+    if (seqRecStep > 32) {
       Init_Seq();
-      // i choose to init, but we could imagine navigate inside the steps with +/- keys in order to change pitch values on specific step
-      // TO DO & IMPROVE
-      seqLength = seqRecStep = 0; // rtz if higher than max
-
+      seqRecStep = 0;
+      seqLength = 0;
     }
 
 #if DEBUG_SEQ
@@ -526,11 +524,6 @@ void Rec_Seq(byte pitch, byte velo, byte channel, unsigned char opt) // 0.97a is
     // update display lcd :
     if (SoftPanel.Mode == Arp) UI_Display_Arp();
   }
-  else if (ui_seqRec == 0) // if we don't record the sequence
-  {
-    seqLength = 0;
-  }
-
   else
     return;
 }
@@ -555,18 +548,12 @@ void Insert_SeqRest(unsigned char param)
     //sequence[seqRecStep][2] = param; // TO EDIT LATER and replace by false,
     // you added a note to the sequence, i.e that its sequence length increments for the next loop
     ++seqRecStep;
+    seqLength = seqRecStep;
 
-    // seqLength is (secReqStep - 1) as we just incremented
-    seqLength = seqRecStep; // ou - 1  ?
-
-    if (seqLength > 32) {
-      // we have reach the end of the seq
-      // do we initialise the array or keep for further modification ?
+    if (seqRecStep > 32) {
       Init_Seq();
-      // i choose to init, but we could imagine navigate inside the steps with +/- keys in order to change pitch values on specific step
-      // TO DO & IMPROVE
-      seqLength = seqRecStep = 0; // rtz if higher than max
-
+      seqRecStep = 0;
+      seqLength = 0;
     }
 
 #if DEBUG_SEQ
@@ -750,7 +737,7 @@ void SEQ(void)
       // increment next step to play :
       ++seqPlayStep;
       skipSeqStep = 0; // reset
-      if (seqPlayStep > seqLength - 1) // this WORKS!!! 0.97b :) RTZ when reaching end
+      if (seqLength > 0 && seqPlayStep > seqLength - 1) // RTZ; seqLength 0 = idle / empty
         seqPlayStep = 0;
 #if DEBUG_SEQ
       Serial.print(F("seqPlayStep = ")); Serial.println(seqPlayStep, DEC); Serial.println();
@@ -798,7 +785,7 @@ void SEQ2(bool trig)
       //      // increment next step to play :
       ++seqPlayStep;
       skipSeqStep = 0; // reset
-      if (seqPlayStep > seqLength - 1) // this WORKS!!! 0.99x :) RTZ when reaching end
+      if (seqLength > 0 && seqPlayStep > seqLength - 1) // RTZ; seqLength 0 = idle / empty
         seqPlayStep = 0;
       //MIDI1.sendNoteOn(sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
       // new model with triggers:
