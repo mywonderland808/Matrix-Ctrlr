@@ -38,7 +38,6 @@ extern unsigned char device; // set the Matrix Device A, B, C or D regarding i2c
 extern unsigned char router_device;	// define IIC port
 
 extern unsigned char device_arp; // set the Matrix Device A, B, C or D regarding i2c output
-extern unsigned char device_seq; //
 
 // function to set the device :
 extern void Matrix_Modele_Init(void);
