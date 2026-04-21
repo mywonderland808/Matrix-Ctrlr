@@ -12,10 +12,19 @@
 #define SYNC_BLINK_SPEED 7
 #define F1F2_BLINK_SPEED 8
 
+#define LED_LAYER_TOGGLE 0
+#define LED_LAYER_SELECTION 1
+#define LED_LAYER_ACTIVITY 2
+
 #define BIT0 0
 #define BIT1 1
 #define BIT2 2
 #define BIT3 3
+
+void LED_SetWriteLayer(unsigned char layer);
+unsigned char LED_GetWriteLayer(void);
+void LED_ClearLayer(unsigned char layer);
+void LED_Commit(void);
 
 #define FILTER_ENV_MODE_BUGGED      0	// ignores env1 sustain pot
 #define FILTER_ENV_MODE_HACKED      1	// transmits filter sustain by sending entire edit buffer

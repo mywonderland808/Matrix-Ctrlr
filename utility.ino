@@ -1,5 +1,6 @@
 #include <SRIO_mxctr.h>
 #include "din.h"
+#include "define.h"
 /*
  * contains macros common to MIOS8 and some coding hints
  * */
@@ -13,43 +14,138 @@
 #define bitWrite(value, bit, bitvalue) (bitvalue ? bitSet(value, bit) : bitClear(value, bit))
 #define invertByte(value) ((value) ^ 0xFF)
 
+static unsigned char led_toggle_layer[NBR_LED];
+static unsigned char led_selection_layer[NBR_LED];
+static unsigned char led_activity_layer[NBR_LED];
+static unsigned char led_committed_state[NBR_LED];
+static unsigned char led_write_layer = LED_LAYER_TOGGLE;
+static unsigned char led_layers_initialized = 0;
+
+static unsigned char LED_IsPrimaryModePin(unsigned char pin)
+{
+  return (pin == DOUT_PATCH_SELECT || pin == DOUT_EDIT || pin == DOUT_ARP || pin == DOUT_CFG);
+}
+
+static void LED_InitLayersIfNeeded(void)
+{
+  if (led_layers_initialized)
+    return;
+
+  for (unsigned char i = 0; i < NBR_LED; ++i)
+  {
+    led_toggle_layer[i] = 0;
+    led_selection_layer[i] = 0;
+    led_activity_layer[i] = 0;
+    led_committed_state[i] = 0;
+  }
+  led_layers_initialized = 1;
+}
+
+static unsigned char LED_ResolvePinState(unsigned char pin)
+{
+  if (pin >= NBR_LED)
+    return 0;
+  // Primary mode LEDs are selection-owned only: exactly one active mode at a time.
+  if (LED_IsPrimaryModePin(pin))
+    return led_selection_layer[pin] ? 1 : 0;
+  if (led_activity_layer[pin])
+    return 1;
+  if (led_selection_layer[pin])
+    return 1;
+  if (led_toggle_layer[pin])
+    return 1;
+  return 0;
+}
+
+void LED_SetWriteLayer(unsigned char layer)
+{
+  LED_InitLayersIfNeeded();
+  if (layer > LED_LAYER_ACTIVITY)
+    return;
+  led_write_layer = layer;
+}
+
+unsigned char LED_GetWriteLayer(void)
+{
+  LED_InitLayersIfNeeded();
+  return led_write_layer;
+}
+
+void LED_ClearLayer(unsigned char layer)
+{
+  LED_InitLayersIfNeeded();
+  unsigned char *target = led_selection_layer;
+  if (layer == LED_LAYER_TOGGLE)
+    target = led_toggle_layer;
+  else if (layer == LED_LAYER_ACTIVITY)
+    target = led_activity_layer;
+
+  for (unsigned char i = 0; i < NBR_LED; ++i)
+    target[i] = 0;
+}
+
+void LED_Commit(void)
+{
+  LED_InitLayersIfNeeded();
+  for (unsigned char pin = 0; pin < NBR_LED; ++pin)
+  {
+    unsigned char resolved = LED_ResolvePinState(pin);
+    if (resolved != led_committed_state[pin])
+    {
+      SR.Led_Pin_Write(pin, resolved);
+      led_committed_state[pin] = resolved;
+    }
+  }
+}
+
 ////////////////////////////////////////////////////////////////////
 //
 ////////////////////////////////////////////////////////////////////
 void DOUT_PinSet(unsigned char dout_pin ,  unsigned char dout_pin_state)
 {
-  SR.Led_Pin_Write(dout_pin, dout_pin_state);
+  LED_InitLayersIfNeeded();
+  if (dout_pin >= NBR_LED)
+    return;
+
+  if (led_write_layer == LED_LAYER_TOGGLE)
+    led_toggle_layer[dout_pin] = dout_pin_state;
+  else if (led_write_layer == LED_LAYER_ACTIVITY)
+    led_activity_layer[dout_pin] = dout_pin_state;
+  else
+    led_selection_layer[dout_pin] = dout_pin_state;
 }
 
 ////////////////////////////////////////////////////////////////////
 void DOUT_PinSet0(unsigned char dout_pin)
 {
-  SR.Led_Pin_Write(dout_pin, 0);
+  DOUT_PinSet(dout_pin, 0);
 }
 
 ////////////////////////////////////////////////////////////////////
 void DOUT_PinSet1(unsigned char dout_pin)
 {
-  SR.Led_Pin_Write(dout_pin, 1);
+  DOUT_PinSet(dout_pin, 1);
 }
 
 ////////////////////////////////////////////////////////////////////
 void DOUT_PinSet_Keypanel(unsigned char key1_led, unsigned char key2_led, unsigned char key3_led, unsigned char key4_led, unsigned char key5_led, unsigned char key_page_led)
 {
-  SR.Led_Pin_Write(DOUT_DCO, key1_led);
-  SR.Led_Pin_Write(DOUT_FILTER, key2_led);
-  SR.Led_Pin_Write(DOUT_ENV, key3_led);
-  SR.Led_Pin_Write(DOUT_KBD, key4_led);
-  SR.Led_Pin_Write(DOUT_MATRIXMOD, key5_led);
-  SR.Led_Pin_Write(DOUT_PAGE, key_page_led);
+  unsigned char previous_layer = led_write_layer;
+  LED_SetWriteLayer(LED_LAYER_SELECTION);
+  DOUT_PinSet(DOUT_DCO, key1_led);
+  DOUT_PinSet(DOUT_FILTER, key2_led);
+  DOUT_PinSet(DOUT_ENV, key3_led);
+  DOUT_PinSet(DOUT_KBD, key4_led);
+  DOUT_PinSet(DOUT_MATRIXMOD, key5_led);
+  DOUT_PinSet(DOUT_PAGE, key_page_led);
+  LED_SetWriteLayer(previous_layer);
 }
 
 ////////////////////////////////////////////////////////////////////
 unsigned char DOUT_PinGet(unsigned char pin)
 {
-  // return Button_Pin_Read (pin);
-  return SR.Led_Pin_Read(pin);
-  // return 0;
+  LED_InitLayersIfNeeded();
+  return LED_ResolvePinState(pin);
 }
 
 ////////////////////////////////////////////////////////////////////

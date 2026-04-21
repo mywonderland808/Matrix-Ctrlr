@@ -23,6 +23,8 @@ unsigned char getvalue(unsigned char pin);
 /////////////////////////////////////////////////////////////////////////////
 void LivePanel_DinHandler(unsigned char pin)
 {
+  LED_SetWriteLayer(LED_LAYER_TOGGLE);
+
   unsigned char dout_pin;
   dout_pin = DIN_ConfigMap[pin].dout_pin;
 
@@ -107,8 +109,17 @@ void LivePanel_DinHandler(unsigned char pin)
       //      // toggle its on/off state at the bit level
       //      EditBuffer[device][EB_OSC2_WAVEFORM] ^= (1 << BIT0);
       //      // set the LED to the value of the bit change above
-      DOUT_PinSet(dout_pin, (EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT0)) != 0);
-      DOUT_PinSet(DOUT_DCO2_WAVE, (EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT1)) != 0);
+      if ((EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT2)) != 0)
+      {
+        // Noise mode uses a dedicated blink overlay on both DCO2 waveform LEDs.
+        DOUT_PinSet(dout_pin, DIN_STATE_OFF);
+        DOUT_PinSet(DOUT_DCO2_WAVE, DIN_STATE_OFF);
+      }
+      else
+      {
+        DOUT_PinSet(dout_pin, (EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT0)) != 0);
+        DOUT_PinSet(DOUT_DCO2_WAVE, (EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT1)) != 0);
+      }
       MIDI_SendVoiceParam(INTERFACE_SERIAL, SX_OSC2_WAVEFORM, EditBuffer[device][EB_OSC2_WAVEFORM], mThru_XCc);
       break;
 
@@ -119,8 +130,9 @@ void LivePanel_DinHandler(unsigned char pin)
       if (EditBuffer[device][EB_OSC_SYNCMODE] > 3) {
         EditBuffer[device][EB_OSC_SYNCMODE] = 0;
       }
-      // set the LED to the value if we are > 0
-      DOUT_PinSet(dout_pin, (EditBuffer[device][EB_OSC_SYNCMODE] > 0) ? DIN_STATE_ON : DIN_STATE_OFF);
+      // Sync LED states:
+      // 0 = off, 1 = steady on, 2/3 = blink (handled in activity layer).
+      DOUT_PinSet(dout_pin, (EditBuffer[device][EB_OSC_SYNCMODE] == 1) ? DIN_STATE_ON : DIN_STATE_OFF);
       MIDI_SendVoiceParam(INTERFACE_SERIAL, SX_OSC_SYNCMODE, EditBuffer[device][EB_OSC_SYNCMODE], mThru_XCc);
       break;
 
@@ -152,6 +164,8 @@ void LivePanel_DinHandler(unsigned char pin)
       break;
   }
   elapsedTime = 0; // for the RestTmpMsg function
+
+  LED_SetWriteLayer(LED_LAYER_TOGGLE);
 
 }
 
@@ -250,8 +264,10 @@ void LivePanel_BlinkLFOs(void)
 {
   static unsigned char lfo1_blinkcounter;
   static unsigned char lfo2_blinkcounter;
+  unsigned char previous_layer = LED_GetWriteLayer();
 
   if (inTest && booting) return;
+  LED_SetWriteLayer(LED_LAYER_ACTIVITY);
 
   // lfo 1
   if (lfo1_blinkcounter < 62 - EditBuffer[device][EB_LFO1_SPEED])
@@ -274,6 +290,7 @@ void LivePanel_BlinkLFOs(void)
     DOUT_PinSet(DOUT_LFO2_WAVESELECT, (DOUT_PinGet(DOUT_LFO2_WAVESELECT) == DIN_STATE_ON) ? DIN_STATE_OFF : DIN_STATE_ON);
     lfo2_blinkcounter = 0;
   }
+  LED_SetWriteLayer(previous_layer);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -285,8 +302,12 @@ void LivePanel_BlinkLEDs(void)
   static unsigned char sync_blinkcounter;
   static unsigned char F1F2_blinkcounter;
   static bool blink;
+  static bool dco2_noise_blink;
+  static bool sync_blink_state;
+  unsigned char previous_layer = LED_GetWriteLayer();
 
   if (inTest && booting) return;
+  LED_SetWriteLayer(LED_LAYER_ACTIVITY);
 
   // Is there a MIDI message incoming ?
   // MIDI ACTIVITY LED On/Off : OK :)
@@ -348,8 +369,16 @@ void LivePanel_BlinkLEDs(void)
   {
     if (EditBuffer[device][EB_OSC2_WAVEFORM] > 3)
     {
-      DOUT_PinSet(DOUT_DCO2_PULSE, (DOUT_PinGet(DOUT_DCO2_PULSE) == DIN_STATE_ON) ? DIN_STATE_OFF : DIN_STATE_ON);
-      DOUT_PinSet(DOUT_DCO2_WAVE, (DOUT_PinGet(DOUT_DCO2_WAVE) == DIN_STATE_ON) ? DIN_STATE_OFF : DIN_STATE_ON);
+      // In any noise mode (4..7), both OSC2 waveform LEDs blink together.
+      dco2_noise_blink = !dco2_noise_blink;
+      DOUT_PinSet(DOUT_DCO2_PULSE, dco2_noise_blink ? DIN_STATE_ON : DIN_STATE_OFF);
+      DOUT_PinSet(DOUT_DCO2_WAVE, dco2_noise_blink ? DIN_STATE_ON : DIN_STATE_OFF);
+    }
+    else
+    {
+      dco2_noise_blink = false;
+      DOUT_PinSet(DOUT_DCO2_PULSE, DIN_STATE_OFF);
+      DOUT_PinSet(DOUT_DCO2_WAVE, DIN_STATE_OFF);
     }
 
     // blink ARP led if sequenciate or arpegiate
@@ -363,17 +392,29 @@ void LivePanel_BlinkLEDs(void)
   led_blinkcounter++;
 
 
-  if (sync_blinkcounter > (LED_BLINK_SPEED >> (EditBuffer[device][EB_OSC_SYNCMODE] - 2)))
+  // Sync LED 4 states:
+  // 0 = off (base layer), 1 = on (base layer), 2 = slow blink, 3 = fast blink
+  if (EditBuffer[device][EB_OSC_SYNCMODE] > 1)
   {
-    // blink SYNC Led is Hard or Harder :
-    if (EditBuffer[device][EB_OSC_SYNCMODE] > 1)
-    {
-      DOUT_PinSet(DOUT_OSC_SYNC, (DOUT_PinGet(DOUT_OSC_SYNC) == DIN_STATE_ON) ? DIN_STATE_OFF : DIN_STATE_ON);
-    }
+    unsigned char sync_threshold = LED_BLINK_SPEED; // state 2: slow
+    if (EditBuffer[device][EB_OSC_SYNCMODE] > 2)
+      sync_threshold = (LED_BLINK_SPEED >> 1); // state 3: fast
 
-    sync_blinkcounter = 0;
+    if (sync_blinkcounter > sync_threshold)
+    {
+      sync_blink_state = !sync_blink_state;
+      DOUT_PinSet(DOUT_OSC_SYNC, sync_blink_state ? DIN_STATE_ON : DIN_STATE_OFF);
+      sync_blinkcounter = 0;
+    }
+    ++sync_blinkcounter;
   }
-  ++sync_blinkcounter;
+  else
+  {
+    // Clear activity overlay for OFF/ON base states.
+    sync_blink_state = false;
+    sync_blinkcounter = 0;
+    DOUT_PinSet(DOUT_OSC_SYNC, DIN_STATE_OFF);
+  }
 
 
   if (F1F2_blinkcounter > (arp_div_index)) // arp_div_index instead of F1F2_BLINK_SPEED
@@ -400,6 +441,7 @@ void LivePanel_BlinkLEDs(void)
     F1F2_blinkcounter = 0;
   }
   ++F1F2_blinkcounter;
+  LED_SetWriteLayer(previous_layer);
 }
 
 

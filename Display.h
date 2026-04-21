@@ -21,4 +21,9 @@ typedef union
   };
 } app_flags_t;
 
+extern app_flags_t app_flags;
+
+// Throttled SoftPanel refreshes for UI that depends on millis()/elapsedTime without a new ENC/DIN event.
+void UI_Softpanel_PollTimedDisplays(void);
+
 #endif

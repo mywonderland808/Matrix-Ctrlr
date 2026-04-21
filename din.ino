@@ -122,14 +122,23 @@ const buttons_t DIN_ConfigMap[32] = {     // arduino SRIO pin (place in order): 
 // updates the led status based on edit buffer
 void UpdateDinStates(void)
 {
+ LED_SetWriteLayer(LED_LAYER_TOGGLE);
 
  // pulse
  DOUT_PinSet(DOUT_DCO1_PULSE, (EditBuffer[device][EB_OSC1_WAVEFORM] & (1 << BIT0)) != 0);
- DOUT_PinSet(DOUT_DCO2_PULSE, (EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT0)) != 0);
+ if ((EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT2)) != 0)
+ {
+  DOUT_PinSet(DOUT_DCO2_PULSE, 0); // noise mode uses blink overlay
+  DOUT_PinSet(DOUT_DCO2_WAVE, 0);  // noise mode uses blink overlay
+ }
+ else
+ {
+  DOUT_PinSet(DOUT_DCO2_PULSE, (EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT0)) != 0);
+  DOUT_PinSet(DOUT_DCO2_WAVE, (EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT1)) != 0);
+ }
 
  // wave
  DOUT_PinSet(DOUT_DCO1_WAVE, (EditBuffer[device][EB_OSC1_WAVEFORM] & (1 << BIT1)) != 0);
- DOUT_PinSet(DOUT_DCO2_WAVE, (EditBuffer[device][EB_OSC2_WAVEFORM] & (1 << BIT1)) != 0);
 
  // click
  DOUT_PinSet(DOUT_DCO1_CLICK, (EditBuffer[device][EB_OSC1_CLICK] & (1 << BIT0)) != 0);
@@ -142,10 +151,10 @@ void UpdateDinStates(void)
   Osc2_ClickMode = 0;
 
  // sync mode
- if (EditBuffer[device][EB_OSC_SYNCMODE] > 0)
-  DOUT_PinSet(DOUT_OSC_SYNC, 1);
+ if (EditBuffer[device][EB_OSC_SYNCMODE] == 1)
+  DOUT_PinSet(DOUT_OSC_SYNC, 1); // steady ON
  else
-  DOUT_PinSet(DOUT_OSC_SYNC, 0);
+  DOUT_PinSet(DOUT_OSC_SYNC, 0); // OFF or blink handled by activity overlay
 
 // // reset pulse blinking
 // Osc_Pulse_Modulate[DCO1] = 0;
@@ -155,4 +164,5 @@ void UpdateDinStates(void)
  Serial.println(F("UpdateDinStates()"));
   Serial.println();
 #endif
+ LED_SetWriteLayer(LED_LAYER_SELECTION);
 }

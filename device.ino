@@ -181,6 +181,7 @@ void Show_Selected_Device(unsigned char device)
   Serial.print(F("Show_Selected_Device()/ LED_DEVICE On is : ")); Serial.println(device + 0x0A, HEX);
   Serial.println();
 #endif
+  LED_SetWriteLayer(LED_LAYER_TOGGLE);
 
   switch (device) {
     case MATRIX_DEVICE_A: //
@@ -211,6 +212,7 @@ void Show_Selected_Device(unsigned char device)
       DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX_C].dout_pin);
       break;
   }
+  LED_SetWriteLayer(LED_LAYER_SELECTION);
 }
 
 ////////////////////////////////////////////////////////////////////////////

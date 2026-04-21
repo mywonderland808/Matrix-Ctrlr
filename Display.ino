@@ -3,6 +3,8 @@
 #include "pots.h"
 #include "softpanel.h"
 #include "livepanel.h"
+#include "ui_arp.h"
+#include "ui_patch.h"
 
 app_flags_t app_flags;
 
@@ -56,6 +58,11 @@ void Display_Tick(void) {
     app_flags.Display_ARP_Req = 0;
   }
 
+  UI_Softpanel_PollTimedDisplays();
+
+  // Commit LED layers once per display tick to avoid multi-writer races.
+  LED_Commit();
+
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -64,4 +71,10 @@ void Display_Tick(void) {
 void LCD_Display(void)
 {
 
+}
+
+void UI_Softpanel_PollTimedDisplays(void)
+{
+  UI_Arp_PollBpmDisplay();
+  UI_Patch_PollScrollPreview();
 }
