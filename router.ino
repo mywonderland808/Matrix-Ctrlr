@@ -465,7 +465,8 @@ void HandleControlChange(byte channel, byte controlNumber, byte value)
         {
           uBank[device] = value;
           SoftPanel.Mode = Patch;
-          SoftPanel_DisplayHandler();
+          if (!UI_TempMessageActive())
+            SoftPanel_DisplayHandler();
           return;
           // then handleProgramchange() will do the rest
         }
@@ -683,7 +684,8 @@ void HandleProgramChange(byte channel, byte program)
     }
 
     SoftPanel.Mode = Patch;
-    SoftPanel_DisplayHandler();
+    if (!UI_TempMessageActive())
+      SoftPanel_DisplayHandler();
     // else delete all above except read patch from BS
     return;
   }

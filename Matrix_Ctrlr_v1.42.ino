@@ -260,6 +260,11 @@ EEPROM256_512 mem_3;
 elapsedMillis elapsedTime; // used for temporary message of pot movements
 unsigned int interval = 1800; // 1800 milliseconds
 
+bool UI_TempMessageActive(void)
+{
+  return (elapsedTime <= interval);
+}
+
 void ResetTmpMsg() // used for temporary message of pot movements
 {
   if (elapsedTime > interval && elapsedTime < 30000)

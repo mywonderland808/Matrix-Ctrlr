@@ -25,5 +25,7 @@ extern app_flags_t app_flags;
 
 // Throttled SoftPanel refreshes for UI that depends on millis()/elapsedTime without a new ENC/DIN event.
 void UI_Softpanel_PollTimedDisplays(void);
+// True while temporary LCD message should remain visible.
+bool UI_TempMessageActive(void);
 
 #endif

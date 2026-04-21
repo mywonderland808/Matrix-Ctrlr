@@ -292,7 +292,8 @@ void UI_Patch_PollScrollPreview(void)
   if ((unsigned long)(now - last_poll_ms) < PATCH_SCROLL_POLL_INTERVAL_MS)
     return;
   last_poll_ms = now;
-  SoftPanel_DisplayHandler();
+  if (!UI_TempMessageActive())
+    SoftPanel_DisplayHandler();
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -415,7 +416,7 @@ void UI_Handle_Patch(void)
         lcd.print(F("EditBuffer, Unison, "));
         lcd.setCursor(0, 1);
         lcd.print(F("Arp & Seq saved !   "));
-        elapsedTime = 300; // temp msg
+        elapsedTime = 0; // keep full temporary-message duration
 
         ArpParameters_Store(device); // copy the ui_ in buffer[device] done in WritePatchtoBS() below
         Write_Patch_To_BS(device, uBank[device], uPatch[device]); // save patch buffer in BS

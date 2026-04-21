@@ -960,7 +960,8 @@ void UI_Arp_PollBpmDisplay(void)
   if ((unsigned long)(now - last_poll_ms) < ARP_BPM_POLL_INTERVAL_MS)
     return;
   last_poll_ms = now;
-  SoftPanel_DisplayHandler();
+  if (!UI_TempMessageActive())
+    SoftPanel_DisplayHandler();
 }
 
 /////////////////////////////////////////////////////////////////////////////

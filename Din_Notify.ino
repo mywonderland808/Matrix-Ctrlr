@@ -274,12 +274,15 @@ void DIN_NotifyChange(void)
                   route_enc = incdec_step;
                 }
                 SoftPanel_Handler(route_pin, route_enc);
-                if (app_flags.Display_DIN_Req || SoftPanel.Page != page_before)
-                  SoftPanel_DisplayHandler();
-                else if (din_pin == DIN_PAGE)
-                  SoftPanel_RefreshPageLed();
-                else
-                  SoftPanel_DisplayHandler();
+                if (!UI_TempMessageActive())
+                {
+                  if (app_flags.Display_DIN_Req || SoftPanel.Page != page_before)
+                    SoftPanel_DisplayHandler();
+                  else if (din_pin == DIN_PAGE)
+                    SoftPanel_RefreshPageLed();
+                  else
+                    SoftPanel_DisplayHandler();
+                }
               }
               if (is_key_row && SoftPanel.SoftKeyFxAck)
               {

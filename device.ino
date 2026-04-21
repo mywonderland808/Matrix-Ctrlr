@@ -168,7 +168,8 @@ void Device_Select(unsigned char pin)  // unsigned char Device_Select(unsigned c
   // maj des LEDs Livepanel
   UpdateDinStates();
   // update display if in Patch, Edit, etc mode :
-  SoftPanel_DisplayHandler();
+  if (!UI_TempMessageActive())
+    SoftPanel_DisplayHandler();
 
 }
 

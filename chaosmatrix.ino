@@ -1556,7 +1556,7 @@ void StoreEditBuffer(unsigned char interface, unsigned char bank, unsigned char 
   // print a short msg on display :
   lcd.setCursor(0, 1);
   lcd.print(F("Patch stored in Matrx"));
-  elapsedTime = 1000;  //reset tmpMessage
+  elapsedTime = 0;  // keep full temporary-message duration
 }
 
 /////////////////////////////////////////////////////////////////////////////
