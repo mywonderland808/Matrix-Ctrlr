@@ -623,6 +623,7 @@ void PATCH_Init(unsigned char device)
       // send correct EditBuffer to Matrix A:
       Recall_LastBankPatch_from_EEPROM(MATRIX_DEVICE_A); // recall last ubank upatch used in previous session
       Read_Patch_From_BS(MATRIX_DEVICE_A, uBank[MATRIX_DEVICE_A], uPatch[MATRIX_DEVICE_A]); // read EditBuffer[device] coresponding
+      UI_Patch_MarkRamSyncedWithDisplayedSlot(MATRIX_DEVICE_A);
       //CopyEditBufferOrigToEditBuffer(MATRIX_DEVICE_A);
       SendEditBuffer(MATRIX_DEVICE_A, INTERFACE_SERIAL1); // send EditBuffer[device] to Mxi
       // DEBUG//SendEditBuffer(MATRIX_DEVICE_A, INTERFACE_SERIAL3); // send EditBuffer[device] to core out
@@ -632,6 +633,7 @@ void PATCH_Init(unsigned char device)
       // Matrix in B:
       Recall_LastBankPatch_from_EEPROM(MATRIX_DEVICE_B); // recall last ubank upatch used in previous session
       Read_Patch_From_BS(MATRIX_DEVICE_B, uBank[MATRIX_DEVICE_B], uPatch[MATRIX_DEVICE_B]); // read EditBuffer[device] coresponding
+      UI_Patch_MarkRamSyncedWithDisplayedSlot(MATRIX_DEVICE_B);
       //CopyEditBufferOrigToEditBuffer(MATRIX_DEVICE_B);
       SendEditBuffer(MATRIX_DEVICE_B, INTERFACE_SERIAL2); // send EditBuffer[device] to Mxi
       // DEBUG//SendEditBuffer(MATRIX_DEVICE_B, INTERFACE_SERIAL3); // send EditBuffer[device] to core out
@@ -641,6 +643,7 @@ void PATCH_Init(unsigned char device)
       // Matrix in C:
       Recall_LastBankPatch_from_EEPROM(MATRIX_DEVICE_C); // recall last ubank upatch used in previous session
       Read_Patch_From_BS(MATRIX_DEVICE_C, uBank[MATRIX_DEVICE_C], uPatch[MATRIX_DEVICE_C]); // read EditBuffer[device] coresponding
+      UI_Patch_MarkRamSyncedWithDisplayedSlot(MATRIX_DEVICE_C);
       //CopyEditBufferOrigToEditBuffer(MATRIX_DEVICE_C);
       SendEditBuffer(MATRIX_DEVICE_C, INTERFACE_SERIAL4); // send EditBuffer[device] to Mxi
       // DEBUG//SendEditBuffer(MATRIX_DEVICE_C, INTERFACE_SERIAL3); // send EditBuffer[device] to core out
@@ -650,6 +653,7 @@ void PATCH_Init(unsigned char device)
       // Matrix in D:
       Recall_LastBankPatch_from_EEPROM(MATRIX_DEVICE_D); // recall last ubank upatch used in previous session
       Read_Patch_From_BS(MATRIX_DEVICE_D, uBank[MATRIX_DEVICE_D], uPatch[MATRIX_DEVICE_D]); // read EditBuffer[device] coresponding
+      UI_Patch_MarkRamSyncedWithDisplayedSlot(MATRIX_DEVICE_D);
       //CopyEditBufferOrigToEditBuffer(MATRIX_DEVICE_D);
       SendEditBuffer(MATRIX_DEVICE_D, INTERFACE_SERIAL5); // send EditBuffer[device] to Mxi
       // DEBUG//SendEditBuffer(MATRIX_DEVICE_D, INTERFACE_SERIAL3); // send EditBuffer[device] to core out

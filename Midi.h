@@ -4,15 +4,20 @@
 extern bool MIDI_Incoming;
 extern bool MIDI_ReceivingEditBuffer;
 extern bool MIDI_ReceivingBank;
+extern byte MIDI_PatchReceiveMode;
 extern byte MIDI_CHANNEL;
+
+#define MIDI_PATCH_RX_STORE 0
+#define MIDI_PATCH_RX_TRANSIENT 1
 
 void MIDI_Init(void);
 extern void MIDI_SendSysex(unsigned char interface, byte* sysex);
 void MIDI_SendChannel(void);
 void MIDI_SendPatchProgram(unsigned char interface, unsigned char program);
 void MIDI_SendPatchNumber(unsigned char interface, unsigned char bank, unsigned char program);
-void MIDI_RequestEditBuffer(unsigned char device, unsigned char interface, unsigned char program);
+void MIDI_RequestCurrentEditBuffer(unsigned char device, unsigned char interface);
 void MIDI_RequestSinglePatch(unsigned char interface, unsigned char program);
+void MIDI_SetPatchReceiveMode(byte mode);
 void MIDI_RequestMasterParameters(unsigned char interface);
 void MIDI_BankRequest(unsigned char interface, unsigned char bank_req);
 void MIDI_SendVoiceParam(unsigned char interface, unsigned char param, unsigned char value, bool midiThru);

@@ -10,6 +10,7 @@
 bool MIDI_Incoming;
 bool MIDI_ReceivingEditBuffer;
 bool MIDI_ReceivingBank;
+byte MIDI_PatchReceiveMode;
 byte MIDI_CHANNEL;
 bool buffer_received;
 
@@ -36,6 +37,7 @@ unsigned char param_in_queue;
 void MIDI_Init()
 {
   MIDI_Incoming = false; // handles midi indicator led
+  MIDI_PatchReceiveMode = MIDI_PATCH_RX_STORE;
 
   //  load saved midi channel
   MIDI_CHANNEL = EEPROM.read(EEPROM_MIDI_CHANNEL);
@@ -48,6 +50,11 @@ void MIDI_Init()
   Serial.print(F("MIDI_Init()/ ")); Serial.print (F("MIDI_CHANNEL = ")); Serial.println(MIDI_CHANNEL, DEC);
   Serial.println();
 #endif
+}
+
+void MIDI_SetPatchReceiveMode(byte mode)
+{
+  MIDI_PatchReceiveMode = mode;
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -149,6 +156,7 @@ void MIDI_RequestSinglePatch(unsigned char interface, unsigned char number)
   // Request data <type> = 0x01 : a single patch from the current bank
   byte sysex[7] = { 0xf0, 0x10, 0x06, 0x04, 0x01, number, 0xF7};
   MIDI_ReceivingEditBuffer = 1;
+  MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
 
   switch (interface) {
     case  INTERFACE_SERIAL1:
@@ -222,13 +230,13 @@ void MIDI_RequestMastersParameters(unsigned char interface)
 #endif
 }
 
-/////////////////////////////////////////////////////////////////////////////
-//  Send request edit buffer for a specified program
-/////////////////////////////////////////////////////////////////////////////
-void MIDI_RequestEditBuffer(unsigned char device, unsigned char interface, unsigned char number)
+void MIDI_RequestCurrentEditBuffer(unsigned char device, unsigned char interface)
 {
-  byte sysex[7] = { 0xf0, 0x10, 0x06, 0x04, 0x04, number, 0xF7};
+  /* GET workflow: request synth's current edit buffer only.
+     We send request-data type 0x04 with neutral payload 0 to avoid coupling to Ctrlr slot state. */
+  byte sysex[7] = { 0xf0, 0x10, 0x06, 0x04, 0x04, 0x00, 0xF7};
   MIDI_ReceivingEditBuffer = 1;
+  MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_TRANSIENT);
 
   switch (interface) {
     case  INTERFACE_SERIAL1:
@@ -237,6 +245,15 @@ void MIDI_RequestEditBuffer(unsigned char device, unsigned char interface, unsig
 
     case INTERFACE_SERIAL2:
       MIDI2.sendSysEx (sizeof(sysex), sysex, true);
+      break;
+
+    case INTERFACE_SERIAL3:
+      {
+        unsigned char stamp = systmClock;
+        systmClock = MIDCLK;
+        MIDI3.sendSysEx (sizeof(sysex), sysex, true);
+        systmClock = stamp;
+      }
       break;
 
 #if SOFTSERIAL_ENABLED
@@ -254,10 +271,9 @@ void MIDI_RequestEditBuffer(unsigned char device, unsigned char interface, unsig
   }
 
 #if DEBUG_midi
-  Serial.print(F("MIDI_RequestEditBuffer()/ [device] ")); Serial.print(device, HEX);
-  Serial.print (F("/ interface = ")); Serial.print(interface, HEX); Serial.print (F("/ number = ")); Serial.println(number, DEC);
+  Serial.print(F("MIDI_RequestCurrentEditBuffer()/ [device] ")); Serial.print(device, HEX);
+  Serial.print (F("/ interface = ")); Serial.println(interface, HEX);
 #endif
-
 }
 
 /////////////////////////////////////////////////////////////////////////////

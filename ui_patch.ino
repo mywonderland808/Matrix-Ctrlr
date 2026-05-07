@@ -26,10 +26,52 @@ static bool copy, paste;
 static unsigned long patch_scroll_poll_window_end_ms = 0;
 static unsigned char patch_scroll_poll_snap_page = 255;
 
+static unsigned char ui_patch_slot_sync_valid[4];
+static unsigned char ui_patch_slot_sync_bank[4];
+static unsigned char ui_patch_slot_sync_patch[4];
+static unsigned char ui_patch_name_disp_bank = 255;
+static unsigned char ui_patch_name_disp_patch = 255;
+
+/* Reads the global `device`; callers must ensure `device` is set to the intended
+   context before calling (it is pinned to MATRIX_DEVICE_A inside HandleSysEx_MatrixA_In). */
+bool UI_Patch_RamSyncedWithDisplayedSlot(void)
+{
+  if (!ui_patch_slot_sync_valid[device])
+    return false;
+  return uBank[device] == ui_patch_slot_sync_bank[device]
+      && uPatch[device] == ui_patch_slot_sync_patch[device];
+}
+
+void UI_Patch_MarkRamSyncedWithDisplayedSlot(unsigned char matrix_device)
+{
+  if (matrix_device > MATRIX_DEVICE_D)
+    return;
+  ui_patch_slot_sync_valid[matrix_device] = 1;
+  ui_patch_slot_sync_bank[matrix_device] = uBank[matrix_device];
+  ui_patch_slot_sync_patch[matrix_device] = uPatch[matrix_device];
+}
+
+void UI_Patch_InvalidateRamSlotSync(unsigned char matrix_device)
+{
+  if (matrix_device > MATRIX_DEVICE_D)
+    return;
+  ui_patch_slot_sync_valid[matrix_device] = 0;
+}
+
 void UI_Patch_SyncScrollSlotsFromLoaded(void)
 {
   tBank = uBank[device];
   tPatch = uPatch[device];
+}
+
+static void UI_Patch_SendSelectedToMatrix(unsigned char selected_bank, unsigned char selected_patch)
+{
+  if (!localControl)
+    return;
+
+  if (matrix_modele != MATRIX_6)
+    MIDI_SetBank(INTERFACE_SERIAL, selected_bank);
+  MIDI_SendPatchProgram(INTERFACE_SERIAL, selected_patch);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -121,21 +163,31 @@ void UI_Display_Patch (void)
             LCD_PrintChar(ToneName[j]);
           }
         }
-        else {
+        else if (UI_Patch_RamSyncedWithDisplayedSlot()) {
           LCD_PrintCString(F(" "));
           for (j = 0; j < 8; j++) {
-            if (EditBuffer[device][j] < 0x20) // cf ASCII tables
-              EditBuffer[device][j] = EditBuffer[device][j] + 0x40; // +64 (0x40) compatible with Matrix 1000 patch names
-            else
-              EditBuffer[device][j] = EditBuffer[device][j];
-            LCD_PrintChar(EditBuffer[device][j]);
+            unsigned char patch_char = EditBuffer[device][j];
+            if (patch_char < 0x20) // cf ASCII tables
+              patch_char += 0x40; // +64 (0x40) compatible with Matrix 1000 patch names
+            LCD_PrintChar(patch_char);
+          }
+        }
+        else {
+          if (ui_patch_name_disp_bank != uBank[device] || ui_patch_name_disp_patch != uPatch[device]) {
+            ToneName_Load(uBank[device], uPatch[device]);
+            ui_patch_name_disp_bank = uBank[device];
+            ui_patch_name_disp_patch = uPatch[device];
+          }
+          LCD_PrintCString(F(" "));
+          for (j = 0; j < 8; j++) {
+            LCD_PrintChar(ToneName[j]);
           }
         }
       }
 
       // 2nd line
       lcd.setCursor(0, 1);
-      lcd.print(F("GET INIT ORG EDT SAV"));
+      lcd.print(F("GET SND SBUF RST SAV"));
 
       break;
 
@@ -224,12 +276,11 @@ void UI_Display_Patch (void)
       // name of patch :
       lcd.setCursor(6 , 0);
       for (j = 0; j < 8; j++) {
-        if (EditBufferOrig[j] < 0x20) { // cf ASCII tables
-          EditBufferOrig[j] = EditBufferOrig[j] + 0x40; // +64 (0x40) compatible with Matrix 1000 patch names
-        } else {
-          EditBufferOrig[j] = EditBufferOrig[j]; //
+        unsigned char patch_char = EditBufferOrig[j];
+        if (patch_char < 0x20) { // cf ASCII tables
+          patch_char += 0x40; // +64 (0x40) compatible with Matrix 1000 patch names
         }
-        LCD_PrintChar(EditBufferOrig[j]);
+        LCD_PrintChar(patch_char);
       }
       // storage destination :
       lcd.setCursor(15 , 0);
@@ -333,6 +384,7 @@ void UI_Handle_Patch(void)
     //    if (uBank[device] > uBANK_MAX) {
     //      uBank[device] = 0;
     //    }
+    MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
     if (Shift) {
       tBank += SoftPanel.EncoderValue;
     } else {
@@ -382,13 +434,13 @@ void UI_Handle_Patch(void)
         if (Shift)
         {
           if (ui_aHold)
-            Release_aChordLatch(ui_aHold);
+            ARP_ReleaseLatchedNoteOffs(ui_aHold);
           ui_aHold = !ui_aHold;
         }
         else
         {
-          router_arp_tag = !router_arp_tag;
-          if (router_arp_tag == 0)
+          arpRoutingEnabled = !arpRoutingEnabled;
+          if (arpRoutingEnabled == 0)
             active_arp = false;
         }
         break;
@@ -397,8 +449,8 @@ void UI_Handle_Patch(void)
         if (Shift)
         {
           ui_toggleSeq = !ui_toggleSeq;
-          if (seqPushedKey != 255)
-            HandleNoteOff(seqPushedKey, 0x00, MIDI_CHANNEL);
+          if (seqTriggerKeyNote != 255)
+            HandleNoteOff(seqTriggerKeyNote, 0x00, MIDI_CHANNEL);
         }
         else
         {
@@ -412,6 +464,7 @@ void UI_Handle_Patch(void)
         break;
 
       case SOFT_EDIT_5: // SAV
+        MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
         lcd.setCursor(0, 0);
         lcd.print(F("EditBuffer, Unison, "));
         lcd.setCursor(0, 1);
@@ -422,6 +475,7 @@ void UI_Handle_Patch(void)
         Write_Patch_To_BS(device, uBank[device], uPatch[device]); // save patch buffer in BS
         Store_LastBankPatch_to_EEPROM(device, uBank[device], uPatch[device]); // save device & patch numbers in eeprom
         //Read_Patch_From_BS(device, uBank[device], uPatch[device]); // reload what's just been saved
+        UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
         UpdateDinStates(); // update LEDs
         // send EditBuffer[device] to core out for copy/past in MidiMonitor.app if necessary
         SendEditBuffer(device, INTERFACE_SERIAL3);
@@ -429,36 +483,14 @@ void UI_Handle_Patch(void)
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: // send edit
+      case SOFT_EDIT_4: // RST (init patch in EditBuffer); Shift+RST runs wizard instead
+        MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
         if (Shift)
           WizardEditBuffer(device, 6);
-
-        if (localControl)
-        {
-          SendEditBuffer(device, INTERFACE_SERIAL);
-          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]);
-        }
-        // send EditBuffer[device] to core out for copy/past in MidiMonitor.app if necessary
-        SendEditBuffer(device, INTERFACE_SERIAL3);
-        UpdateDinStates();
-        MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, UnisonDetune[device]);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_3: // send Orig
-        if (localControl)
-        {
-          SendEditBufferOrig(INTERFACE_SERIAL);
-          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetuneOrig);
-        }
-        SendEditBufferOrig(INTERFACE_SERIAL3);
-        UpdateDinStates();
-        MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, UnisonDetuneOrig);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_2: // init patch in EditBuffer
-        InitEditBuffer();
+        else
+          InitEditBuffer();
+        /* Show patch name from EditBuffer after reset/wizard; keep sync valid so display reads RAM. */
+        UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
         ARP_GLOBAL_INIT(device);
         if (localControl)
         {
@@ -466,16 +498,47 @@ void UI_Handle_Patch(void)
           MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, 0);
         }
         SendEditBuffer(device, INTERFACE_SERIAL3);
+        UpdateDinStates();
         MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, 0);
+        SoftPanel_DisplayHandler();
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_1: // set & request patch from the Matrix1000
-        MIDI_RequestEditBuffer(device, INTERFACE_SERIAL, uPatch[device]);
+      case SOFT_EDIT_3: // SBUF (send current edit buffer)
+        MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
+        if (localControl)
+        {
+          SendEditBuffer(device, INTERFACE_SERIAL);
+          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]);
+        }
+        SendEditBuffer(device, INTERFACE_SERIAL3);
+        UpdateDinStates();
+        MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, UnisonDetune[device]);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_2: // SND (send selected Ctrlr patch slot)
+        MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
+        Read_Patch_From_BS(device, uBank[device], uPatch[device]);
+        UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
+        UpdateDinStates();
+        if (localControl)
+        {
+          SendEditBuffer(device, INTERFACE_SERIAL);
+          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]);
+        }
+        SendEditBuffer(device, INTERFACE_SERIAL3);
+        MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, UnisonDetune[device]);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_1: // request current Matrix edit buffer only (no bank/program selection)
+        MIDI_RequestCurrentEditBuffer(device, INTERFACE_SERIAL);
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_INC: // increment 000-->001  099-->100 :: OK :)
+        MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
         uPatch[device]++;
         uPatch[device] = uPatch[device] + Shift ;
         if (uPatch[device] > uPATCH_MAX) {
@@ -487,29 +550,18 @@ void UI_Handle_Patch(void)
         tBank = uBank[device];
         tPatch = uPatch[device];
 
-        if (localControl)
-        {
-          ARP_GLOBAL_INIT(device);
-          Reset_UI_ARP(); // stop arp parameters
-
-          Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-          UpdateDinStates(); // update LEDs
-          SendEditBuffer(device, INTERFACE_SERIAL);  // send edit buffer :)
-          // send Unison detune value :
-          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]);
-          // load arp parameters
-          ArpParameters_Load(device);
-
-          // send EditBuffer[device] to core out
-          SendEditBuffer(device, INTERFACE_SERIAL3);
-          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, UnisonDetune[device]);
-        }
-        // send Bank et Patch number & EditBuffer[device] to Core  Midi out :
+        UI_Patch_SendSelectedToMatrix(uBank[device], uPatch[device]);
+        UI_Patch_InvalidateRamSlotSync(device);
+        ARP_GLOBAL_INIT(device);
+        Reset_UI_ARP(); // keep arp state consistent with patch selection
+        // send Bank and Patch number & EditBuffer[device] to Core  Midi out :
         MIDI_SendPatchNumber(INTERFACE_SERIAL3, uBank[device], uPatch[device]);
+        UI_Display_Patch();
 
         break;
 
       case SOFT_EDIT_DEC: // decrement 000-->3199 100-->099 :: OK :)
+        MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
         uPatch[device]--;
         uPatch[device] = uPatch[device] - Shift ;
         if (uPatch[device] == 255) {
@@ -520,23 +572,13 @@ void UI_Handle_Patch(void)
         }
         tBank = uBank[device];
         tPatch = uPatch[device];
-        if (localControl)
-        {
-          ARP_GLOBAL_INIT(device);
-          Reset_UI_ARP(); // stop arp parameters
-          Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-          UpdateDinStates(); // update LEDs
-          SendEditBuffer(device, INTERFACE_SERIAL);
-          // send Unison detune value TO DO :
-          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]);
-          // load arp parameters
-          ArpParameters_Load(device);
-          // send EditBuffer[device] to core out
-          SendEditBuffer(device, INTERFACE_SERIAL3);
-          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, UnisonDetune[device]);
-        }
+        UI_Patch_SendSelectedToMatrix(uBank[device], uPatch[device]);
+        UI_Patch_InvalidateRamSlotSync(device);
+        ARP_GLOBAL_INIT(device);
+        Reset_UI_ARP(); // keep arp state consistent with patch selection
         // send Bank et Patch number to Core  Midi out
         MIDI_SendPatchNumber(INTERFACE_SERIAL3, uBank[device], uPatch[device]);
+        UI_Display_Patch();
 
         break;
 
@@ -544,14 +586,14 @@ void UI_Handle_Patch(void)
         // nope
         break;
 
-      case SOFT_EDIT_ENC_CLIC: // encoder clic : load patch
+      case SOFT_EDIT_ENC_CLIC: // encoder click : select patch on Matrix
 #if DEBUG_encoder
         Serial.println(F("SOFT_EDIT_ENC_CLIC load patch"));
 #endif
-        if (localControl)
+        MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
         {
-          ARP_GLOBAL_INIT(device);
-          Reset_UI_ARP(); // stop arp parameters
+          unsigned char ub_prev = uBank[device];
+          unsigned char up_prev = uPatch[device];
           if (tBank != uBank[device] || tPatch != uPatch[device]) {
             uBank[device] = tBank;
             uPatch[device] = tPatch;
@@ -559,16 +601,13 @@ void UI_Handle_Patch(void)
             tBank = uBank[device];
             tPatch = uPatch[device];
           }
-          Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-          UpdateDinStates(); // update LEDs
-          SendEditBuffer(device, INTERFACE_SERIAL);
-          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL, UnisonDetune[device]); // send Unison detune value
-          ArpParameters_Load(device); // load arp parameters
-          SendEditBuffer(device, INTERFACE_SERIAL3); // send  to core out
-          MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL3, UnisonDetune[device]);
-          //elapsedTime = 730;
-          UI_Display_Patch(); // to update patch name on display
+          UI_Patch_SendSelectedToMatrix(uBank[device], uPatch[device]);
+          if (uBank[device] != ub_prev || uPatch[device] != up_prev)
+            UI_Patch_InvalidateRamSlotSync(device);
         }
+        ARP_GLOBAL_INIT(device);
+        Reset_UI_ARP(); // keep arp state consistent with patch selection
+        UI_Display_Patch(); // refresh selected slot
         // send Bank et Patch number & EditBuffer[device] to Core  Midi out :
         MIDI_SendPatchNumber(INTERFACE_SERIAL3, uBank[device], uPatch[device]);
 
