@@ -3,6 +3,8 @@
 // The default HardwareSerial RX buffer (64 B, ~20 ms) overflows during
 // main-loop stalls (LCD refresh, SoftPanel_DisplayHandler, etc.), silently
 // dropping bytes from the middle of the incoming SysEx.
+// Matrix-6/6R voice dumps are a different length but the same failure mode
+// applies whenever reception spans a long SysEx under load — validate on M6 too.
 //
 // Fix: increase SERIAL_RX_BUFFER_SIZE to 256 B (~82 ms headroom).
 //
