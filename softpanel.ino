@@ -695,10 +695,29 @@ char SetEncoder7Signed(unsigned char *value)
     *value = 127;
     return 1;
   }
-  else if (*value == 63 && SoftPanel.EncoderValue == -1) // if max then allow down
+  else if (*value == 63 && SoftPanel.EncoderValue == -1) // step down from top of lower span
   {
     *value += SoftPanel.EncoderValue;
     return 1;
+  }
+  else if (*value == 63 && SoftPanel.EncoderValue == 1) // bridge lower span -> center -> upper span
+  {
+    *value = 64;
+    return 1;
+  }
+  else if (*value == 64)
+  {
+    if (SoftPanel.EncoderValue == 1)
+    {
+      *value = 65;
+      return 1;
+    }
+    if (SoftPanel.EncoderValue == -1)
+    {
+      *value = 63;
+      return 1;
+    }
+    return 0;
   }
   else if (*value > 65 && *value < 127) // either direction
   {
@@ -718,6 +737,11 @@ char SetEncoder7Signed(unsigned char *value)
   else if (*value == 65 && SoftPanel.EncoderValue == 1 )
   {
     *value += SoftPanel.EncoderValue;
+    return 1;
+  }
+  else if (*value == 65 && SoftPanel.EncoderValue == -1) // step down from upper span to center
+  {
+    *value = 64;
     return 1;
   }
   else if (*value > 127 && *value <= 255) // either direction // MAURO BUG solved
