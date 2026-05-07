@@ -805,11 +805,6 @@ void UI_Handle_Cfg()
            SendGlobalParameters(INTERFACE_SERIAL); // matrix to edit
            SendGlobalParameters(INTERFACE_SERIAL3); // core OUT to DAW
       */
-
-
-#if DEBUG
-      // do stuff
-#endif
     }
 
     // realtime display feature
@@ -895,9 +890,6 @@ void UI_Handle_Cfg()
       else
         return;
 
-#if DEBUG
-      // do stuff
-#endif
     }
 
     if (!(SoftPanel.Button == DIN_PAGE && !Shift))
@@ -952,9 +944,7 @@ void UI_Handle_Cfg()
     // toto += SoftPanel.EncoderValue;
     if (SoftPanel.EncoderValue != 0)
     {
-#if DEBUG
-      // do stuff
-#endif
+      // TODO: What to do here?
     }
 
     // realtime display feature

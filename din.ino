@@ -94,8 +94,8 @@ const buttons_t DIN_ConfigMap[32] = {     // arduino SRIO pin (place in order): 
  /* 1 */ { BUTGRP_SOFT, DOUT_CFG , }, // 7 _SHIFT_
  /* 15*/ { BUTGRP_SOFT, DOUT_FILTER, }, // 8 FILTER
  /* 14*/ { BUTGRP_SOFT, DOUT_DCO, }, // 9 OSCILLATORS
- /* 13*/ { BUTGRP_SOFT, DOUT_LED31, }, // 10 _INC
- /* 12*/ { BUTGRP_SOFT, DOUT_LED31, }, //11 _DEC
+ /* 13*/ { BUTGRP_SOFT, DOUT_LED31, }, // 10 _INC  (INC and DEC share DOUT_LED31; pressing
+ /* 12*/ { BUTGRP_SOFT, DOUT_LED31, }, //11 _DEC    either lights the LED, releasing either clears it)
  /* 11*/ { BUTGRP_SOFT, DOUT_ENV, }, //12 ENVELOPES
  /* 10*/ { BUTGRP_SOFT, DOUT_KBD, }, //13 KEYBOARD
  /* 9 */ { BUTGRP_SOFT, DOUT_MATRIXMOD, }, //14 MATRIX modulation
