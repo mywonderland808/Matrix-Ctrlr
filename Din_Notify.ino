@@ -262,6 +262,8 @@ void DIN_NotifyChange(void)
                 LED_SetWriteLayer(LED_LAYER_ACTIVITY);
                 DOUT_PinSet(DIN_ConfigMap[din_pin].dout_pin, 1);
                 LED_SetWriteLayer(previous_layer);
+                // Non-key-row soft buttons need immediate press-time visual feedback.
+                LED_Commit();
               }
               {
                 enum PanelMode_t mode_before = SoftPanel.Mode;
@@ -284,7 +286,8 @@ void DIN_NotifyChange(void)
                     SoftPanel_DisplayHandler();
                   else if (!UI_TempMessageActive())
                   {
-                    if (app_flags.Display_DIN_Req || SoftPanel.Page != page_before)
+                    /* Here transitioned_mode_or_page is false, so Page == page_before; no need for page compare. */
+                    if (app_flags.Display_DIN_Req)
                       SoftPanel_DisplayHandler();
                     else if (din_pin == DIN_PAGE)
                       SoftPanel_RefreshPageLed();
@@ -359,11 +362,16 @@ void DIN_NotifyChange(void)
       }
       else if ((din_pin_value == 0) && (DIN_ConfigMap[din_pin].group == BUTGRP_SOFT))
       {
-        // Release soft-key feedback overlay.
+        /* Release momentary ACTIVITY overlay. PAGE steady state lives on TOGGLE via mode_has_subpages()
+           (see SoftPanel_DisplayHandler / SoftPanel_RefreshPageLed); refresh so release never leaves PAGE dark. */
         unsigned char previous_layer = LED_GetWriteLayer();
         LED_SetWriteLayer(LED_LAYER_ACTIVITY);
         DOUT_PinSet(DIN_ConfigMap[din_pin].dout_pin, 0);
         LED_SetWriteLayer(previous_layer);
+        if (din_pin == DIN_PAGE)
+          SoftPanel_RefreshPageLed();
+        else
+          LED_Commit();
       }
       else
       {
