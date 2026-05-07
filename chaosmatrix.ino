@@ -1630,7 +1630,7 @@ void SendCtrlrSystemCfg(unsigned char interface)
     EEPROM.read(EEPROM_ZONE + 18),
     EEPROM.read(EEPROM_ZONE + 19),
     EEPROM.read(EEPROM_Z_ACTIVE ), // 0xd8
-    0x00,
+    EEPROM.read(EEPROM_LOCAL_CONTROL),
     0x00,
     0x00,
     0x00,
