@@ -534,7 +534,7 @@ void UI_Display_Arp()
       /*
         ARP sequencer page (SOFT_PAGE2).
         SPD = clock div (KEY1 + encoder). REC / PLAY = record & play toggles.
-        R/T = Rest / Tie / pitch (4 chars, cols 12–15) while rec/play; idle blanks.
+        NOTE = Rest / Tie / pitch (4 chars, cols 13–16) while rec/play; idle blanks.
         Len: idle=Arp[19] (0 empty); REC=seqRecStep; PLAY= cur/total e.g. 4/32 (cols 15–19); R/T 3ch during play.
       */
 
@@ -547,7 +547,7 @@ void UI_Display_Arp()
       {
         LCD_Clear(); //
         lcd.setCursor(0, 0);
-        lcd.print(F("SPD REC PLAY R/T Len"));
+        lcd.print(F("SPD REC PLAY NOTE LN"));
       }
 
       // 2nd line
@@ -636,8 +636,8 @@ void UI_Display_Arp()
         lcd.print(F(" .  "));
       }
 
-      /* R/T column: max 4 chars (12–15) so Len column is never overwritten. */
-      lcd.setCursor(12, 1);
+      /* NOTE column: max 4 chars (13–16) so LN column is never overwritten. */
+      lcd.setCursor(13, 1);
       if (ui_seqRec && seqRecStep > 31)
         lcd.print(F("    "));
       else if (ui_seqRec && seqRecStep >= 1 && seqRecStep <= 31)
@@ -657,27 +657,27 @@ void UI_Display_Arp()
       }
       else if (ui_seqPlay)
       {
-        /* 3 chars at 12–14; cols 15–19 used for Len step/total. */
-        lcd.setCursor(12, 1);
-        lcd.print(F("   "));
-        lcd.setCursor(12, 1);
+        /* NOTE column during PLAY: use full 4 chars (13–16). LN shows only length. */
+        lcd.setCursor(13, 1);
+        lcd.print(F("    "));
+        lcd.setCursor(13, 1);
         unsigned char typ = sequence[seqPlayStep][1];
         if (typ == 0)
-          lcd.print(F("Rst"));
+          lcd.print(F("Rst "));
         else if (typ == 128)
-          lcd.print(F("Tie"));
+          lcd.print(F("Tie "));
         else
         {
           const char *s = strcpy_P(bufferProgmem,
               (PGM_P)pgm_read_word(&(pitchNotation[sequence[seqPlayStep][0]])));
-          for (unsigned char i = 0; i < 3 && s[i]; ++i)
+          for (unsigned char i = 0; i < 4 && s[i]; ++i)
             lcd.print((char)s[i]);
         }
       }
       else
         lcd.print(F("    "));
 
-      /* Pad R/T cell to 4 chars when pitch name is shorter than 4 (rec only). */
+      /* Pad NOTE cell to 4 chars when pitch name is shorter than 4 (rec only). */
       if (ui_seqRec && seqRecStep >= 1 && seqRecStep <= 31
           && sequence[seqRecStep - 1][1] != 0 && sequence[seqRecStep - 1][1] != 128)
       {
@@ -691,7 +691,7 @@ void UI_Display_Arp()
 
       if (ui_seqPlay)
       {
-        /* Len: current step (1-based) / loop length — cols 15–19 */
+        /* LN during PLAY: show loop length only (cols 18–19), keep NOTE at cols 13–16. */
         unsigned char denom = seqLength;
         if (denom == 0)
           denom = ArpParameters[device][19];
@@ -699,34 +699,19 @@ void UI_Display_Arp()
           denom = 32;
         if (denom > 32)
           denom = 32;
-        unsigned char num = (unsigned char)(seqPlayStep + 1u);
-        if (num > 32)
-          num = 32;
-        if (num > denom)
-          num = denom;
-        lcd.setCursor(15, 1);
-        lcd.print(F("     "));
-        lcd.setCursor(15, 1);
-        if (num < 10)
-          lcd.print(F(" "));
-        else
-          lcd.print((int)(num / 10), DEC);
-        lcd.print((int)(num % 10), DEC);
-        lcd.print(F("/"));
-        if (denom < 10)
-          lcd.print(F(" "));
-        else
-          lcd.print((int)(denom / 10), DEC);
-        lcd.print((int)(denom % 10), DEC);
+
+        /* Clear cols 17–19, then render PLAY length in cols 18–19. */
+        lcd.setCursor(17, 1);
+        lcd.print(F("   "));
+        lcd.setCursor(18, 1);
+        LCD_PrintBCD2(denom);
       }
       else
       {
-        /* Gap 16 + clear Len zone 17–19 (rec/idle). */
-        lcd.setCursor(16, 1);
-        lcd.print(F(" "));
-        lcd.setCursor(17, 1);
-        lcd.print(F("   "));
-        lcd.setCursor(17, 1);
+        /* Clear LN zone (18–19) for rec/idle, then print value under LN header. */
+        lcd.setCursor(18, 1);
+        lcd.print(F("  "));
+        lcd.setCursor(18, 1);
         {
           unsigned char lenvis;
           if (ui_seqRec)
@@ -797,7 +782,7 @@ void UI_Display_Arp()
       }
 
       lcd.setCursor(4, 1); // activate the arp router
-      if (router_arp_tag)
+      if (arpRoutingEnabled)
       {
         lcd.print(F(" *  "));
       }
@@ -976,13 +961,13 @@ void UI_Handle_Arp()
       if (Shift)
       {
         if (ui_aHold)
-          Release_aChordLatch(ui_aHold);
+          ARP_ReleaseLatchedNoteOffs(ui_aHold);
         ui_aHold = !ui_aHold;
       }
       else
       {
-        router_arp_tag = !router_arp_tag;
-        if (router_arp_tag == 0)
+        arpRoutingEnabled = !arpRoutingEnabled;
+        if (arpRoutingEnabled == 0)
           active_arp = false;
       }
       break;
@@ -1014,8 +999,8 @@ void UI_Handle_Arp()
         break;
 
       case SOFT_EDIT_2: // AB cfg
-        router_arp_tag = !router_arp_tag;
-        if (router_arp_tag == 0)
+        arpRoutingEnabled = !arpRoutingEnabled;
+        if (arpRoutingEnabled == 0)
           active_arp = false;
         SoftPanel_AckSoftKeyActivity();
         break;
@@ -1031,7 +1016,7 @@ void UI_Handle_Arp()
 
       case SOFT_EDIT_5:
         if (ui_aHold)
-          Release_aChordLatch(ui_aHold);
+          ARP_ReleaseLatchedNoteOffs(ui_aHold);
         ui_aHold = !ui_aHold;
         SoftPanel_AckSoftKeyActivity();
         break;
@@ -1409,13 +1394,13 @@ void Reset_UI_ARP(void)
     return; // quit
 
   if (ui_aHold == true)
-    Release_aChordLatch(true);
+    ARP_ReleaseLatchedNoteOffs(true);
 
   ui_aHold = false;
 
   Active_Arp(false);
 
-  router_arp_tag = false;
+  arpRoutingEnabled = false;
   active_arp = false;
 
   ui_toggleSeq = false;

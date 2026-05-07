@@ -139,7 +139,7 @@ void Boot(void)
 
   // load &ArpParameters into ui*_arpVar of last device (is this particular case : MtrixA)
   ArpParameters_Load(MATRIX_DEVICE_A);
-  Init_aChord();
+  ARP_ResetChordStack();
   initChords();
   delay(200);
 
@@ -159,7 +159,7 @@ void Boot(void)
 
   // PUT THESE 3 lines in a function accessible from the ARP page to initialize ARP&SEQ: done above
   //  ArpParameters_Init(); // set default arp parameters
-  //  Init_aChord();
+  //  ARP_ResetChordStack();
   //  Init_Seq();
 
   delay(200);

@@ -382,7 +382,7 @@ void LivePanel_BlinkLEDs(void)
     }
 
     // blink ARP led if sequenciate or arpegiate
-    if (ui_seqPlay || router_arp_tag)
+    if (ui_seqPlay || arpRoutingEnabled)
     {
       DOUT_PinSet(DOUT_ARP, (DOUT_PinGet(DOUT_ARP) == DIN_STATE_ON) ? DIN_STATE_OFF : DIN_STATE_ON);
     }
@@ -422,9 +422,9 @@ void LivePanel_BlinkLEDs(void)
     blink = !blink;
 
     // blink F1 led if arp play & Hold
-    if (router_arp_tag && !ui_aHold)
+    if (arpRoutingEnabled && !ui_aHold)
       DOUT_PinSet(DOUT_F1, DIN_STATE_ON);
-    else if (router_arp_tag && ui_aHold)
+    else if (arpRoutingEnabled && ui_aHold)
       DOUT_PinSet(DOUT_F1, blink);
     else
       DOUT_PinSet(DOUT_F1, DIN_STATE_OFF);

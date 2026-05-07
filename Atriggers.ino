@@ -59,8 +59,8 @@ void Triggers()
         DOUT_PinSet(DOUT_ACTIVITY2, 1);
 
       MIDI3.sendRealTime(Clock); // send a midi clock on core out
-      ARP2(); // we always call ARP2()
-      SEQ(); // we always call seq()
+      ARP_PlayFromClockTick(); // clock-driven arpeggiator path
+      SEQ_PlayFromClockTick(); // clock-driven sequencer path
 
 #if DEBUG_TRIG
       Serial.print(F("sync24 clock handled. "));
@@ -79,8 +79,8 @@ void Triggers()
       Serial.println(F("TRIG On"));
 #endif
 
-      ARP3(true);
-      SEQ2(true);
+      ARP_PlayFromGateEdge(true);
+      SEQ_PlayFromGateEdge(true);
       // display it is a trig On event (like a midi in event) :
       trigger = true;
       DOUT_PinSet(DOUT_ACTIVITY2, trigger); // tempo led
@@ -91,8 +91,8 @@ void Triggers()
       Serial.println(F("TRIG Off"));
 #endif
 
-      ARP3(false);
-      SEQ2(false);
+      ARP_PlayFromGateEdge(false);
+      SEQ_PlayFromGateEdge(false);
       DOUT_PinSet(DOUT_ACTIVITY2, trigger); // tempo led
     }
     else
@@ -163,8 +163,8 @@ void Triggers()
       DOUT_PinSet(DOUT_ACTIVITY2, 1);
 
     MIDI3.sendRealTime(Clock); // send a midi clock 0xf8 on core out
-    ARP2(); // we always call ARP2()
-    SEQ(); // we always call seq()
+    ARP_PlayFromClockTick(); // clock-driven arpeggiator path
+    SEQ_PlayFromClockTick(); // clock-driven sequencer path
 
   #if DEBUG_TRIG
     Serial.print(F("sync24 handled. ")); Serial.print(F("mClock = ")); Serial.println(mClock);
@@ -186,8 +186,8 @@ void Triggers()
   if (systmClock == TRGCLK)
   {
     trigger_ = !trigger_;
-    ARP3(trigger_);
-    SEQ2(trigger_);
+    ARP_PlayFromGateEdge(trigger_);
+    SEQ_PlayFromGateEdge(trigger_);
     // display it is a trig On event (like a midi in event) :
     DOUT_PinSet(DOUT_ACTIVITY2, trigger_); // tempo led
 

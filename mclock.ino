@@ -89,10 +89,10 @@ void ClockOut96PPQN(uint32_t tick_)
         ticks = 0;
         
       // arpegiate from the beginning
-      ARP2();
+      ARP_PlayFromClockTick();
       
       // sequence from the beginning
-      SEQ();
+      SEQ_PlayFromClockTick();
     }
   }
 

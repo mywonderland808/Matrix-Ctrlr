@@ -34,12 +34,12 @@ unsigned char ui_aOctave;    // transpose value
 bool ui_aHold;
 
 bool active_arp;
-bool router_arp_tag; // tag which indicates if arp if active while routing midi events
+bool arpRoutingEnabled; // true when arpeggiator routes incoming MIDI notes
 bool router_seq_tag;
 bool arp_send_notes;
 unsigned char pattern_number;
 
-unsigned char arpN; // length aChord
+unsigned char arpNoteCount; // number of notes in aChord
 byte aChord[8][2]; // 8 notes chord
 const byte default_aChord[8][2] PROGMEM = {
   {0, 0},
@@ -124,7 +124,7 @@ void ArpParameters_Load(unsigned char device)
       ArpParameters[device][k] = ArpParametersOrig[k];
 
     //initialise achord
-    Init_aChord();
+    ARP_ResetChordStack();
 
     // load indiv arp.ino & ui_arp.ino variblaes with value array
     //systmClock = ArpParameters[device][0];
@@ -143,7 +143,7 @@ void ArpParameters_Load(unsigned char device)
     ui_aGate = ArpParameters[device][13];
     ui_aOctave = ArpParameters[device][14];
     ui_toggleSeq = ArpParameters[device][15]; // not implemnted yet
-    router_arp_tag = ArpParameters[device][16];
+    arpRoutingEnabled = ArpParameters[device][16];
     ui_seqPlay = ArpParameters[device][17];
     seqSpeed = ArpParameters[device][18];
     seqLength = ArpParameters[device][19];
@@ -181,7 +181,7 @@ void ArpParameters_Store(unsigned char device)
     ArpParametersOrig[13 ] = ArpParameters[device][13] = ui_aGate ;
     ArpParametersOrig[14 ] = ArpParameters[device][14] = ui_aOctave ;
     ArpParametersOrig[15 ] = ArpParameters[device][15] = ui_toggleSeq;
-    ArpParametersOrig[16 ] = ArpParameters[device][16] = router_arp_tag ;
+    ArpParametersOrig[16 ] = ArpParameters[device][16] = arpRoutingEnabled ;
     ArpParametersOrig[17 ] = ArpParameters[device][17] = ui_seqPlay ;
     ArpParametersOrig[18 ] = ArpParameters[device][18] = seqSpeed ;
     ArpParametersOrig[19 ] = ArpParameters[device][19] = seqLength ;
@@ -228,7 +228,7 @@ void ArpParameters_Init(unsigned char device)
     ui_aGate = ArpParameters[device][13];
     ui_aOctave = ArpParameters[device][14];
     ui_toggleSeq = ArpParameters[device][15]; // not implemnted yet
-    router_arp_tag = ArpParameters[device][16];
+    arpRoutingEnabled = ArpParameters[device][16];
     ui_seqPlay = ArpParameters[device][17];
     seqSpeed = ArpParameters[device][18];
     seqLength = ArpParameters[device][19];
@@ -248,11 +248,11 @@ void ARP_GLOBAL_INIT(unsigned char device)
   if (device != MATRIX_DEVICE_A)
     return; // quit
 
-  ARP2(); // does empty the stack
+  ARP_PlayFromClockTick(); // does empty the stack
 
-  Init_aChord();
+  ARP_ResetChordStack();
 
-  arpN = aStepMax = aStep = 0;
+  arpNoteCount = aStepMax = aStep = 0;
   ArpParameters_Init(device); // set default arp parameters
 
   Init_Seq();
@@ -262,7 +262,7 @@ void ARP_GLOBAL_INIT(unsigned char device)
 /////////////////////////////////////////////////////////////////////////////////////
 // fill the arpegio chord with null
 /////////////////////////////////////////////////////////////////////////////////////
-void Init_aChord(void)
+void ARP_ResetChordStack(void)
 {
   // only work when device = A
   if (device != MATRIX_DEVICE_A)
@@ -277,8 +277,8 @@ void Init_aChord(void)
   }
 
 
-#if DEBUG
-  Serial.println(F("Init_aChord()"));
+#if DEBUG_ARP
+  Serial.println(F("ARP_ResetChordStack()"));
 #endif
 }
 
@@ -292,14 +292,14 @@ void Active_Arp(unsigned char state)
     case true: // = 1
       send_stop = false;
       send_start = true; // = MCLOCKDoplay
-      router_arp_tag = true;
+      arpRoutingEnabled = true;
       active_arp = true;
       break;
 
     case false: // = 0
       send_start = false;
       send_stop = true;
-      router_arp_tag = false;
+      arpRoutingEnabled = false;
       active_arp = false;
       break;
 
@@ -315,7 +315,7 @@ void Active_Arp(unsigned char state)
 /////////////////////////////////////////////////////////////////////////////////////
 // update aChord array (from router.ino)
 /////////////////////////////////////////////////////////////////////////////////////
-void Update_Arp(unsigned char pitch, unsigned char velocity, unsigned char channel, unsigned char type)
+void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned char channel, unsigned char type)
 {
   // updating the notestack
   switch (type)
@@ -325,30 +325,30 @@ void Update_Arp(unsigned char pitch, unsigned char velocity, unsigned char chann
       if (ui_aHold)
       {
         // feed the arp latch  buffer to release notes later, and return
-        Feed_aChordLatch(pitch, velocity, channel);
+        ARP_CaptureLatchNoteOff(pitch, velocity, channel);
         return;
       }
 
       // remove element from aChord
-      for (unsigned char i = 0; i < arpN; i++) // we compare all the pitch of the arp to the pitch of the Note Off in order to find which to remove
+      for (unsigned char i = 0; i < arpNoteCount; i++) // compare all ARP notes to find the NoteOff to remove
       {
         if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
         {
-          for (unsigned char j = i; (j + 1) < arpN; j++)
+          for (unsigned char j = i; (j + 1) < arpNoteCount; j++)
           {
             aChord [j][0] = aChord [j + 1][0];
             aChord [j][1] = aChord [j + 1][1];
           }
           // decrease length
-          --arpN; // "there are null elements in the chord (arpN = 0)"
-          if (arpN == 255) arpN = 0;
+          --arpNoteCount; // there are null elements in the chord (arpNoteCount = 0)
+          if (arpNoteCount == 255) arpNoteCount = 0;
           break; // return;
         }
       }
       break;
 
     case 1: // noteOn
-      for (unsigned char i = 0; i < arpN; i++)
+      for (unsigned char i = 0; i < arpNoteCount; i++)
       {
         if (pitch == aChord[i][0])
         {
@@ -360,30 +360,30 @@ void Update_Arp(unsigned char pitch, unsigned char velocity, unsigned char chann
           return;
         }
       }
-      if (arpN < ARP_MAX_NOTES) // limit the quantity of notes in the chord buffer
+      if (arpNoteCount < ARP_MAX_NOTES) // limit the quantity of notes in the chord buffer
       {
         // there is one more element in the Chord
-        aChord[arpN][0] = pitch;
-        aChord[arpN][1] = velocity;
-        ++arpN; // "there are arpN elements in the chord (at least one, i.e arpN=1)
+        aChord[arpNoteCount][0] = pitch;
+        aChord[arpNoteCount][1] = velocity;
+        ++arpNoteCount; // there are arpNoteCount elements in the chord (at least one)
       }
       break;
 
     case 3: // HOLD Notes released (act like notesOff events)
       // remove element from aChord
-      for (unsigned char i = 0; i < arpN; i++) // we compare all the pitch of the arp to the pitch of the Note Off in order to find which to remove
+      for (unsigned char i = 0; i < arpNoteCount; i++) // compare all ARP notes to find the NoteOff to remove
       {
         if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
         {
-          for (unsigned char j = i; (j + 1) < arpN; j++)
+          for (unsigned char j = i; (j + 1) < arpNoteCount; j++)
           {
             aChord [j][0] = aChord [j + 1][0];
             aChord [j][1] = aChord [j + 1][1];
           }
           // decrease length
-          --arpN; // "there are null elements in the chord (arpN = 0)"
-          //if (arpN < 0) arpN = 0; <- arduino_modified_sketch_701809/arp.ino:388:22: warning: comparison is always false due to limited range of data type [-Wtype-limits]
-          if (arpN == 255) arpN = 0;
+          --arpNoteCount; // there are null elements in the chord (arpNoteCount = 0)
+          //if (arpNoteCount < 0) arpNoteCount = 0; <- warning: comparison is always false for unsigned type
+          if (arpNoteCount == 255) arpNoteCount = 0;
           break; // return;
         }
       }
@@ -393,28 +393,28 @@ void Update_Arp(unsigned char pitch, unsigned char velocity, unsigned char chann
       break;
   }
 #if DEBUG_ARPN
-  Serial.println(F("Update_Arp()"));
-  Serial.print(F("arpN = ")); Serial.println(arpN, DEC); Serial.println();
+  Serial.println(F("ARP_UpdateNoteStack()"));
+  Serial.print(F("arpNoteCount = ")); Serial.println(arpNoteCount, DEC); Serial.println();
 #endif
 }
 
 //////////////////////////////////////////////////////////////////////////////////////////
 //
 ///////////////////////////////////////////////////////////////////////////////////////////////
-void Play_Arp(byte pitch, byte velocity, byte channel, bool type)
+void ARP_UpdateTriggerState(byte pitch, byte velocity, byte channel, bool type)
 //{
-//  if (router_arp_tag && channel == MIDI_CHANNEL && (arpN < 7))
+//  if (arpRoutingEnabled && channel == MIDI_CHANNEL && (arpNoteCount < 7))
 //  {
 //    switch (type)
 //    {
 //      case 0 : // NoteOff
-//        if (arpN == 0) // commented in 0.99h
+//        if (arpNoteCount == 0) // commented in 0.99h
 //        {
 //          active_arp = false;
 //          aTik = 0; // ajout 099h
 //        }
 //#if DEBUG_ARPN
-//        Serial.print(F("PlayArp()::NoteOff, arpN = ")); Serial.println(arpN, DEC); Serial.println();
+//        Serial.print(F("PlayArp()::NoteOff, arpNoteCount = ")); Serial.println(arpNoteCount, DEC); Serial.println();
 //#endif
 //        break;
 //
@@ -422,13 +422,13 @@ void Play_Arp(byte pitch, byte velocity, byte channel, bool type)
 //        // we can't record :
 //        //   ui_seqRec = false;
 //        active_arp = true;
-//        if (arpN == 1)
+//        if (arpNoteCount == 1)
 //        {
 //          aTik = 0; // reset arp tick at first note received
 //          weakTap = false;
 //        }
 //#if DEBUG_ARPN
-//        Serial.print(F("PlayArp()::Note On arpN = ")); Serial.println(arpN, DEC); Serial.println();
+//        Serial.print(F("PlayArp()::Note On arpNoteCount = ")); Serial.println(arpNoteCount, DEC); Serial.println();
 //#endif
 //
 //        playArpTrigger[0] = pitch;
@@ -446,44 +446,45 @@ void Play_Arp(byte pitch, byte velocity, byte channel, bool type)
 //}
 
 {
-  if (router_arp_tag && channel == MIDI_CHANNEL && (arpN <= ARP_MAX_NOTES))
-  {
-    if (type) { // type == NoteOn
-      // we can't record :
-      //   ui_seqRec = false;
-      active_arp = true;
-      if (arpN == 1)
-      {
-        aTik = 0; // reset arp tick at first note received
-        weakTap = false;
-      }
+  if (!(arpRoutingEnabled && channel == MIDI_CHANNEL))
+    return;
+
+  /* Stack-cap applies to Note On only. Note Off must still run when arpNoteCount == ARP_MAX_NOTES so arp state clears. */
+  if (type) {
+    if (arpNoteCount >= ARP_MAX_NOTES)
+      return;
+    // we can't record :
+    //   ui_seqRec = false;
+    active_arp = true;
+    if (arpNoteCount == 1)
+    {
+      aTik = 0; // reset arp tick at first note received
+      weakTap = false;
+    }
 #if DEBUG_ARPN
-      Serial.print(F("PlayArp()::Note On arpN = ")); Serial.println(arpN, DEC); Serial.println();
+    Serial.print(F("PlayArp()::Note On arpNoteCount = ")); Serial.println(arpNoteCount, DEC); Serial.println();
 #endif
 
-      playArpTrigger[0] = pitch;
-      playArpTrigger[1] = velocity;
-      playArpTrigger[2] = channel;
-      playArpTrigger[3] = type; // = seqTrig (on/off = true/false)
-    }
-    else { // type == NoteOff
-      if (arpN == 0) // commented in 0.99h
-      {
-        active_arp = false;
-        aTik = 0; // ajout 099h
-      }
-#if DEBUG_ARPN
-      Serial.print(F("PlayArp()::NoteOff, arpN = ")); Serial.println(arpN, DEC); Serial.println();
-#endif
-    }
+    playArpTrigger[0] = pitch;
+    playArpTrigger[1] = velocity;
+    playArpTrigger[2] = channel;
+    playArpTrigger[3] = type; // NoteOn=true / NoteOff=false (same sense as seqTrig in SEQ)
   }
-  else
-    return;
+  else {
+    if (arpNoteCount == 0)
+    {
+      active_arp = false;
+      aTik = 0; // reset tick when chord stack is empty (added 0.99h)
+    }
+#if DEBUG_ARPN
+    Serial.print(F("PlayArp()::NoteOff, arpNoteCount = ")); Serial.println(arpNoteCount, DEC); Serial.println();
+#endif
+  }
 }
 /////////////////////////////////////////////////////////////////////////////////////
 // order (or not) the aChord stack
 /////////////////////////////////////////////////////////////////////////////////////
-void Sort_aChord(unsigned char typ, unsigned char stepmax, unsigned char transpose)
+void ARP_BuildPlayableChord(unsigned char typ, unsigned char stepmax, unsigned char transpose)
 {
   // https://openclassrooms.com/forum/sujet/ordonner-tableau-tableau-en-c
   // http://www.commentcamarche.net/forum/affich-22003423-langage-c-classement-ordre-croissant-decroi
@@ -491,15 +492,15 @@ void Sort_aChord(unsigned char typ, unsigned char stepmax, unsigned char transpo
   if (typ) // sort pitches from low to high
   {
     // 1st, copy the stack
-    for (unsigned char i = 0; i < arpN; i++)
+    for (unsigned char i = 0; i < arpNoteCount; i++)
     {
       aChordSorted[i][0] = aChord[i][0] + ((transpose << 2) + (transpose << 3) - 36); // pitch
       aChordSorted[i][1] = aChord[i][1];  // velocity
     }
     // then, order the stack
-    for (unsigned char i = 0; i < arpN; i++)
+    for (unsigned char i = 0; i < arpNoteCount; i++)
     {
-      for (unsigned char j = i + 1; j < arpN; j++)
+      for (unsigned char j = i + 1; j < arpNoteCount; j++)
       {
         if (aChordSorted[i][0] > aChordSorted[j][0]) // from lowest to highest
         {
@@ -518,7 +519,7 @@ void Sort_aChord(unsigned char typ, unsigned char stepmax, unsigned char transpo
   }
   else // don't change (PlayOrder)
   {
-    for (unsigned char i = 0; i < arpN; i++)
+    for (unsigned char i = 0; i < arpNoteCount; i++)
     {
       aChordSorted[i][0] = aChord[i][0] + ((transpose << 2) + (transpose << 3) - 36); // pitch
       aChordSorted[i][1] = aChord[i][1];  // velocity
@@ -529,9 +530,9 @@ void Sort_aChord(unsigned char typ, unsigned char stepmax, unsigned char transpo
 /////////////////////////////////////////////////////////////////////////////////////
 // Arpegiate function (notes to play)
 /////////////////////////////////////////////////////////////////////////////////////
-void ARP2(void)
+void ARP_PlayFromClockTick(void)
 {
-  if (active_arp == true)// && (arpN) && (aChord[aStep][0] != 255)) // single condition only, otherwise problem when aStep == 0
+  if (active_arp == true)// && (arpNoteCount) && (aChord[aStep][0] != 255)) // single condition only, otherwise problem when aStep == 0
   {
     ///////////////////////////////////////////
     // trigger : 1st pass is not weak, 2nd pass is weak, and so on...
@@ -545,35 +546,35 @@ void ARP2(void)
       aMltp = ui_aMltp;
       aPattern = ui_aMotif;
       TrspA = ui_TrspA;
-      aStepMax = arpN * (aOctave + 1) * aMltp; // define max aStep
+      aStepMax = arpNoteCount * (aOctave + 1) * aMltp; // define max aStep
       //if (aStepMax < 0) aStepMax = 0; <- arduino_modified_sketch_701809/arp.ino:519:20: warning: comparison is always false due to limited range of data type [-Wtype-limits]
       if (aStepMax == 255) aStepMax = 0;
 
 #if DEBUG_ARPN
-      Serial.println(F("ARP2()"));
+      Serial.println(F("ARP_PlayFromClockTick()"));
       Serial.print("aStepMax = "); Serial.println(aStepMax);
 #endif
 
       // sort aChord
-      Sort_aChord(aPattern, aStepMax, TrspA);
+      ARP_BuildPlayableChord(aPattern, aStepMax, TrspA);
       // set the step
       // what to play ? aChordPlay ! new version with aChordsorted (0.99i)
       // to modulate by pattern : TO DO
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
-          for (unsigned char i = 0; i < arpN; ++i) {
-            aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 because k starts at 1
-            aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][1] = aChordSorted[i][1];
+          for (unsigned char i = 0; i < arpNoteCount; ++i) {
+            aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 because k starts at 1
+            aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][1] = aChordSorted[i][1];
           }
         }
       }
 #if DEBUG_ARP2CHORD
-      Serial.println(F("ARP2()"));
+      Serial.println(F("ARP_PlayFromClockTick()"));
       Serial.println("aChordPlay :");
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
-          for (unsigned char i = 0; i < arpN; ++i) {
-            Serial.print(aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0], HEX); Serial.print(", "); Serial.println(aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0][1], HEX);
+          for (unsigned char i = 0; i < arpNoteCount; ++i) {
+            Serial.print(aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][0], HEX); Serial.print(", "); Serial.println(aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][0][1], HEX);
           }
         }
       }
@@ -593,7 +594,7 @@ void ARP2(void)
       lastNote[3] = true; // remind you to kill last note if necessary
 
 #if DEBUG_ARP2
-      Serial.println(F("ARP2()"));
+      Serial.println(F("ARP_PlayFromClockTick()"));
       Serial.print(F("Note On : ")); Serial.print(aChord[aStep][0], DEC); Serial.print(F(" ")); Serial.print(aChord[aStep][1], DEC); Serial.print(F(" ch: ")); Serial.println(MIDI_CHANNEL, DEC);
 #endif
     }
@@ -617,12 +618,12 @@ void ARP2(void)
 
 
 #if DEBUG_ARP2
-      Serial.println(F("ARP2()"));
+      Serial.println(F("ARP_PlayFromClockTick()"));
       Serial.print(F("Note Off : ")); Serial.print(aChordPlay[aStep][0], DEC); Serial.print(F(" ")); Serial.print(aChordPlay[aStep][1], DEC); Serial.print(F(" ch: ")); Serial.println(MIDI_CHANNEL, DEC);
 #endif
 
 #if DEBUG_ARP2STEP
-      Serial.println(F("ARP2()"));
+      Serial.println(F("ARP_PlayFromClockTick()"));
       Serial.print(F("aStep = ")); Serial.println(aStep, DEC);
 #endif
 
@@ -636,10 +637,10 @@ void ARP2(void)
       aTik = 0; // reset
 
 #if DEBUG_ARPN
-      Serial.print(F("aTik==aDiv./ arpN = ")); Serial.println(arpN, DEC);
+      Serial.print(F("aTik==aDiv./ arpNoteCount = ")); Serial.println(arpNoteCount, DEC);
 #endif
 
-      ARPMODE2(aPattern, aStepMax);
+      ARP_AdvanceStepByPattern(aPattern, aStepMax);
 
 #if DEBUG_ARP2STEP
       Serial.print(F("reset aStep = ")); Serial.println(aStep, DEC);
@@ -652,7 +653,7 @@ void ARP2(void)
     // increment tiks, and loop if necessary DON'T CHANGE THIS STEP PLACEMENT 0.99h or mute note
     ++aTik;
 
-    if (arpN == 0)
+    if (arpNoteCount == 0)
     {
       aStep = 0;
       aTik = 0;
@@ -662,7 +663,7 @@ void ARP2(void)
   else
   {
     // nope
-    if (arpN == 0)
+    if (arpNoteCount == 0)
     {
       aStep = 0;
       aTik = 0;
@@ -670,14 +671,14 @@ void ARP2(void)
     }
 
 #if DEBUG_ARP2
-    //  Serial.print(F("else de ARP2() : ")); Serial.println();
+    //  Serial.print(F("else of ARP_PlayFromClockTick() : ")); Serial.println();
 #endif
   }
 
 
   ///////////////////////////////////////////
   // kill last note, reset aStep, aTik
-  if ((lastNote[3] == true) && (arpN == 0)) // prior 0.99l
+  if ((lastNote[3] == true) && (arpNoteCount == 0)) // prior 0.99l
     //  if ((lastNote[3] == true) && (active_arp = false)) // since 0.99l2 BUGGY
   {
     MIDI1.sendNoteOff(lastNote[0], lastNote[1], lastNote[2]);
@@ -687,7 +688,7 @@ void ARP2(void)
     }
     //active_arp = false;
     aTik = aStep = 0;
-    Init_aChord();
+    ARP_ResetChordStack();
     lastNote[3] = false;
     weakTap = !weakTap; // alternate strong/weak tap (swing or groove)
     aGroove = ui_aGroove;
@@ -701,13 +702,13 @@ void ARP2(void)
 /////////////////////////////////////////////////////////////////////////////////////
 // Arpegiate function (notes to play) with CV Trigger
 /////////////////////////////////////////////////////////////////////////////////////
-void ARP3(bool trig)
+void ARP_PlayFromGateEdge(bool gateHigh)
 {
-  if (active_arp == true)// && (arpN) && (aChord[aStep][0] != 255)) // single condition only, otherwise problem when aStep == 0
+  if (active_arp == true)// && (arpNoteCount) && (aChord[aStep][0] != 255)) // single condition only, otherwise problem when aStep == 0
   {
     ///////////////////////////////////////////
     // trigger : 1st pass is not weak, 2nd pass is weak, and so on...
-    if (trig == true)
+    if (gateHigh == true)
     {
       // update parameters :
       aDiv = arp_div_index = 0;
@@ -715,25 +716,25 @@ void ARP3(bool trig)
       aMltp = ui_aMltp;
       aPattern = ui_aMotif;
       TrspA = ui_TrspA;
-      aStepMax = arpN * (aOctave + 1) * aMltp;
+      aStepMax = arpNoteCount * (aOctave + 1) * aMltp;
       //if (aStepMax < 0) aStepMax = 0; <- arduino_modified_sketch_701809/arp.ino:689:20: warning: comparison is always false due to limited range of data type [-Wtype-limits]
       if (aStepMax == 255) aStepMax = 0;
 
 #if DEBUG_ARPN
-      Serial.println(F("ARP3()"));
+      Serial.println(F("ARP_PlayFromGateEdge()"));
       Serial.print("aStepMax = "); Serial.println(aStepMax);
 #endif
 
       // sort aChord
-      Sort_aChord(aPattern, aStepMax, TrspA);
+      ARP_BuildPlayableChord(aPattern, aStepMax, TrspA);
 
       // what to play ? aChordPlay ! new version with aChordsorted (0.99i)
       // to modulate by pattern : TO DO
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
-          for (unsigned char i = 0; i < arpN; ++i) {
-            aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 because k starts at 1
-            aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][1] = aChordSorted[i][1];
+          for (unsigned char i = 0; i < arpNoteCount; ++i) {
+            aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 because k starts at 1
+            aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][1] = aChordSorted[i][1];
           }
         }
       }
@@ -741,8 +742,8 @@ void ARP3(bool trig)
       Serial.println("aChordPlay :");
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
-          for (unsigned char i = 0; i < arpN; ++i) {
-            Serial.print(aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0], HEX); Serial.print(", "); Serial.println(aChordPlay[(arpN * j * aMltp) + (i * aMltp + (k - 1))][0][1], HEX);
+          for (unsigned char i = 0; i < arpNoteCount; ++i) {
+            Serial.print(aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][0], HEX); Serial.print(", "); Serial.println(aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][0][1], HEX);
           }
         }
       }
@@ -770,7 +771,7 @@ void ARP3(bool trig)
 
     ///////////////////////////////////////////
     // gate is ending
-    if (trig == false)
+    if (gateHigh == false)
     {
       //if(AB_ArpSeq_Cfg)
       MIDI1.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
@@ -794,7 +795,7 @@ void ARP3(bool trig)
       ///////////////////////////////////////////
       // time to pass to next note of Chord and define next step (end of loop)
 
-      ARPMODE2(aPattern, aStepMax);
+      ARP_AdvanceStepByPattern(aPattern, aStepMax);
 
 #if DEBUG_ARP2STEP
       Serial.print(F("reset aStep = ")); Serial.println(aStep, DEC);
@@ -807,7 +808,7 @@ void ARP3(bool trig)
     // increment tiks, and loop if necessary DON'T CHANGE THIS STEP PLACEMENT 0.99h or mute note
     //++aTik;
 
-    if (arpN == 0)
+    if (arpNoteCount == 0)
     {
       aStep = 0;
       //aTik = 0;
@@ -817,23 +818,23 @@ void ARP3(bool trig)
   else
   {
     // nope
-    if (arpN == 0)
+    if (arpNoteCount == 0)
     {
       aStep = 0;
       //aTik = 0;
-      trig = true;
+      gateHigh = true;
       active_arp = false; // commmentr  0.99l
     }
 
 #if DEBUG_ARP2
-    //  Serial.print(F("else de ARP2() : ")); Serial.println();
+    //  Serial.print(F("else of ARP_PlayFromClockTick() : ")); Serial.println();
 #endif
   }
 
 
   ///////////////////////////////////////////
   // kill last note, reset aStep, aTik
-  if ((lastNote[3] == true) && (arpN == 0)) // prior 0.99l
+  if ((lastNote[3] == true) && (arpNoteCount == 0)) // prior 0.99l
     //  if ((lastNote[3] == true) && (active_arp = false)) // since 0.99l2 BUGGY
   {
     MIDI1.sendNoteOff(lastNote[0], lastNote[1], lastNote[2]);
@@ -843,7 +844,7 @@ void ARP3(bool trig)
     }
     //active_arp = false;
     aTik = aStep = 0;
-    Init_aChord();
+    ARP_ResetChordStack();
     lastNote[3] = false;
 
 
@@ -856,7 +857,7 @@ void ARP3(bool trig)
 /////////////////////////////////////////////////////////////////////////////////////
 // Hold captured Notes off
 /////////////////////////////////////////////////////////////////////////////////////
-void Feed_aChordLatch(byte pitch, byte velocity, byte channel)
+void ARP_CaptureLatchNoteOff(byte pitch, byte velocity, byte channel)
 {
   if (latchCounter >= 8)
     return;
@@ -872,19 +873,19 @@ void Feed_aChordLatch(byte pitch, byte velocity, byte channel)
 /////////////////////////////////////////////////////////////////////////////////////
 // release captured Notes off
 /////////////////////////////////////////////////////////////////////////////////////
-void Release_aChordLatch(bool state)
+void ARP_ReleaseLatchedNoteOffs(bool releaseNow)
 {
   //unsigned char latchCounter = sizeof(aChordLatch) / sizeof(aChordLatch[0]); // crashes Arduino!
   unsigned char i = 0; // our counter
 
-  if (state) // if it's true : switch state, release the array and then reset the counter
+  if (releaseNow) // if true, release the array then reset the counter
   {
-    if (router_arp_tag)
+    if (arpRoutingEnabled)
     {
       while (i < latchCounter)
       {
-        Update_Arp( aChordLatch[i][0], aChordLatch[i][1], aChordLatch[i][2], 3);
-        Play_Arp( aChordLatch[i][0],  aChordLatch[i][1],  aChordLatch[i][2], 0);
+        ARP_UpdateNoteStack( aChordLatch[i][0], aChordLatch[i][1], aChordLatch[i][2], 3);
+        ARP_UpdateTriggerState( aChordLatch[i][0],  aChordLatch[i][1],  aChordLatch[i][2], 0);
         ++i;
       }
       latchCounter = 0; // reset
@@ -908,19 +909,19 @@ void Release_aChordLatch(bool state)
 // the different arpegio motifs
 // https://github.com/wbajzek/arduino-arpeggiator/blob/master/arpeggiator.ino
 /////////////////////////////////////////////////////////////////////////////////////
-void ARPMODE2(unsigned char type, unsigned char stepmax)
+void ARP_AdvanceStepByPattern(unsigned char type, unsigned char stepmax)
 {
   // bool arpUp;
   static bool arpUp;
 
   // no note, quit the function
-  if (arpN == 0)
+  if (arpNoteCount == 0)
   {
     return;
   }
 
   // single note, repeat it
-  if (arpN == 1)
+  if (arpNoteCount == 1)
   {
     ++aStep;
     if (aStep > (stepmax - 1))
@@ -928,7 +929,7 @@ void ARPMODE2(unsigned char type, unsigned char stepmax)
   }
 
   //  // 2 notes, alternate whatever pattern is
-  //  if (arpN == 2)
+  //  if (arpNoteCount == 2)
   //  {
   //    ++aStep;
   //    if (aStep == 2)
@@ -938,7 +939,7 @@ void ARPMODE2(unsigned char type, unsigned char stepmax)
   //  }
 
   // there start some pattern arrangemnts
-  if (arpN > 1)
+  if (arpNoteCount > 1)
   {
     switch (type)
     {

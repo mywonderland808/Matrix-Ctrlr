@@ -20,7 +20,7 @@ extern unsigned char ui_aMltp;
 extern bool ui_aHold;
 
 extern bool active_arp;
-extern bool router_arp_tag;
+extern bool arpRoutingEnabled;
 extern bool router_seq_tag;
 extern bool arp_send_notes;
 extern unsigned char pattern_number;
@@ -32,7 +32,13 @@ extern void ArpParameters_Store(unsigned char device);
 extern void ArpParameters_Init(unsigned char device);
 extern void ARP_GLOBAL_INIT(unsigned char device);
 
-extern void ARP2(void);
+extern void ARP_PlayFromClockTick(void);
+extern void ARP_PlayFromGateEdge(bool gateHigh);
+extern void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned char channel, unsigned char type);
+extern void ARP_UpdateTriggerState(byte pitch, byte velocity, byte channel, bool type);
+extern void ARP_ResetChordStack(void);
+extern void ARP_CaptureLatchNoteOff(byte pitch, byte velocity, byte channel);
+extern void ARP_ReleaseLatchedNoteOffs(bool releaseNow);
 
 extern void Active_Arp(unsigned char state);
 extern void ArpegiateOption(unsigned char device_arp, unsigned char evnt0, unsigned char evnt1, unsigned char evnt2, unsigned char option);
