@@ -8,7 +8,7 @@ unsigned char EditBufferOrig [134];
 unsigned char UnisonDetune[4];
 unsigned char UnisonDetuneOrig;
 
-unsigned char GlobalParameters[172];
+unsigned char GlobalParameters[GLOBALPARAMETERS_SIZE];
 //unsigned char GlobalParameters_6[236]; // NOT IMPLEMENTED (too complicated, use too much RAM)
 byte SystemConfig[47];
 
@@ -671,7 +671,7 @@ const unsigned char singleDataFormatEB[134][5] PROGMEM =
 // factory DefaultMasterParameters [ ] captured from Matrix 1000 using serial debug :
 // 0,40,0,0,0,0,1,63,0,0,63,0,1,1,1,1,0,4,64,1,2,0,0,27,0,0,0,1,5,0,0,1,0,0,0,0,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,255,0,0,2,0,1,0,0,0,0,0
 /////////////////////////////////////////////////////////////////////////////
-const unsigned char DefaultGlobalParameters[172] PROGMEM = // PROGMEM
+const unsigned char DefaultGlobalParameters[GLOBALPARAMETERS_SIZE] PROGMEM = // PROGMEM
 {
   0, // not used [byte 0]
   48, // vibrato speed : 0 - 63
@@ -1321,8 +1321,8 @@ void SendGlobalParametersInit(unsigned char interface)
   sysex[3] = 0x03;
   sysex[4] = 0x03; // version = 0x03 for Matrix 1000
 
-  // 172 global bytes
-  for (i = 0; i < 172; i++) {
+  // GLOBALPARAMETERS_SIZE global bytes
+  for (i = 0; i < GLOBALPARAMETERS_SIZE; i++) {
     // transmit the parameter value
     sysex[2 * i + 5] = pgm_read_byte_near( &DefaultGlobalParameters[i]) & 0x0f;
     sysex[2 * i + 6] = ((pgm_read_byte_near(&DefaultGlobalParameters[i])) >> 4) & 0x0f;
@@ -1389,7 +1389,7 @@ void SendGlobalParameters(unsigned char interface)
   lcd.setCursor(0, 1);
   lcd.print(F("Dumping Master ...  "));
 
-  for (i = 0; i < 172; i++)
+  for (i = 0; i < GLOBALPARAMETERS_SIZE; i++)
   {
     GlobalParameters[i] = EEPROM.read(EEPROM_GLOBALPARAMETERS + i);
   }
@@ -1399,7 +1399,7 @@ void SendGlobalParameters(unsigned char interface)
 #if DEBUG_master
   Serial.println(F("SendGlobalParameters()"));
   Serial.print(F("reading MasterParameters[ ] in EEPROM sent at interface = ")), Serial.println(interface);
-  for (i = 0; i < 172; i++)
+  for (i = 0; i < GLOBALPARAMETERS_SIZE; i++)
   {
     Serial.print(GlobalParameters[i]);
     Serial.print(F(","));
@@ -1413,8 +1413,8 @@ void SendGlobalParameters(unsigned char interface)
   sysex[3] = 0x03;
   sysex[4] = 0x03; // version = 0x03 for Matrix 1000
 
-  // 172 patch bytes
-  for (i = 0; i < 172; i++) {
+  // GLOBALPARAMETERS_SIZE global bytes
+  for (i = 0; i < GLOBALPARAMETERS_SIZE; i++) {
     // transmit the parameter value
     sysex[2 * i + 5] = GlobalParameters[i] & 0x0f;
     sysex[2 * i + 6] = (GlobalParameters[i] >> 4) & 0x0f;

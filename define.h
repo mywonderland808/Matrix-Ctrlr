@@ -117,7 +117,8 @@
 //#define EEPROM_SYS_BPM 42
 
 
-#define EEPROM_GLOBALPARAMETERS 500 // 172 bytes ! start address 500 , end adress 671 included
+#define EEPROM_GLOBALPARAMETERS 500   // start address 500, end address 671 included
+#define GLOBALPARAMETERS_SIZE   172   // number of global-parameter bytes in EEPROM and in RAM
 // lots of cells after ...
 
 /*

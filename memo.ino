@@ -1009,7 +1009,7 @@ unsigned char Check_ExtEEPROM_Format(unsigned char eeprom)
 /////////////////////////////////////////////////////////////////////////////////
 void STORE_GlobalParameters(void)
 {
-  for (unsigned char i = (EEPROM_GLOBALPARAMETERS - EEPROM_GLOBALPARAMETERS); i < (EEPROM_GLOBALPARAMETERS + 172 - EEPROM_GLOBALPARAMETERS); ++i)
+  for (unsigned char i = 0; i < GLOBALPARAMETERS_SIZE; ++i)
   {
     EEPROM.update(EEPROM_GLOBALPARAMETERS + i, GlobalParameters[i]);
   }
@@ -1025,7 +1025,7 @@ void STORE_GlobalParameters(void)
 /////////////////////////////////////////////////////////////////////////////////
 void READ_GlobalParameters(void)
 {
-  for (unsigned char i = (EEPROM_GLOBALPARAMETERS - EEPROM_GLOBALPARAMETERS); i < (EEPROM_GLOBALPARAMETERS + 172 - EEPROM_GLOBALPARAMETERS); ++i)
+  for (unsigned char i = 0; i < GLOBALPARAMETERS_SIZE; ++i)
   {
     GlobalParameters[i]  = EEPROM.read(EEPROM_GLOBALPARAMETERS + i);
   }
