@@ -3,6 +3,23 @@
 #include "seq.h"
 
 #define seqLengthMAX 32
+
+/* Patch RAM stores seqLength 0 as "unset" (see Default_ArpParameters[19]); sequence[][] still holds preset data — play the full 32-step row. Recorded lengths 1..32 shorten the loop; clamp garbage. */
+static unsigned char SeqPlaybackSteps(void)
+{
+  if (seqLength > seqLengthMAX)
+    return seqLengthMAX;
+  if (seqLength == 0)
+    return seqLengthMAX;
+  return seqLength;
+}
+
+/* Ring step index for lookahead/advance; avoids sequence[32] out-of-bounds at step 31. */
+static unsigned char SeqWrappedNext(unsigned char step)
+{
+  unsigned char span = SeqPlaybackSteps();
+  return (step + 1 >= span) ? 0 : (unsigned char)(step + 1);
+}
 // https://programmingelectronics.com/tutorial-24-multi-dimensional-arrays-aka-matrix-old-version/
 // default seq pattern :
 const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could be longer later), {note, velo, rest/tie}
@@ -395,11 +412,12 @@ unsigned char seqTick;
 byte TrspB;
 bool ui_seqRec; // true or false, used in router.c and in ui_arp.ino
 bool ui_seqPlay; // true or false, used in router and ui_arp
-bool seqTrig; // sequence trigger using note On/Off
-bool seqMonoMode; // one note at a time on the keyboard while we play a sequence
+bool seqTriggerActive; // sequencer trigger using note On/Off
+bool seqTriggerKeyHeld; // trigger key currently held while sequence plays
 unsigned char seqSpeed; // 0 - 255
 unsigned char sGate;
 unsigned char playSeqTrigger[4]; // pitch, velo, channel, seqOption provided by NoteOn in router.ino
+byte seqLastSoundingNote = 255; // pitch of the note the SEQ most recently sent NoteOn for; 255 = none
 signed char skipSeqStep;
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // NOTA recording a sequence :
@@ -416,6 +434,7 @@ signed char skipSeqStep;
 void Init_Seq(void)
 {
   MIDI1.sendControlChange(123, 0, MIDI_CHANNEL); // all notes off msg
+  seqLastSoundingNote = 255;
 
   //  seqSpeed = 3;
 
@@ -568,17 +587,29 @@ void Insert_SeqRest(unsigned char param)
 /////////////////////////////////////////////////////////////////////////////////////////
 // used to play the seq
 /////////////////////////////////////////////////////////////////////////////////////////
-void Play_Seq(byte pitch, byte velocity, byte channel, bool type)
+void SEQ_SetTriggerFromKeyEvent(byte pitch, byte velocity, byte channel, bool type)
 {
   if (ui_seqPlay && (channel == MIDI_CHANNEL))
   {
     // we can't record :
     ui_seqRec = false;
 
-    seqMonoMode = !seqMonoMode; // change state bool
+    /* Retrigger: new NoteOn while sequence already running.
+       Send NoteOff only for the specific pitch the SEQ last played, so ARP and
+       other voices on the same channel are left untouched. */
+    if (type && seqTriggerKeyHeld && seqLastSoundingNote != 255)
+    {
+      MIDI1.sendNoteOff(seqLastSoundingNote, 0, MIDI_CHANNEL);
+      if (arp_send_notes)
+        MIDI3.sendNoteOff(seqLastSoundingNote, 0, MIDI_CHANNEL);
+      seqLastSoundingNote = 255;
+    }
+
+    /* Sequencer trigger is monophonic: latch while trigger key is held, release on NoteOff. */
+    seqTriggerKeyHeld = type ? true : false;
 
 #if DEBUG_SEQ
-    Serial.print(F("seqMonoMode = ")); Serial.println(seqMonoMode);
+    Serial.print(F("seqTriggerKeyHeld = ")); Serial.println(seqTriggerKeyHeld);
 #endif
 
     seqTick = 0; // reset du sequencer tick
@@ -600,7 +631,7 @@ void Play_Seq(byte pitch, byte velocity, byte channel, bool type)
 /////////////////////////////////////////////////////////////////////////////////////////////
 // similar to ARP(), called on each tick of the clock 0xf9 (int or ext)
 /////////////////////////////////////////////////////////////////////////////////////////////
-void SEQ(void)
+void SEQ_PlayFromClockTick(void)
 {
   //unsigned char lastPlayedSeqStep=0;
   // static unsigned char sGate;
@@ -619,8 +650,10 @@ void SEQ(void)
 
     // extract an elemnt E contained in sequence, and play it as NoteOn
     // after a certain delay (matches the resolution):
-    if (ui_seqPlay && seqTrig)
+    if (ui_seqPlay && seqTriggerActive)
     {
+      if (seqPlayStep >= SeqPlaybackSteps())
+        seqPlayStep = 0;
       //MIDI1.sendNoteOn(sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
       // new model with triggers:
       // pitch = Seq[i] - Seq[0] + trigger
@@ -638,19 +671,18 @@ void SEQ(void)
       }
       else // else normal note
       {
-        MIDI1.sendNoteOn(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
-        // NOTE: limits 0 & 127 are automatically handled by sendNoteOn function Edit: not exactly, it wraps to zero if >127
-        //      lastPlayedSeqStep = seqPlayStep; // for very last resting note
+        seqLastSoundingNote = sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36);
+        MIDI1.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         if (arp_send_notes)
         {
-          MIDI3.sendNoteOn(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
+          MIDI3.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         }
 
-        // update display lcd :
-        if (SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE2) {   
-          app_flags.Display_ARP_Req = 1;
-          //UI_Display_Arp(); // slows emitted BPM too much: 115 instead of 120 -> use flag instead
-        }
+      }
+      // update display lcd on every running step (note/rest/tie), otherwise alternating ties make Len look like 1,3,5...
+      if (SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE2) {
+        app_flags.Display_ARP_Req = 1;
+        //UI_Display_Arp(); // slows emitted BPM too much: 115 instead of 120 -> use flag instead
       }
 #if DEBUG_SEQ
       Serial.print(F("seqPlayStep = ")); Serial.println(seqPlayStep, DEC); Serial.println();
@@ -664,6 +696,8 @@ void SEQ(void)
   // kill last resting note when latching Key
   if (ui_seqPlay && (playSeqTrigger[3] == false))
   {
+    if (seqPlayStep >= SeqPlaybackSteps())
+      seqPlayStep = 0;
     //if it was a tie note, get previous pitch and send note off
     if (sequence[seqPlayStep][1] > 127)
     {
@@ -706,9 +740,12 @@ void SEQ(void)
     Serial.print(F("seqTick = ")); Serial.println( seqTick);
 #endif
     // extract an element E contained in sequence array, and play it as NoteOff after a delay corresponding to sGate
-    if (ui_seqPlay && seqTrig)
+    if (ui_seqPlay && seqTriggerActive)
     {
-      if ((sequence[seqPlayStep][1] == 0) || (sequence[seqPlayStep + 1][1] > 127)) // if  a 'rest' or next note is a tie
+      if (seqPlayStep >= SeqPlaybackSteps())
+        seqPlayStep = 0;
+      unsigned char seq_next = SeqWrappedNext(seqPlayStep);
+      if ((sequence[seqPlayStep][1] == 0) || (sequence[seq_next][1] > 127)) // rest or next step is tie (wrapped ring)
       {
         // do nothing
       }
@@ -737,7 +774,7 @@ void SEQ(void)
       // increment next step to play :
       ++seqPlayStep;
       skipSeqStep = 0; // reset
-      if (seqLength > 0 && seqPlayStep > seqLength - 1) // RTZ; seqLength 0 = idle / empty
+      if (seqPlayStep >= SeqPlaybackSteps())
         seqPlayStep = 0;
 #if DEBUG_SEQ
       Serial.print(F("seqPlayStep = ")); Serial.println(seqPlayStep, DEC); Serial.println();
@@ -760,13 +797,13 @@ void SEQ(void)
 /////////////////////////////////////////////////////////////////////////////////////////////
 // similar to ARP(), called on each tick of the clock 0xf9 (int or ext)
 /////////////////////////////////////////////////////////////////////////////////////////////
-void SEQ2(bool trig)
+void SEQ_PlayFromGateEdge(bool gateHigh)
 {
   //unsigned char lastPlayedSeqStep=0;
   // static unsigned char sGate;
   static unsigned char skipBack;
 
-  if (trig == true) // play noteOn
+  if (gateHigh == true) // play noteOn
   {
 #if DEBUG_SEQTIK
     Serial.print(F("seqTick = ")); Serial.println( seqTick);
@@ -780,12 +817,12 @@ void SEQ2(bool trig)
 
     // extract an elemnt E contained in sequence, and play it as NoteOn
     // after a certain delay (matches the resolution):
-    if (ui_seqPlay && seqTrig)
+    if (ui_seqPlay && seqTriggerActive)
     {
       //      // increment next step to play :
       ++seqPlayStep;
       skipSeqStep = 0; // reset
-      if (seqLength > 0 && seqPlayStep > seqLength - 1) // RTZ; seqLength 0 = idle / empty
+      if (seqPlayStep >= SeqPlaybackSteps())
         seqPlayStep = 0;
       //MIDI1.sendNoteOn(sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
       // new model with triggers:
@@ -804,19 +841,18 @@ void SEQ2(bool trig)
       }
       else // else normal note
       {
-        MIDI1.sendNoteOn(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
-        // NOTE: limits 0 & 127 are automatically handled by sendNoteOn function Edit: not exactly, it wraps to zero if >127
-        //      lastPlayedSeqStep = seqPlayStep; // for very last resting note
+        seqLastSoundingNote = sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36);
+        MIDI1.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         if (arp_send_notes)
         {
-          MIDI3.sendNoteOn(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
+          MIDI3.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         }
 
-        // update display lcd :
-        if (SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE2) {   
-          app_flags.Display_ARP_Req = 1;
-          //UI_Display_Arp(); // slows emitted BPM too much: 115 instead of 120 -> use flag instead
-        }
+      }
+      // update display lcd on every running step (note/rest/tie), otherwise alternating ties make Len look like 1,3,5...
+      if (SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE2) {
+        app_flags.Display_ARP_Req = 1;
+        //UI_Display_Arp(); // slows emitted BPM too much: 115 instead of 120 -> use flag instead
       }
 #if DEBUG_SEQ
       Serial.print(F("seqPlayStep = ")); Serial.println(seqPlayStep, DEC); Serial.println();
@@ -830,6 +866,8 @@ void SEQ2(bool trig)
   // kill last resting note when latching Key
   if (ui_seqPlay && (playSeqTrigger[3] == false))
   {
+    if (seqPlayStep >= SeqPlaybackSteps())
+      seqPlayStep = 0;
     //if it was a tie note, get previous pitch and send note off
     if (sequence[seqPlayStep][1] > 127)
     {
@@ -866,15 +904,18 @@ void SEQ2(bool trig)
   }
 
   // we reach gate time :
-  if (trig == false) // play noteOff
+  if (gateHigh == false) // play noteOff
   {
 #if DEBUG_SEQTIK
     Serial.print(F("seqTick = ")); Serial.println( seqTick);
 #endif
     // extract an element E contained in sequence array, and play it as NoteOff after a delay corresponding to sGate
-    if (ui_seqPlay && seqTrig)
+    if (ui_seqPlay && seqTriggerActive)
     {
-      if ((sequence[seqPlayStep][1] == 0) || (sequence[seqPlayStep + 1][1] > 127)) // if  a 'rest' or next note is a tie
+      if (seqPlayStep >= SeqPlaybackSteps())
+        seqPlayStep = 0;
+      unsigned char seq_next = SeqWrappedNext(seqPlayStep);
+      if ((sequence[seqPlayStep][1] == 0) || (sequence[seq_next][1] > 127)) // rest or next step is tie (wrapped ring)
       {
         // do nothing
       }

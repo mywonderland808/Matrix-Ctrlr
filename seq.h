@@ -10,12 +10,14 @@ extern unsigned char seqOption; // false, rest or tie
 
 extern bool ui_seqRec; // true or false, used in router.c and in ui_arp.ino
 extern bool ui_seqPlay; // true or false, used in router and ui_arp
-extern bool seqTrig; // sequence trigger using note On/Off
+extern bool seqTriggerActive; // sequencer trigger currently active (key/gate held)
 extern unsigned char seqNbr;
 extern unsigned char seqLength;
 extern unsigned char seqTick;
 extern unsigned char playSeqTrigger[4]; // pitch, velo, channel, option
-extern bool seqMonoMode;
+extern bool seqTriggerKeyHeld;
+extern byte seqTriggerKeyNote; // MIDI note currently holding sequencer trigger
+extern byte seqLastSoundingNote; // last pitch SEQ sent NoteOn for; 255 = none currently sounding
 extern unsigned char seqSpeed; // 0 - 255
 extern signed char skipSeqStep;
 
