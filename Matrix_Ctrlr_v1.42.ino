@@ -1,4 +1,27 @@
-
+// ── arduino-cli 1.4.1 UART buffer workaround ────────────────────────────────
+// The Matrix-1000 SysEx dump is 275 bytes at 31250 baud (~88 ms).
+// The default HardwareSerial RX buffer (64 B, ~20 ms) overflows during
+// main-loop stalls (LCD refresh, SoftPanel_DisplayHandler, etc.), silently
+// dropping bytes from the middle of the incoming SysEx.
+//
+// Fix: increase SERIAL_RX_BUFFER_SIZE to 256 B (~82 ms headroom).
+//
+// This CANNOT be done with a #define here.  Arduino.h is auto-prepended
+// by the build system *before* any user code, so HardwareSerial.h's
+//   #if !defined(SERIAL_RX_BUFFER_SIZE)
+// guard has already fired by the time this file is parsed.
+// build.opt (project root, -D flag) also has no effect on arduino-cli 1.4.1
+// because it does not apply to the compiled core cache.
+//
+// Working solution: platform.local.txt in the Arduino AVR package directory:
+//   ~/.arduino15/packages/arduino/hardware/avr/1.8.7/platform.local.txt
+// Contents:
+//   build.extra_flags=-DSERIAL_RX_BUFFER_SIZE=256
+// This is applied to *all* compilation units including HardwareSerial.cpp,
+// and is not overwritten by Arduino core updates (platform.txt is).
+// Compile with --clean at least once after creating the file to bust the
+// cached core objects.
+// ─────────────────────────────────────────────────────────────────────────────
 
 /*
   Arduino 64 AIN 128 DIN 128 DOUT ported on arduino using e-lecktronic libraries + SFC60 code
@@ -74,8 +97,11 @@ const unsigned char PS_32 = (1 << ADPS2) | (1 << ADPS0);
 const unsigned char PS_64 = (1 << ADPS2) | (1 << ADPS1);
 const unsigned char PS_128 = (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
 
-// used to debug various stuff :
+// Set DEBUG to 1 to enable debug messages of the specific debug #defines below,
+// set to 0 to disable debug messages.
 #define DEBUG 0
+
+#if DEBUG
 #define DEBUG_looptime 0
 #define DEBUG_adc   0
 #define DEBUG_SRIO    0
@@ -110,8 +136,8 @@ const unsigned char PS_128 = (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
 #define DEBUG_factory 0
 #define DEBUG_wizz 0
 #define DEBUG_uEB 0
-#define DEBUG_CHORDM 1
-
+#define DEBUG_CHORDM 0
+#endif
 
 // LCD display defines
 #define  LCD_ROWS  2

@@ -1,17 +1,229 @@
 #include "ui_arp.h"
 #include "ui_cfg.h"
 #include "softpanel.h"
+#include "ui_patch.h"
+#include "device.h"
+#include "define.h"
 #include "arp.h"
 #include "seq.h"
 #include "oner.h"
+
+typedef enum {
+  ROUTER_SYSEX_SRC_CORE_IN = 0,
+  ROUTER_SYSEX_SRC_MATRIX_A_IN = 1,
+} router_sysex_rx_src_t;
+
+static router_sysex_rx_src_t router_sysex_rx_src = ROUTER_SYSEX_SRC_CORE_IN;
+
+/* Set when a full patch/edit-buffer SysEx was merged; Matrix DIN handler uses this to avoid
+   restoring UI `device`/`INTERFACE_SERIAL` away from port A after a GET. */
+static unsigned char router_mx_a_patch_merged;
+
+static void Router_OnPatchDumpMergedIntoRam(void)
+{
+  if (router_sysex_rx_src == ROUTER_SYSEX_SRC_MATRIX_A_IN)
+    router_mx_a_patch_merged = 1;
+
+  UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
+
+  /* Intentionally switches the UI active-device selection to Matrix A: the patch data
+     arrived on port A, so the LCD and all subsequent edits must reflect device A. */
+  if (router_sysex_rx_src == ROUTER_SYSEX_SRC_MATRIX_A_IN)
+    Show_Selected_Device(MATRIX_DEVICE_A);
+
+  SoftPanel_DisplayHandler();
+
+#if DEBUG_router
+  Serial.println(F("GET trace: patch dump merged into Ctrlr RAM."));
+#endif
+}
+
+/* Single-program / edit-buffer voice dumps: documented length is often 275 bytes, but host stacks may deliver 273–350 bytes with identical nibbled payload before F7. */
+static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
+{
+#if DEBUG_router
+  Serial.print(F("GET trace: voice dump cmd=0x"));
+  Serial.print(sysex[3], HEX);
+  Serial.print(F(" len="));
+  Serial.println(length, DEC);
+#endif
+
+  switch (sysex[3])
+  {
+    case 0x01:
+      /* sysex[4]: patch slot index inside a bank dump. Transfer is paced by the synth (non-back-to-back packets;
+         older notes called this EXTRATRICK — do not assume contiguous indices on a fixed timer). */
+      if (MIDI_ReceivingBank) // asking bank to the Matrix "GET"
+      {
+        if (sysex[4] > 99)
+          return sysex[4];
+
+        Router_SetActivityLed(DOUT_F1, 1); // f1 led ON
+        for (unsigned char i = 0; i < 134; ++i)
+        {
+          EditBuffer[device][i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
+        }
+        SoftPanel_ClearKeyArmOverlays();
+
+        Write_Bank_To_BS2(device, uBank[device], sysex[4]);
+
+        //last patch received :
+        // reset receivig bank status
+        // create iterative name, default apr and seq and uni and write them to mem2 & mem4
+        if (sysex[4] == 99)
+        {
+          MIDI_ReceivingBank = false;
+
+          lcd.setCursor(0, 1);
+          lcd.print(F("Bank received !    "));
+          elapsedTime = 0; //reset tmpMessage
+
+          Write_Default_Patchname(device, uBank[device], BankNumberDump);
+        }
+
+        Router_SetActivityLed(DOUT_F1, 0);
+        return sysex[4];
+      }
+      else // classic behaviour
+      {
+        Router_SetActivityLed(DOUT_SHIFT, 1); // shift led ON
+        for (unsigned char i = 0; i < 134; ++i)
+        {
+          EditBuffer[device][i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
+        }
+        SoftPanel_ClearKeyArmOverlays();
+
+        UpdateDinStates(); // update LEDs at the end of the sysex
+
+        // print temp message on display
+        //LCD_Clear();
+        lcd.setCursor(0, 1);
+        lcd.print(F("Patch received : "));
+        LCD_PrintBCD3(sysex[4]); //lcd.print(F(" "));
+        elapsedTime = 0;         //reset tmpMessage
+
+        Router_OnPatchDumpMergedIntoRam();
+
+        /* Core/DAW -> Ctrlr: forward to Matrix so a VST/editor 0x01 dump actually reaches the synth.
+           SendEditBuffer reformats as 0x0d (edit-buffer) which is semantically equivalent for loading.
+           Matrix -> Ctrlr GET: skip echo. */
+        if (router_sysex_rx_src == ROUTER_SYSEX_SRC_CORE_IN)
+          SendEditBuffer(device, INTERFACE_SERIAL);
+
+        if (MIDI_PatchReceiveMode == MIDI_PATCH_RX_STORE)
+        {
+          Write_Bank_To_BS(device, uBank[device], sysex[4]); // write received patch without setting its number bankpatch in internal EEPROM !
+        }
+        // Arduino Wire.h was not fast enough for this function in v0.96: introduced a 300ms delay during upload
+        // fixed in 1.00c with MINIBUFFER 128 and delay(1). improved again with extra trick in 1.02
+
+#if (DEBUG_sysexhandler)
+        Serial.print(F("sysex[4]=patch num : "));
+        Serial.println(sysex[4], DEC);
+        for (unsigned int i = 0; i < length; ++i)
+        {
+          Serial.print(sysex[i], HEX);
+          Serial.print(F(" "));
+        }
+        Serial.println(F(" "));
+
+        Serial.println(F("EditBuffer[device] : "));
+        for (unsigned char i = 0; i < 134; ++i)
+        {
+          Serial.print(EditBuffer[device][i], HEX);
+          Serial.print(F(" "));
+        }
+        Serial.println();
+        Serial.println();
+
+        Serial.print(F("END_MIDI_HandleBank "));
+        Serial.println(sysex[4], DEC);
+        Serial.println();
+        Serial.println();
+#endif
+
+#if DEBUG_factory
+        Serial.print(F("{"));
+        for (unsigned char i = 0; i < 133; ++i)
+        {
+          Serial.print(F("0x"));
+          if (EditBuffer[device][i] < 0x10)
+            Serial.print(F("0"));
+          Serial.print(EditBuffer[device][i], HEX);
+          Serial.print(F(", "));
+        }
+        Serial.print(F("0x"));
+        if (EditBuffer[device][133] < 0x10)
+          Serial.print(F("0"));
+        Serial.print(EditBuffer[device][133], HEX);
+        Serial.print(F("},"));
+        Serial.print(F(" // patch "));
+        Serial.println(sysex[4], DEC);
+#endif
+        MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
+        Router_SetActivityLed(DOUT_SHIFT, 0); // shift led Off
+        return sysex[4];
+      }
+
+    case 0x0d:                        //EditBuffer[device]
+      Router_SetActivityLed(DOUT_EDIT, 1); // Shift LED ON
+
+      // update EditBuffer[device]
+      for (unsigned char i = 0; i < 134; ++i)
+      {
+        EditBuffer[device][i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
+      }
+      SoftPanel_ClearKeyArmOverlays();
+      UpdateDinStates();
+
+      // print temp message on display
+      lcd.setCursor(0, 1);
+      lcd.print(F("EditBuffer received "));
+      elapsedTime = 0; //reset tmpMessage
+
+      Router_OnPatchDumpMergedIntoRam();
+
+      /* Core/DAW -> Ctrlr: push RAM buffer to Matrix. Matrix -> Ctrlr GET: skip echo. */
+      if (router_sysex_rx_src == ROUTER_SYSEX_SRC_CORE_IN)
+        SendEditBuffer(device, INTERFACE_SERIAL);
+      Router_SetActivityLed(DOUT_EDIT, 0); // Shift LED Off
+
+#if DEBUG_sysexhandler
+      Serial.println(F("EditBuffer[device] sysex msg type (received from DAW) !"));
+      Serial.println(F("EditBuffer[device] sent to Mx : "));
+      for (unsigned char i = 0; i < 134; ++i)
+      {
+        Serial.print(EditBuffer[device][i], HEX);
+        Serial.print(F(" "));
+      }
+      Serial.println();
+#endif
+
+      MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_STORE);
+      return 1;
+
+    default:
+      return sysex[4];
+  }
+}
 
 ///////////////////////////////////////////////////////////
 // Globales variables
 ///////////////////////////////////////////////////////////
 //extern byte mClock; // clock tick
-byte seqPushedKey = 255; // key pushed while Seq played
+byte seqTriggerKeyNote = 255; // key pushed while Seq played
 bool SetAB;
 byte aSplit; // split note A/B = C4 (3rd octave on Matrix 6 keyboard)
+
+/* SEQ area depends on split orientation:
+   - SetAB=true  -> ARP is above split, SEQ is <= split
+   - SetAB=false -> ARP is below split, SEQ is > split */
+static bool Router_IsPitchInSeqZone(byte pitch)
+{
+  if (SetAB)
+    return (pitch <= aSplit);
+  return (pitch > aSplit);
+}
 
 ///////////////////////////////////////////////////////////
 // routing midi note off msg
@@ -57,24 +269,29 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
     // update split point: done in NoteOn
     SetAB = ui_SetAB;
     aSplit = ui_aSplit;
+    /* SEQ trigger is monophonic inside SEQ zone only; notes outside SEQ zone must keep playing. */
+    if (ui_seqPlay && seqTriggerKeyHeld && (pitch != seqTriggerKeyNote) && Router_IsPitchInSeqZone(pitch))
+      return;
 
     // holds notesOff or pass thru:
     // if (ui_aHold) // previous version
     if (ui_aHold && SetAB && (pitch > aSplit))
-      Feed_aChordLatch(pitch, velocity, channel);
+      ARP_CaptureLatchNoteOff(pitch, velocity, channel);
     else if (ui_aHold && (SetAB == false) && (pitch < aSplit))
-      Feed_aChordLatch(pitch, velocity, channel);
-    else                                           //   if(1)// ((arpN >= 7-1)||(arpN==0))
+      ARP_CaptureLatchNoteOff(pitch, velocity, channel);
+    else                                           //   if(1)// ((arpNoteCount >= 7-1)||(arpNoteCount==0))
       MIDI1.sendNoteOff(pitch, velocity, channel); // let pass last noteOff after arpegio ***
 
     if (SetAB)
     {
-      if ((pitch > aSplit) && router_arp_tag && (arpN < ARP_MAX_NOTES)) // ARP
+      /* Note-off must reach ARP_UpdateNoteStack even when arpNoteCount == ARP_MAX_NOTES (stack full).
+         Otherwise extra keys hold notes stuck until patch reload. */
+      if ((pitch > aSplit) && arpRoutingEnabled)
       {
         // send to arp buffer
-        Update_Arp(pitch, velocity, channel, 0);
-        //if (arpN == 0) MIDI1.sendNoteOff(pitch, velocity, channel); // kill last note
-        Play_Arp(pitch, velocity, channel, 0);
+        ARP_UpdateNoteStack(pitch, velocity, channel, 0);
+        //if (arpNoteCount == 0) MIDI1.sendNoteOff(pitch, velocity, channel); // kill last note
+        ARP_UpdateTriggerState(pitch, velocity, channel, 0);
 
 #if DEBUG_ARP
         Serial.println(F("ArpegiateOption false"));
@@ -88,30 +305,30 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
           MIDI1.sendNoteOff(pitch, velocity, channel); // to listen what you rec !
         }
 
-        if (ui_seqPlay && seqMonoMode && (pitch == seqPushedKey)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
+        if (ui_seqPlay && seqTriggerKeyHeld && (pitch == seqTriggerKeyNote)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
         {
           // play notesOff from the sequence following midi clock and gate time and pattern and speed :
           // TO DO : it' done in SEQ() of seq.ino
           if (ui_toggleSeq)
           {
+            seqTriggerKeyHeld = false;
+            seqTriggerKeyNote = 255;
             return;
           }
           else
           {
-            seqTrig = false; // stop trigging the sequence
+            seqTriggerActive = false; // stop trigging the sequence
             // send last note off of when we stopped the sequence : that must be done here
             // sends parameters to the Seq.ino
-            Play_Seq(pitch, velocity, channel, false);
+            SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, false);
             // reset the event step count of Sequence : can be an option
-            // reset seqPushedKey :
-            seqPushedKey = 255;
+            // reset trigger key note:
+            seqTriggerKeyNote = 255;
           }
         }
 
-        if (ui_seqPlay && seqMonoMode && (pitch != seqPushedKey)) // availability to play others notes while seq is running on the same keyboard
-        {
-          MIDI1.sendNoteOff(pitch, velocity, channel);
-        }
+        if (ui_seqPlay && seqTriggerKeyHeld && (pitch != seqTriggerKeyNote)) // sequencer trigger is monophonic: ignore other held keys
+          return;
 
 #if DEBUG_ARP
         Serial.println(F("arpegiateOption FALSE"));
@@ -123,12 +340,13 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
     }
     else
     {
-      if ((pitch <= aSplit) && (router_arp_tag) && (arpN < ARP_MAX_NOTES)) // ARP
+      /* Same as split-above branch: dequeue note-offs even when chord stack is full. */
+      if ((pitch <= aSplit) && (arpRoutingEnabled))
       {
         // send to arp buffer
-        Update_Arp(pitch, velocity, channel, 0);
-        //if (arpN == 0) MIDI1.sendNoteOff(pitch, velocity, channel); // kill last note
-        Play_Arp(pitch, velocity, channel, 0);
+        ARP_UpdateNoteStack(pitch, velocity, channel, 0);
+        //if (arpNoteCount == 0) MIDI1.sendNoteOff(pitch, velocity, channel); // kill last note
+        ARP_UpdateTriggerState(pitch, velocity, channel, 0);
 
 #if DEBUG_ARP
         Serial.println(F("ArpegiateOption false"));
@@ -142,30 +360,30 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
           MIDI1.sendNoteOff(pitch, velocity, channel); // to listen what you rec !
         }
 
-        if (ui_seqPlay && seqMonoMode && (pitch == seqPushedKey)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
+        if (ui_seqPlay && seqTriggerKeyHeld && (pitch == seqTriggerKeyNote)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
         {
           // play notesOff from the sequence following midi clock and gate time and pattern and speed :
           // TO DO : it' done in SEQ() of seq.ino
           if (ui_toggleSeq)
           {
+            seqTriggerKeyHeld = false;
+            seqTriggerKeyNote = 255;
             return;
           }
           else
           {
-            seqTrig = false; // stop trigging the sequence
+            seqTriggerActive = false; // stop trigging the sequence
             // send last note off of when we stopped the sequence : that must be done here
             // sends parameters to the Seq.ino
-            Play_Seq(pitch, velocity, channel, false);
+            SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, false);
             // reset the event step count of Sequence : can be an option
-            // reset seqPushedKey :
-            seqPushedKey = 255;
+            // reset trigger key note:
+            seqTriggerKeyNote = 255;
           }
         }
 
-        if (ui_seqPlay && seqMonoMode && (pitch != seqPushedKey)) // availability to play others notes while seq is running on the same keyboard
-        {
-          MIDI1.sendNoteOff(pitch, velocity, channel);
-        }
+        if (ui_seqPlay && seqTriggerKeyHeld && (pitch != seqTriggerKeyNote)) // sequencer trigger is monophonic: ignore other held keys
+          return;
 
 #if DEBUG_ARP
         Serial.println(F("arpegiateOption FALSE"));
@@ -199,8 +417,8 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
   // external midi note trigger (e.g rimshot, note=37, channel=10)
   if (systmClock == MTRGCLK && channel == MIDI_DRUMS_CHANNEL && pitch == MIDI_TRIGGER_NOTE)
   {
-    ARP3(true);
-    SEQ2(true);
+    ARP_PlayFromGateEdge(true);
+    SEQ_PlayFromGateEdge(true);
     DOUT_PinSet(DOUT_ACTIVITY2, false); // tempo led
   }
 
@@ -271,10 +489,10 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
       if (SetAB)
       {
         // ARPEGIO
-        if ((pitch > aSplit) && (router_arp_tag) && (arpN < ARP_MAX_NOTES)) // was only 'if(active_arp)'
+        if ((pitch > aSplit) && (arpRoutingEnabled) && (arpNoteCount < ARP_MAX_NOTES)) // was only 'if(active_arp)'
         {
-          Update_Arp(pitch, velocity, channel, 1);
-          Play_Arp(pitch, velocity, channel, 1);
+          ARP_UpdateNoteStack(pitch, velocity, channel, 1);
+          ARP_UpdateTriggerState(pitch, velocity, channel, 1);
 
 #if DEBUG_ARP
           Serial.println(F("ArpegiateOption TRUE"));
@@ -295,22 +513,16 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
             return;
           }
 
-          if (ui_seqPlay && seqMonoMode && (pitch != seqPushedKey)) // availability to play others notes while seq is running on the same keyboard
+          /* Any new NoteOn while sequence plays steals the trigger and restarts from step 0.
+             The previous trigger key's NoteOff is harmlessly ignored (pitch != seqTriggerKeyNote). */
+          if (ui_seqPlay)
           {
-            MIDI1.sendNoteOn(pitch, velocity, channel);
-          }
-
-          if (ui_seqPlay && (seqMonoMode == false)) // if we play a seq
-          {
-            seqPushedKey = pitch; // key you just pushed to trigger the sequence
-            // play notes from the sequence following midi clock and gate time and pattern and speed :
-            // TO DO
-            seqTrig = true; // trig the sequence
-            // sends parameters to the Seq.ino
-            Play_Seq(pitch, velocity, channel, seqTrig);
+            seqTriggerKeyNote = pitch; // key you just pushed to trigger the sequence
+            seqTriggerActive = true; // trig the sequence
+            SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, seqTriggerActive);
 
 #if DEBUG_SEQ
-            Serial.println(F("we are in Play_Seq() inside router"));
+            Serial.println(F("we are in SEQ_SetTriggerFromKeyEvent() inside router"));
             Serial.print(F("pitch/velo/chnl : $"));
             Serial.print(pitch, HEX);
             Serial.print(F(" "));
@@ -334,10 +546,10 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
       else
       {
         // ARPEGIO
-        if ((pitch <= aSplit) && (router_arp_tag) && (arpN < ARP_MAX_NOTES)) // was only 'if(active_arp)'
+        if ((pitch <= aSplit) && (arpRoutingEnabled) && (arpNoteCount < ARP_MAX_NOTES)) // was only 'if(active_arp)'
         {
-          Update_Arp(pitch, velocity, channel, 1);
-          Play_Arp(pitch, velocity, channel, 1);
+          ARP_UpdateNoteStack(pitch, velocity, channel, 1);
+          ARP_UpdateTriggerState(pitch, velocity, channel, 1);
 
 #if DEBUG_ARP
           Serial.println(F("ArpegiateOption TRUE"));
@@ -357,22 +569,15 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
             return;
           }
 
-          if (ui_seqPlay && seqMonoMode && (pitch != seqPushedKey)) // availability to play others notes while seq is running on the same keyboard
+          /* Any new NoteOn while sequence plays steals the trigger and restarts from step 0. */
+          if (ui_seqPlay)
           {
-            MIDI1.sendNoteOn(pitch, velocity, channel);
-          }
-
-          if (ui_seqPlay && (seqMonoMode == false)) // if we play a seq
-          {
-            seqPushedKey = pitch; // key you just pushed to trigger the sequence
-            // play notes from the sequence following midi clock and gate time and pattern and speed :
-            // TO DO
-            seqTrig = true; // trig the sequence
-            // sends parameters to the Seq.ino
-            Play_Seq(pitch, velocity, channel, seqTrig);
+            seqTriggerKeyNote = pitch; // key you just pushed to trigger the sequence
+            seqTriggerActive = true; // trig the sequence
+            SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, seqTriggerActive);
 
 #if DEBUG_SEQ
-            Serial.println(F("we are in Play_Seq() inside router"));
+            Serial.println(F("we are in SEQ_SetTriggerFromKeyEvent() inside router"));
             Serial.print(F("pitch/velo/chnl : $"));
             Serial.print(pitch, HEX);
             Serial.print(F(" "));
@@ -419,8 +624,8 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
   // external midi note trigger (e.g rimshot, note=37, channel=10)
   if (systmClock == MTRGCLK && channel == MIDI_DRUMS_CHANNEL && pitch == MIDI_TRIGGER_NOTE)
   {
-    ARP3(false);
-    SEQ2(false);
+    ARP_PlayFromGateEdge(false);
+    SEQ_PlayFromGateEdge(false);
     DOUT_PinSet(DOUT_ACTIVITY2, true); // tempo led
   }
 
@@ -476,7 +681,7 @@ void HandleControlChange(byte channel, byte controlNumber, byte value)
       // MIDI CC 64 Damper Pedal /Sustain Pedal On/Off switch that controls sustain. (See also Sostenuto CC 66)
       // 0 to 63 = Off, 64 to 127 = On
       case 64:  // Sustain (pedal 2)
-        if (channel == MIDI_CHANNEL &&  router_arp_tag) { // active_arp
+        if (channel == MIDI_CHANNEL &&  arpRoutingEnabled) { // active_arp
           /*if (value > 63)
             ui_aHold = true;
             else
@@ -771,9 +976,9 @@ void HandleClock(void)
 
   if (systmClock == MIDCLK)
   {
-    ARP2(); // we always call ARP2()
+    ARP_PlayFromClockTick(); // clock-driven arpeggiator path
 
-    SEQ(); // we always call seq()
+    SEQ_PlayFromClockTick(); // clock-driven sequencer path
 
     // each time a clock message 0xf8 is received on MIDI3 Input port we increment mClock :
     ++mClock;
@@ -855,11 +1060,11 @@ static void Router_SetActivityLed(unsigned char pin, unsigned char state)
   LED_SetWriteLayer(previous_layer);
 }
 
-void HandleSystemExclusive(byte *sysex, unsigned int length)
+/* Core DIN (Serial1 / MIDI3): use selected `device` for patch routing.
+   Related MIDI-library SysEx / throughput discussion:
+   https://forum.arduino.cc/index.php?topic=344674.0 */
+void HandleSysEx_CoreIn(byte *sysex, unsigned int length)
 {
-  // thanks to this forum topic :
-  // https://forum.arduino.cc/index.php?topic=344674.0
-
 #if DEBUG_sysexhandler
   Serial.println(millis());
 #endif
@@ -867,12 +1072,11 @@ void HandleSystemExclusive(byte *sysex, unsigned int length)
   Router_SetActivityLed(DOUT_ACTIVITY, 1); // midi led ON
 
 #if DEBUG_sysexhandler
-  //Print Sysex on Serial0 on serial monitor window :
-  Serial.println(F("HandleSystemExclusive : "));
+  Serial.println(F("HandleSysEx_CoreIn : "));
   for (unsigned int i = 0; i < length; ++i)
   {
     Serial.print(sysex[i], HEX);
-    Serial.print(" ");
+    Serial.print(F(" "));
   }
   Serial.println(F("EOX "));
   Serial.print(F("length = "));
@@ -880,12 +1084,89 @@ void HandleSystemExclusive(byte *sysex, unsigned int length)
   Serial.println();
 #endif
 
-  //   disableMidiCallbacks(); // NRT : stable 2/4/2016
-  HandleReceivedSysEx(sysex, length); // NRT : stable 2/4/2016
-  //   Serial3.flush();// NRT : stable 2/4/2016
-  //   enableMidiCallbacks();  // NRT : stable 2/4/2016
+  router_sysex_rx_src = ROUTER_SYSEX_SRC_CORE_IN;
+  /* Parse without disabling MIDI callbacks or flushing Serial — legacy attempts were unnecessary (NRT path stable since ~2016). */
+  HandleReceivedSysEx(sysex, length);
 
   Router_SetActivityLed(DOUT_ACTIVITY, 0); // midi led Off
+}
+
+/*
+  Matrix port A DIN (Serial3 / MIDI1): incoming patch dumps always belong to
+  MATRIX_DEVICE_A hardware path; do not rely on UI `device` (may point elsewhere).
+*/
+void HandleSysEx_MatrixA_In(byte *sysex, unsigned int length)
+{
+  /* Primary defence: SERIAL_RX_BUFFER_SIZE 256 prevents most UART overflow.
+     Secondary defence: reassemble across callbacks in case a main-loop stall
+     still causes the 275-byte dump to be split into two or more chunks. */
+  static byte   matrix_a_buf[351]; // = SysExMaxSize; shared with Matrix1000Settings
+  static unsigned int matrix_a_len = 0;
+
+#if DEBUG_router
+  Serial.print(F("GET trace: MatrixA callback len="));
+  Serial.println(length, DEC);
+#endif
+
+#if DEBUG_sysexhandler
+  Serial.println(millis());
+  Serial.println(F("HandleSysEx_MatrixA_In : "));
+  for (unsigned int i = 0; i < length; ++i)
+  {
+    Serial.print(sysex[i], HEX);
+    Serial.print(F(" "));
+  }
+  Serial.println(F("EOX "));
+  Serial.print(F("length = "));
+  Serial.println(length, DEC);
+  Serial.println();
+#endif
+
+  Router_SetActivityLed(DOUT_ACTIVITY, 1);
+
+  /* New F0 → start fresh accumulation regardless of any prior partial state. */
+  if (length > 0 && sysex[0] == 0xF0)
+    matrix_a_len = 0;
+
+  /* Append bytes to local buffer, guarding against overflow. */
+  for (unsigned int i = 0; i < length; ++i)
+  {
+    if (matrix_a_len < sizeof(matrix_a_buf))
+      matrix_a_buf[matrix_a_len++] = sysex[i];
+  }
+
+  /* Process only when a complete F0…F7 frame has been accumulated. */
+  if (matrix_a_len < 2
+      || matrix_a_buf[0] != 0xF0
+      || matrix_a_buf[matrix_a_len - 1] != 0xF7)
+  {
+    Router_SetActivityLed(DOUT_ACTIVITY, 0);
+    return;
+  }
+
+  unsigned char saved_dev   = device;
+  unsigned char saved_iface = INTERFACE_SERIAL;
+  bool          saved_mod   = matrix_modele;
+
+  device           = MATRIX_DEVICE_A;
+  INTERFACE_SERIAL = INTERFACE_SERIAL1;
+  matrix_modele    = matrix_model_A;
+
+  router_mx_a_patch_merged = 0;
+  router_sysex_rx_src      = ROUTER_SYSEX_SRC_MATRIX_A_IN;
+  HandleReceivedSysEx(matrix_a_buf, matrix_a_len);
+
+  /* Patch merged into EditBuffer[A]: keep UI/device pinned to Matrix A. */
+  if (!router_mx_a_patch_merged)
+  {
+    device           = saved_dev;
+    INTERFACE_SERIAL = saved_iface;
+    matrix_modele    = saved_mod;
+  }
+  router_mx_a_patch_merged = 0;
+  matrix_a_len = 0; // ready for next message
+
+  Router_SetActivityLed(DOUT_ACTIVITY, 0);
 }
 
 ///////////////////////////////////////////////////////
@@ -898,6 +1179,14 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
 
   if ((sysex[1] == 0x10) && (sysex[2] == 0x06)) // for matrix synths and Matrix Ctrlr units
   {
+    /* Voice / single-patch dumps: docs cite 275 B; some stacks report full SysExMaxSize.
+       Accept 273..351 and route by command byte (0x01/0x0d) rather than trailing-byte position. */
+    if (length >= 273 && length <= 351 && sysex[0] == 0xf0
+        && (sysex[3] == 0x01 || sysex[3] == 0x0d))
+    {
+      return HandleMatrixVoiceDumpSysEx(sysex, length);
+    }
+
     switch (length)
     {
       case 7:
@@ -927,162 +1216,13 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
         return sysex[3];
         break;
 
-      case 275:
-        switch (sysex[3])
-        {
-          case 0x01:
-            // sysex[4]: patch number 0-99
-            // EXTRATRICK here : scoot patch 0, next will be 1 then delay, then 3 etc.
-            // Initiate a second pass manually accepting zero, delay, 2, delay, 4 etc :
-            if (sysex[4] > 99)
-              return sysex[4]; // not concerned so quit
-
-            if (MIDI_ReceivingBank) // asking bank to the Matrix "GET"
-            {
-              Router_SetActivityLed(DOUT_F1, 1); // f1 led ON
-              for (unsigned char i = 0; i < 134; ++i)
-              {
-                EditBuffer[device][i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
-              }
-              SoftPanel_ClearKeyArmOverlays();
-
-              Write_Bank_To_BS2(device, uBank[device], sysex[4]);
-
-              //last patch received :
-              // reset receivig bank status
-              // create iterative name, default apr and seq and uni and write them to mem2 & mem4
-              if (sysex[4] == 99)
-              {
-                MIDI_ReceivingBank = false;
-
-                lcd.setCursor(0, 1);
-                lcd.print(F("Bank received !    "));
-                elapsedTime = 0; //reset tmpMessage
-
-                Write_Default_Patchname(device, uBank[device], BankNumberDump);
-              }
-
-              Router_SetActivityLed(DOUT_F1, 0);
-              return sysex[4];
-            }
-            else // classic behaviour
-            {
-              Router_SetActivityLed(DOUT_SHIFT, 1); // shift led ON
-              for (unsigned char i = 0; i < 134; ++i)
-              {
-                EditBuffer[device][i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
-              }
-              SoftPanel_ClearKeyArmOverlays();
-
-              UpdateDinStates(); // update LEDs at the end of the sysex
-
-              // print temp message on display
-              //LCD_Clear();
-              lcd.setCursor(0, 1);
-              lcd.print(F("Patch received : "));
-              LCD_PrintBCD3(sysex[4]); //lcd.print(F(" "));
-              elapsedTime = 0;         //reset tmpMessage
-
-              Write_Bank_To_BS(device, uBank[device], sysex[4]); // write received patch without setting its number bankpatch in internal EEPROM !
-              // Arduino Wire.h was not fast enough for this function in v0.96: introduced a 300ms delay during upload
-              // fixed in 1.00c with MINIBUFFER 128 and delay(1). improved again with extra trick in 1.02
-
-#if (DEBUG_sysexhandler)
-              Serial.print(F("sysex[4]=patch num : "));
-              Serial.println(sysex[4], DEC);
-              for (unsigned int i = 0; i < length; ++i)
-              {
-                Serial.print(sysex[i], HEX);
-                Serial.print(F(" "));
-              }
-              Serial.println(F(" "));
-
-              Serial.println(F("EditBuffer[device] : "));
-              for (unsigned char i = 0; i < 134; ++i)
-              {
-                Serial.print(EditBuffer[device][i], HEX);
-                Serial.print(F(" "));
-              }
-              Serial.println();
-              Serial.println();
-
-              Serial.print(F("END_MIDI_HandleBank "));
-              Serial.println(sysex[4], DEC);
-              Serial.println();
-              Serial.println();
-#endif
-
-#if DEBUG_factory
-              Serial.print(F("{"));
-              for (unsigned char i = 0; i < 133; ++i)
-              {
-                Serial.print(F("0x"));
-                if (EditBuffer[device][i] < 0x10)
-                  Serial.print(F("0"));
-                Serial.print(EditBuffer[device][i], HEX);
-                Serial.print(F(", "));
-              }
-              Serial.print(F("0x"));
-              if (EditBuffer[device][133] < 0x10)
-                Serial.print(F("0"));
-              Serial.print(EditBuffer[device][133], HEX);
-              Serial.print(F("},"));
-              Serial.print(F(" // patch "));
-              Serial.println(sysex[4], DEC);
-#endif
-              Router_SetActivityLed(DOUT_SHIFT, 0); // shift led Off
-              return sysex[4];
-            }
-
-            break;
-
-          case 0x0d:                        //EditBuffer[device]
-            Router_SetActivityLed(DOUT_EDIT, 1); // Shift LED ON
-
-            // update EditBuffer[device]
-            for (unsigned char i = 0; i < 134; ++i)
-            {
-              EditBuffer[device][i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
-            }
-            SoftPanel_ClearKeyArmOverlays();
-            UpdateDinStates();
-
-            // print temp message on display
-            lcd.setCursor(0, 1);
-            lcd.print(F("EditBuffer received "));
-            elapsedTime = 0; //reset tmpMessage
-
-            // update matrix
-            SendEditBuffer(device, INTERFACE_SERIAL);
-            Router_SetActivityLed(DOUT_EDIT, 0); // Shift LED Off
-
-#if DEBUG_sysexhandler
-            Serial.println(F("EditBuffer[device] sysex msg type (received from DAW) !"));
-            Serial.println(F("EditBuffer[device] sent to Mx : "));
-            for (unsigned char i = 0; i < 134; ++i)
-            {
-              Serial.print(EditBuffer[device][i], HEX);
-              Serial.print(F(" "));
-            }
-            Serial.println();
-#endif
-
-            return 1;
-            break;
-
-          default:
-            return sysex[4];
-            break;
-        }
-        break;
-
       case 351:
         if ((sysex[3] == 0x03) && (sysex[4] == 0x03))
         {
           Router_SetActivityLed(DOUT_SHIFT, 1); // shift led ON
           Router_SetActivityLed(DOUT_CFG, 1);
           //SR.Led_Pin_Write(DOUT_MATRIXMOD, 1);
-          for (unsigned char i = 0; i < 172; ++i)
+          for (unsigned char i = 0; i < GLOBALPARAMETERS_SIZE; ++i)
           {
             // define buffer
             GlobalParameters[i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
@@ -1099,7 +1239,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
 
 #if DEBUG_sysexhandler
           Serial.println(F("Master Parameters[ ] = { "));
-          for (unsigned char i = 0; i < 172; ++i)
+          for (unsigned char i = 0; i < GLOBALPARAMETERS_SIZE; ++i)
           {
             Serial.print(GlobalParameters[i], DEC);
             Serial.print(F(", ")); // to get it via serial debug and put into arduino IDE code easily ;)
@@ -1315,14 +1455,15 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           return sysex[3];
         break;
 
-      case 8:                                     // diagnostics
-        if (sysex[3] == 0x0f && sysex[4] == 0x01) // echo on core out ONLY
+      case 8: // diagnostics: F0 10 06 0F <sub> <p1> <p2> F7 — length 8 (sysex[4] subcommand, not sysex[3])
+        if (sysex[3] != 0x0f)
+          return sysex[4];
+        if (sysex[4] == 0x01) // echo on core out only
         {
           MIDI_Rcv_Diagnostics(INTERFACE_SERIAL3, sysex[5], sysex[6]);
           return 8;
         }
-
-        else if (sysex[3] == 0x0f && sysex[4] == 0x02) // echo on all midi outputs
+        if (sysex[4] == 0x02) // echo on all Matrix Ctrlr MIDI outputs
         {
           MIDI_Rcv_Diagnostics(INTERFACE_SERIAL3, sysex[5], sysex[6]);
           MIDI_Rcv_Diagnostics(INTERFACE_SERIAL1, sysex[5], sysex[6]);
@@ -1331,10 +1472,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           MIDI_Rcv_Diagnostics(INTERFACE_SERIAL5, sysex[5], sysex[6]);
           return 8;
         }
-        // other messages below
-        // etc ...
-        else
-          return sysex[4];
+        return sysex[4];
         break;
 
       default:
@@ -1365,7 +1503,7 @@ void enableMidiCallbacks(void)
   MIDI3.setHandleProgramChange(HandleProgramChange);
   MIDI3.setHandleAfterTouchChannel(ZoneAfterTouchChannel);
   MIDI3.setHandlePitchBend(ZonePitchBend);
-  MIDI3.setHandleSystemExclusive(HandleSystemExclusive);
+  MIDI3.setHandleSystemExclusive(HandleSysEx_CoreIn);
   MIDI3.setHandleClock(HandleClock);
   MIDI3.setHandleStart(HandleStart);
   MIDI3.setHandleContinue(HandleContinue);
@@ -1378,7 +1516,7 @@ void enableMidiCallbacks(void)
   MIDI1.setHandleProgramChange(HandleProgramChange);
   MIDI1.setHandleAfterTouchChannel(ZoneAfterTouchChannel);
   MIDI1.setHandlePitchBend(ZonePitchBend);
-  MIDI1.setHandleSystemExclusive(HandleSystemExclusive);
+  MIDI1.setHandleSystemExclusive(HandleSysEx_MatrixA_In);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////
@@ -1406,5 +1544,5 @@ void disableMidiCallbacks(void)
   MIDI1.disconnectCallbackFromType(midi::ProgramChange);
   MIDI1.disconnectCallbackFromType(midi::AfterTouchChannel);
   MIDI1.disconnectCallbackFromType(midi::PitchBend);
-  //MIDI1.disconnectCallbackFromType(midi::SystemExclusive);
+  MIDI1.disconnectCallbackFromType(midi::SystemExclusive);
 }
