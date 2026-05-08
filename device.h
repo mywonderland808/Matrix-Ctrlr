@@ -48,6 +48,10 @@ extern void Device_Init(unsigned char device);
 extern void Router(unsigned char evnt0, unsigned char evnt1, unsigned char evnt2);
 extern void Router_Arp(unsigned char evnt0, unsigned char evnt1, unsigned char evnt2);
 
+/** Matrix MIDI UART (`INTERFACE_SERIAL*`) that drives this device (not Core). */
+extern unsigned char Device_MatrixUart(unsigned char matrix_device);
+extern bool Device_MatrixIs6(unsigned char matrix_device);
+
 //extern matrix_model_t matrix_model;
 
 #endif

@@ -3,6 +3,7 @@
 #include "softpanel.h"
 #include "ui_patch.h"
 #include "device.h"
+#include "Midi.h"
 #include "define.h"
 #include "arp.h"
 #include "seq.h"
@@ -634,6 +635,28 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
 /////////////////////////////////////////////////////////////////////////
 //  CC router handler
 ////////////////////////////////////////////////////////////////////////
+static unsigned char routerBankSelectMsb[4] = {255, 255, 255, 255};
+
+static unsigned char Router_UpdateBankSelect(unsigned char matrixDeviceForBankSelect, unsigned char controlNumber, unsigned char value)
+{
+  if (matrixDeviceForBankSelect > MATRIX_DEVICE_D || value > uBANK_MAX)
+    return 0;
+
+  unsigned char bankSelectDeviceIndex = matrixDeviceForBankSelect - MATRIX_DEVICE_A;
+  unsigned char selectedBank = value;
+  if (controlNumber == 0)
+  {
+    routerBankSelectMsb[bankSelectDeviceIndex] = value;
+  }
+  else if (routerBankSelectMsb[bankSelectDeviceIndex] != 255 && routerBankSelectMsb[bankSelectDeviceIndex] != 0)
+  {
+    selectedBank = routerBankSelectMsb[bankSelectDeviceIndex];
+  }
+
+  uBank[matrixDeviceForBankSelect] = selectedBank;
+  return 1;
+}
+
 void HandleControlChange(byte channel, byte controlNumber, byte value)
 {
   MIDI_Incoming = true;
@@ -665,17 +688,22 @@ void HandleControlChange(byte channel, byte controlNumber, byte value)
     switch (controlNumber)
     {
       case 0:           // bank select
-      case 31:          // bank change
-        if (value < 10) // limits to 9 banks
+      case 32:          // bank select LSB
+      {
+        unsigned char bankDevIdx = (unsigned char)(channel - MIDI_CHANNEL);
+        if (bankDevIdx < 4)
         {
-          uBank[device] = value;
-          SoftPanel.Mode = Patch;
-          if (!UI_TempMessageActive())
-            SoftPanel_DisplayHandler();
-          return;
-          // then handleProgramchange() will do the rest
+          unsigned char matrixDeviceForBankCc = MATRIX_DEVICE_A + bankDevIdx;
+          if (Router_UpdateBankSelect(matrixDeviceForBankCc, controlNumber, value))
+          {
+            SoftPanel.Mode = Patch;
+            if (!UI_TempMessageActive())
+              SoftPanel_DisplayHandler();
+            return;
+          }
         }
         break;
+      }
 
       // manage Sustain (pedal 2) when arp is running to (de)activate arpHold (15 MARS 2021)
       // MIDI CC 64 Damper Pedal /Sustain Pedal On/Off switch that controls sustain. (See also Sostenuto CC 66)
@@ -791,8 +819,9 @@ void HandleControlChange(byte channel, byte controlNumber, byte value)
           UpdateDinStates();
         }
         else
-        { // echo (optional)
-          if (localControl)
+        {
+          /* Core DIN mirror for DAW/controller apps (orthogonal to Matrix localControl / XCC). */
+          if (coreMirrorFlags & CORE_MIRROR_INCOMING_CC)
             MIDI3.sendControlChange(controlNumber, value, channel);
         }
         // legacy code :
@@ -833,12 +862,10 @@ void HandleProgramChange(byte channel, byte program)
   if ((channel >= MIDI_CHANNEL) && (channel <= MIDI_CHANNEL + 3) && (program < 100))
   {
     unsigned char deviceIndex = channel - MIDI_CHANNEL;
-    //if you want to display stuff received :
-    // // device = channel + 0x09; /// not correct P.M M1000 bug 26.2.17
     device = MATRIX_DEVICE_A + deviceIndex;
     uPatch[device] = program;
     Show_Selected_Device(device);
-    //INTERFACE_SERIAL = channel;
+    unsigned char mxUart = Device_MatrixUart(device);
 
 #if DEBUG_midi
     Serial.print(F("channel = "));
@@ -852,53 +879,57 @@ void HandleProgramChange(byte channel, byte program)
     Serial.print(F("uPatch[device] = "));
     Serial.println(uPatch[device], DEC);
 #endif
-    // Read_Patch_From_BS(channel + MATRIX_DEVICE_A - MIDI_CHANNEL, uBank[channel + MATRIX_DEVICE_A - MIDI_CHANNEL], uPatch[channel + MATRIX_DEVICE_A - MIDI_CHANNEL]);
 
-    switch (device)
+    if (localControl)
     {
+      /* LOC ON: Ctrlr BS snapshot + SysEx snapshot to Matrix (legacy DAW/Library authority). */
+      switch (device)
+      {
       case MATRIX_DEVICE_A:
         ARP_GLOBAL_INIT(device);
-        Reset_UI_ARP();                                            // stop arp parameters
-        Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-        UpdateDinStates();                                         // update LEDs
-        SendEditBuffer(device, INTERFACE_SERIAL1);
-        MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL1, UnisonDetune[device]); // send Unison detune value
-        ArpParameters_Load(device);                                      // load arp parameters
+        Reset_UI_ARP();
+        Read_Patch_From_BS(device, uBank[device], uPatch[device]);
+        UpdateDinStates();
+        SendEditBuffer(device, mxUart);
+        MIDI_Send_UNISONDETUNE(mxUart, UnisonDetune[device]);
+        ArpParameters_Load(device);
         break;
 
       case MATRIX_DEVICE_B:
-        Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-        UpdateDinStates();                                         // update LEDs
-        SendEditBuffer(device, INTERFACE_SERIAL2);
-        MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL2, UnisonDetune[device]); // send Unison detune value
-        break;
-
       case MATRIX_DEVICE_C:
-        Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-        UpdateDinStates();                                         // update LEDs
-        SendEditBuffer(device, INTERFACE_SERIAL4);
-        MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL4, UnisonDetune[device]); // send Unison detune value
-        break;
-
       case MATRIX_DEVICE_D:
-        Read_Patch_From_BS(device, uBank[device], uPatch[device]); // read into BS
-        UpdateDinStates();                                         // update LEDs
-        SendEditBuffer(device, INTERFACE_SERIAL5);
-        MIDI_Send_UNISONDETUNE(INTERFACE_SERIAL5, UnisonDetune[device]); // send Unison detune value
+        Read_Patch_From_BS(device, uBank[device], uPatch[device]);
+        UpdateDinStates();
+        SendEditBuffer(device, mxUart);
+        MIDI_Send_UNISONDETUNE(mxUart, UnisonDetune[device]);
         break;
+      }
+    }
+    else
+    {
+      /* LOC OFF: MIDI bank/program to Matrix UART, then GET to align Ctrlr RAM + naming. */
+      if (device == MATRIX_DEVICE_A)
+      {
+        ARP_GLOBAL_INIT(device);
+        Reset_UI_ARP();
+      }
+      UpdateDinStates();
+      if (!Device_MatrixIs6(device))
+        MIDI_SetBank(mxUart, uBank[device]);
+      MIDI_SendPatchProgram(mxUart, program);
+      UI_Patch_InvalidateRamSlotSync(device);
+      MIDI_RequestCurrentEditBuffer(device, mxUart);
+      if (device == MATRIX_DEVICE_A)
+        ArpParameters_Load(device);
     }
 
     SoftPanel.Mode = Patch;
     if (!UI_TempMessageActive())
       SoftPanel_DisplayHandler();
-    // else delete all above except read patch from BS
     return;
   }
-  else
-  {
-    // not concerned
-    return;
-  }
+
+  return;
 }
 
 /////////////////////////////////////////////////////////////////////////
@@ -1371,6 +1402,9 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
 
           unsigned char rx_z_active = sysex[42] ? 1 : 0;
           unsigned char rx_local_control = sysex[43] ? 1 : 0;
+          unsigned char rx_core_mirror_flags = (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV);
+          if (sysex[45] == CORE_MIRROR_EEPROM_MARKER)
+            rx_core_mirror_flags = sysex[44] & (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV);
 
           // update system cfg parameters in RAM
           MIDI_CHANNEL = rx_midi_channel;
@@ -1400,6 +1434,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           }
           zActive = rx_z_active;
           localControl = rx_local_control;
+          coreMirrorFlags = rx_core_mirror_flags;
 
 #if DEBUG_sysexhandler
           Serial.println(F("SystemCfg msg received "));
@@ -1438,6 +1473,8 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           EEPROM.update(EEPROM_MTHRU_XCC, mThru_XCc);
           ZONE_Save();
           EEPROM.update(EEPROM_LOCAL_CONTROL, localControl);
+          EEPROM.update(EEPROM_CORE_MIRROR, coreMirrorFlags);
+          EEPROM.update(EEPROM_CORE_MIRROR_MARKER, CORE_MIRROR_EEPROM_MARKER);
 
 #if DEBUG_inteeprom
           Serial.print(F("writing SystemCfg, "));

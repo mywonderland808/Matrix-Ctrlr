@@ -249,3 +249,41 @@ void CopyEditBufferOrigToEditBuffer(unsigned char device)
     EditBuffer[device][i] = EditBufferOrig[i];
   //memcpy(EditBuffer[device], EditBufferOrig, 134); // more C langage ;)
 }
+
+unsigned char Device_MatrixUart(unsigned char matrix_device)
+{
+  switch (matrix_device)
+  {
+    case MATRIX_DEVICE_A:
+      return INTERFACE_SERIAL1;
+    case MATRIX_DEVICE_B:
+      return INTERFACE_SERIAL2;
+#if SOFTSERIAL_ENABLED
+    case MATRIX_DEVICE_C:
+      return INTERFACE_SERIAL4;
+    case MATRIX_DEVICE_D:
+      return INTERFACE_SERIAL5;
+#endif
+    default:
+      return INTERFACE_SERIAL1;
+  }
+}
+
+bool Device_MatrixIs6(unsigned char matrix_device)
+{
+  switch (matrix_device)
+  {
+    case MATRIX_DEVICE_A:
+      return matrix_model_A != 0;
+    case MATRIX_DEVICE_B:
+      return matrix_model_B != 0;
+#if SOFTSERIAL_ENABLED
+    case MATRIX_DEVICE_C:
+      return matrix_model_C != 0;
+    case MATRIX_DEVICE_D:
+      return matrix_model_D != 0;
+#endif
+    default:
+      return false;
+  }
+}
