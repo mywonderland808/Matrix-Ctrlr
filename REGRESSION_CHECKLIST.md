@@ -47,21 +47,43 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - Confirm no unintended EEPROM side effects after repeated edit/save cycles.
 
 ## 9) Soft keys, PAGE LED, and INC/DEC
+- **LCD vs keys (hardware):** On the 20-character bottom row of text, KEY1 sits under digit **1**, KEY2 under **6**, KEY3 under **10**, KEY4 under **14**, KEY5 under **18** (1-based column from the left). Firmware: **LCD_SOFTKEY_COL1**..**LCD_SOFTKEY_COL5** in `ui_cfg.h` (0-based: 0, 5, 9, 13, 17); use the **same** columns for row-0 headers and row-1 values so text lines up under each key when refactoring menus.
 - **Hub screens (Cfg configure root, Edit group picker):** five soft-key LEDs off; LCD labels match; PAGE LED off when PAGE does nothing; pressing PAGE does not flash a full LCD clear.
 - **Terminal page:** On the last page of a chain, plain PAGE does nothing and the PAGE LED stays **off**. Hold **SHIFT** and the PAGE LED comes on where **SHIFT+PAGE** is available (page back outside Cfg, or Cfg MISC/DUMP shift shortcuts to FORMAT). Release SHIFT and the LED returns to match plain PAGE only.
 - **PAGE within a section:** Plain PAGE steps forward until the terminal page; **SHIFT+PAGE** steps back (non-Cfg). Use CFG / EDIT / PATCH / ARP to leave a mode.
-- **INC/DEC vs encoder:** On Patch page 1 and Edit page 2/3, +/- act as one encoder step (same code path as the knob). On Filter/Osc/Env/Kbd/Matrix edit pages, +/- nudge the **armed** column like the encoder. Arp **SEQ** page (page 2): +/- remain dedicated to record/play step (not encoder mirror). Cfg **MIDI zone** page (22): +/- change zone only (not mirror). No crash or spurious mode change on pages where +/- is inert.
+- **INC/DEC vs encoder:** On Patch page 1 and Edit page 2/3, +/- act as one encoder step (same code path as the knob). On Filter/Osc/Env/Kbd/Matrix edit pages, +/- nudge the **armed** column like the encoder. Arp **SEQ** page (page 2): +/- remain dedicated to record/play step (not encoder mirror). Cfg **MID → CLK/ZONE** (page before pedal CC): +/- step **SYSCLK** wrapping (same as KEY1 stepping). Cfg **MIDI zone** page (22): +/- change zone only (not SYSCLK). No crash or spurious mode change on pages where +/- is inert.
 - **ARMED KEY LED:** After arming a range column (KEY press), the matching KEY1..5 LED stays lit until the mode/page **actually** changes, another KEY replaces focus, or external patch/buffer load clears overlays. No-op PAGE on the last page and no-op SHIFT+PAGE on the first page must **not** clear the arm LED.
 - **Remote patch / sysex:** After a full EditBuffer replace (e.g. single patch receive, bank slot receive, EditBuffer sysex, or `Read_Patch_From_BS`), KEY arm/activity overlays clear; soft panel refresh flag requests LCD sync.
 - **Non-functional KEY:** On a page where a KEY has no action, its LED must not show momentary activity on press.
 - **Shift+PAGE:** Outside Cfg, moves back one soft page; in Cfg MISC/DUMP, Shift+PAGE still reaches hidden FORMAT when applicable.
 
-## 10) External EEPROM format and soft-serial bank/program
+## 10) Local control, Core mirror, boot RAM load, incoming bank/PC
+### Semantics (three separate policies)
+- **`localControl` (CFG → MID, KEY2 → column LOC):** Gates **menu / Patch soft-UI** pushes to the **Matrix DIN port** (SND/SBUF/RST/Inc-Dec bank+program via `UI_Patch_SendSelectedToMatrix`), not live-panel pots. It does **not** gate **Core OUT** mirroring.
+- **Core mirror (`EEPROM_CORE_MIRROR`, CFG MID → KEY4 KEY5 → columns ECC / P2D):**
+  - **`ECC` (KEY4):** `CORE_MIRROR_INCOMING_CC` — echo **inbound** CC on device channels toward **Core OUT** when the message is **not** handled by the `mThru_XCc` (CC→SysEx) path.
+  - **`P2D` (KEY5):** `CORE_MIRROR_PATCH_NAV` — **P**rogram/**p**atch navigation mirror: Patch page **INC/DEC / encoder** or related UI sends bank+program (`MIDI_SendPatchNumber`) on Core OUT when enabled.
+- **`mThru_XCc`:** Incoming CC→voice SysEx translator + RAM update; **orthogonal** to the two mirror bits (see checklist notes when both apply).
+
+### Regression steps
+- **Boot:** After power cycle, Matrix sound must **not** auto-receive a full **SendEditBuffer** from the recalled library slot; Ctrlr **RAM + LCD** should reflect the last BS slot. Sync hardware with **SND** or from the DAW.
+- **Incoming Program Change (Core IN), `localControl` ON:** BS load + `SendEditBuffer` to the **Matrix port** for the message’s channel/device; bank must follow **per-channel** Bank Select (CC0/CC32) into `uBank[device]`, not the panel’s selected device only.
+- **Incoming Program Change, `localControl` OFF:** Matrix receives **MIDI Bank + Program Change** on the matching UART, then a **GET current edit buffer** SysEx is issued; Ctrlr RAM/name update when the dump returns. Watch for **short display mismatch** until SysEx completes.
+- **Bank Select on Core IN:** Send CC0/CC32 on each device channel (`MIDI_CHANNEL` … `+3`) and confirm **`uBank`** for **that** device updates (not only the currently selected Matrix in the UI).
+- **CFG MID chain (PAGE steps forward; SHIFT+PAGE back):** **KEY1** on the first screen arms **base MIDI channel** for the encoder; `EEPROM_MIDI_CHANNEL` updates when advancing **PAGE** to the clock/split screen, tapping **CFG** to return to the CFG hub, or leaving **CFG** for Patch/Edit/Arp via a mode key. **KEY2–KEY5** (local **LOC**, mirrors **ECC** / **P2D**, `mThru_XCc` **XCC**) still **EEPROM** immediately. **Clock / split (MID page 2):** row **CLK** / **SPL** at **LCD_SOFTKEY_COL1** / **COL2**; row 1 clock tag at **COL1**, split **Y**/**N** at **COL2**; `systmClock` persists on **PAGE** forward / **Shift+PAGE** back / hub / exit; **split** (`zActive`) saves on toggle. **Pedal/lever (MID page 3):** row **P1 P2 L1 L2 EN**, CC# on **COL1**..**COL4**, **Y**/**N** on **COL5**. Encoder CC# rows flush with **PAGE**, **Shift+PAGE**, **CFG** hub, or leaving CFG; **KEY5** enable calls **STORE_GlobalParameters** immediately. **Zone (MID page 4):** row **Lo Hi rC tC Tr**; zone letter **A**–**D** at column 19 row 0; **ZONE_Save** on **Shift+PAGE** to the pedal CC screen, **CFG** hub, or leaving CFG. **MID page 1:** **CH**..**XCC** labeled on the same grid; no step counter.
+- **CFG → VIB:** **STORE_GlobalParameters** when **PAGE** 1→2, **Shift+PAGE** 2→1, **CFG** hub from VIB, or leaving CFG for another mode from VIB p1 or p2.
+- **CFG MISC:** Row **Bld** / **Enc** on **LCD_SOFTKEY_COL1** / **COL2** (same stacking as MID chain). **K1** arms blend and steps 1..9; **INC/DEC** and encoder (when K1 armed) adjust `filter_ratio` (`EEPROM_FILTER_RATIO`). **K2** toggles encoder direction **NOR**/**INV** (`encoder_inverted`, `EEPROM_ENCODER_INVERTED`). Hidden FORMAT menu no longer changes encoder; use MISC.
+- **DAW feedback:** If Core OUT is wired back to Core IN, mirrored traffic can **loop**; use host filtering or separate virtual ports if needed.
+
+### Optional / deferred
+- Full audit: every **non–live-panel** `SendEditBuffer` / bank dump from soft UI behind a single helper (`SoftUiMatrixOutputAllowed`) — not required for this release; document any new call sites when adding features.
+
+## 11) External EEPROM format and soft-serial bank/program
 - Run a **full external EEPROM format** from CFG when applicable; confirm completion. The format loop calls `writePage` per 64-byte page across all 4 × 24LC512 chips (4 × 512 KB = 2 MB total, ~32 000 pages). Each `writePage` blocks on an I2C ACK-poll; expect **several minutes** for a full format. The main loop is blocked for this entire duration: MIDI clock ticks will be missed and the display will not update until the format completes. Verify the LCD shows a progress indicator and that the device does not appear hung.
 - From a DAW, send **Bank Select MSB (CC0)** + **PC** on ports **MIDI4/MIDI5** (devices C/D) and confirm the Matrix selects the intended bank/program on the correct channel offset (`MIDI_CHANNEL+2` / `+3`).
 - **Patch SysEx paths:** Request **single patch** (store-to-slot behavior) vs **edit buffer** (transient RAM merge); verify BS/library is updated only when the UX implies a save, not on a plain edit-buffer fetch.
 
-## 11) Temporary LCD message lock
+## 12) Temporary LCD message lock
 - **Save/store confirmations stay readable:** Trigger temporary messages (Patch page 1 SAV, StoreEditBuffer-related store text, CFG format actions) and verify the text remains visible for the full temporary-message hold interval.
 - **No immediate repaint overwrite:** While a temporary message is active, verify DIN/ENC-driven redraw paths do not immediately repaint the normal page (including soft-button handling, device select, bank/program MIDI routing updates, patch scroll poll, and ARP BPM poll).
 - **Menu transition exception works:** While a temporary message is active, pressing a real menu key (`PATCH`, `EDIT`, `ARP`, `CFG`) must still switch mode/page immediately and must not revert to the previous mode/page when the hold timeout expires.
