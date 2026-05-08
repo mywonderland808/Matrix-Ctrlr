@@ -10,14 +10,15 @@
 
 #define SOFT_PAGE11 11
 #define SOFT_PAGE12 12
-#define SOFT_PAGE13 13
 #define SOFT_PAGE21 21
 #define SOFT_PAGE22 22
 #define SOFT_PAGE23 23
+#define SOFT_PAGE24 24
 #define SOFT_PAGE31 31
 #define SOFT_PAGE32 32
 #define SOFT_PAGE41 41
 #define SOFT_PAGE42 42
+#define SOFT_PAGE50 50  /* system hub (FORMAT entry); keep with 51+ advanced pages */
 #define SOFT_PAGE51 51
 #define SOFT_PAGE52 52
 #define SOFTPANEL_PIN_NONE 255

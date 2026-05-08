@@ -10,7 +10,7 @@
 #define ZONEC 2
 #define ZONED 3
 
-// of 5 parameters : receipt channel, lower limit, transpose, higher limit, transmit channel
+// Per-zone row: Z_RCH inbound MIDI ch, Z_LOW/Z_HIGH note window, Z_TRANSPOSE octave index (mid=5), Z_TCH outbound ch (LCD: Lo,Hi,rC,tC,Tr).
 #define Z_RCH 0
 #define Z_LOW 1
 #define Z_TRANSPOSE 2

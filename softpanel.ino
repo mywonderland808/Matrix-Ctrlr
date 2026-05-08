@@ -7,6 +7,7 @@
 #include "memo.h"
 #include "EEPROM.h"
 #include "ui_softkey_semantics.h"
+#include "ui_cfg.h"
 
 extern bool RefreshSoftPanel;
 
@@ -128,8 +129,20 @@ void SoftPanel_DisplayHandler()
   }
   if (SoftPanel.IsNewPage)
     clear_softkey_overlay_leds();
+  /* Dropping Edit1..5 on every LCD refresh breaks CFG: hub KEY* jumps (page change) still use the
+     same DIN as SOFT_EDIT_1..5, and scan_edit_buttons latched Edit* before this runs. Preserve the
+     arm when the key column is encoder-eligible on the *new* page; PAGE / non-row pins still clear. */
   if (transitioned_mode_or_page)
-    SoftPanel.EditButton = Edit0;
+  {
+    if (SoftPanel.Mode != Cfg)
+      SoftPanel.EditButton = Edit0;
+    else
+    {
+      unsigned char nav_pin = SoftPanel.Button;
+      if (!DIN_IsSoftKeyRowPin(nav_pin) || !SoftPanel_EncoderArmPinAllowed(nav_pin))
+        SoftPanel.EditButton = Edit0;
+    }
+  }
   /* Edit patch-name page uses lcd.blink(); turn off elsewhere to avoid a blinking block cursor. */
   if (!(SoftPanel.Mode == Edit && SoftPanel.Page == SOFT_PAGE2))
     lcd.noBlink();
@@ -230,8 +243,16 @@ void SoftPanel_Handler(unsigned char pin, signed char encval)
 
   /* SOFT_EDIT_1..5 share DIN values with submenu keys; capture hub before getpanelmode(). */
   unsigned char was_edit_hub = (unsigned char)(SoftPanel.Mode == Edit && SoftPanel.Page == SOFT_PAGE1);
+  enum PanelMode_t mode_before_panel = SoftPanel.Mode;
+  unsigned char page_before_panel = SoftPanel.Page;
+
+  if (SoftPanel.Mode == Cfg && SoftPanel.Button == DIN_CFG)
+    UI_Cfg_FlushOnExitCfg(SoftPanel.Page);
 
   SoftPanel.Mode = getpanelmode();
+
+  if (mode_before_panel == Cfg && SoftPanel.Mode != Cfg)
+    UI_Cfg_FlushOnExitCfg(page_before_panel);
 
   if (SoftPanel.SuppressOneSoftButton != 255 && SoftPanel.Button == SoftPanel.SuppressOneSoftButton)
     SoftPanel.Button = 255;
@@ -312,7 +333,9 @@ void SoftPanel_Handler(unsigned char pin, signed char encval)
         && edit_button_matches_key_pin(key_pin, SoftPanel.EditButton))
       SoftPanel_AckSoftKeyActivity();
 
-    if (ack_from_handlers && key_pin != 255 && DIN_IsSoftKeyRowPin(key_pin))
+    /* Keep Edit1..5 after encoder-column arms in CFG; clearing here broke CH/P1/../VIB arm → encoder/+/- . */
+    if (ack_from_handlers && key_pin != 255 && DIN_IsSoftKeyRowPin(key_pin)
+        && !(SoftPanel.Mode == Cfg && SoftPanel_EncoderArmPinAllowed(key_pin)))
       SoftPanel.EditButton = Edit0;
   }
 
@@ -400,8 +423,9 @@ static unsigned char cfg_plain_page_advances(void)
   {
     case SOFT_PAGE1:    /* hub -> advanced / hidden index */
     case SOFT_PAGE11:   /* VIB -> page 12 */
-    case SOFT_PAGE2:    /* MID -> page 21 */
-    case SOFT_PAGE21:   /* MID -> page 22 */
+    case SOFT_PAGE2:    /* MID routing hub -> CLK / split */
+    case SOFT_PAGE24:   /* CLK / split -> pedal & lever CC# */
+    case SOFT_PAGE21:   /* global CC# -> keyboard zones */
     case SOFT_PAGE51:   /* FORMAT -> return to hub secrets */
       return 1;
     default:
@@ -415,9 +439,10 @@ static unsigned char cfg_shift_page_can_go_back(void)
   switch (SoftPanel.Page)
   {
     case SOFT_PAGE12:   /* -> VIB p1 */
-    case SOFT_PAGE21:   /* -> MID p1 */
-    case SOFT_PAGE22:   /* -> MID p2 */
-    case SOFT_PAGE13:   /* advanced hub -> main hub */
+    case SOFT_PAGE24:   /* back to MID CH/LOC/… hub */
+    case SOFT_PAGE21:   /* back to CLK / split */
+    case SOFT_PAGE22:   /* back to CC# page */
+    case SOFT_PAGE50:   /* system / format entry; KEY1 -> SOFT_PAGE51 */
       return 1;
     default:
       return 0;

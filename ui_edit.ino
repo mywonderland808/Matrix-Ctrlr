@@ -32,9 +32,9 @@ static unsigned char edit_p3_store_bank_max(void)
 
 static void edit_p3_clamp_store_target(void)
 {
-  unsigned char mx = edit_p3_store_bank_max();
-  if (banksaved > mx)
-    banksaved = mx;
+  unsigned char maximumStoreBankIndex = edit_p3_store_bank_max();
+  if (banksaved > maximumStoreBankIndex)
+    banksaved = maximumStoreBankIndex;
   if (programsaved > 99)
     programsaved = 99;
 }

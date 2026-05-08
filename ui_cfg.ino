@@ -8,11 +8,12 @@
 #include "ui_matrix.h"
 #include "device.h"
 #include "define.h"
+#include "ui_cfg.h"
 #include "ui_filter.h"
 #include "oner.h"
 #include <uClock.h>
 
-////////// Vibrato waveform /////////////////////////////////////////////////////////
+/* PROGMEM labels for vibrato LFO wave (VIB page, row 1). */
 const char VIB_Waves_Name0[] PROGMEM = {"TRI"};
 const char VIB_Waves_Name1[] PROGMEM = {"USW"};
 const char VIB_Waves_Name2[] PROGMEM = {"DSW"};
@@ -20,8 +21,7 @@ const char VIB_Waves_Name3[] PROGMEM = {"SQR"};
 const char VIB_Waves_Name4[] PROGMEM = {"RAN"};
 const char VIB_Waves_Name5[] PROGMEM = {"NOI"};
 
-const char * const VIB_Waves_Name[] PROGMEM  = // https://github.com/arduino/Arduino/wiki/1.6-Frequently-Asked-Questions  And, yes, it's really tricky even for experts!
-{
+const char * const VIB_Waves_Name[] PROGMEM = {
   VIB_Waves_Name0,
   VIB_Waves_Name1,
   VIB_Waves_Name2,
@@ -30,93 +30,171 @@ const char * const VIB_Waves_Name[] PROGMEM  = // https://github.com/arduino/Ard
   VIB_Waves_Name5
 };
 
-////////// Vibrato Speed modulated by /////////////////////////////////////////////////////////
+/* PROGMEM: speed modulation source options. */
 const char VIB_Speed_By0[] PROGMEM = {"OFF"};
 const char VIB_Speed_By1[] PROGMEM = {"Lv2"};
 const char VIB_Speed_By2[] PROGMEM = {"Pd1"};
 
-const char * const VIB_Speed_By[] PROGMEM  = // https://github.com/arduino/Arduino/wiki/1.6-Frequently-Asked-Questions  And, yes, it's really tricky even for experts!
-{
+const char * const VIB_Speed_By[] PROGMEM = {
   VIB_Speed_By0,
   VIB_Speed_By1,
   VIB_Speed_By2
 };
 
-////////// Vibrato Amplitude modulated by /////////////////////////////////////////////////////////
+/* PROGMEM: amplitude modulation source options. */
 const char VIB_Amp_By0[] PROGMEM = {"OFF"};
 const char VIB_Amp_By1[] PROGMEM = {"Lv2"};
 const char VIB_Amp_By2[] PROGMEM = {"Pd1"};
 
-const char * const VIB_Amp_By[] PROGMEM  = // https://github.com/arduino/Arduino/wiki/1.6-Frequently-Asked-Questions  And, yes, it's really tricky even for experts!
-{
+const char * const VIB_Amp_By[] PROGMEM = {
   VIB_Amp_By0,
   VIB_Amp_By1,
   VIB_Amp_By2
 };
 
+/* CFG: Patch + Edit LEDs off, CFG on. Leaves ARP and soft-key row untouched so armed-column LEDs can persist. */
+static void cfg_leds_patch_edit_cfg_on_only(void)
+{
+  DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);
+  DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);
+  DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
+}
+
+/* Clears soft-key LED row; optionally turns ARP mode LED off (e.g. DEV/DUMP leaves Patch visible). */
+static void cfg_prepare_cfg_display(unsigned char zero_arp_side_led)
+{
+  cfg_leds_patch_edit_cfg_on_only();
+  if (zero_arp_side_led)
+    DOUT_PinSet0(DIN_ConfigMap[DIN_ARP].dout_pin);
+  DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
+}
+
+static void cfg_lcd_blank_row(unsigned char row)
+{
+  lcd.setCursor(0, row);
+  lcd.print(F("                    "));
+}
+
+static void cfg_filter_ratio_wrap_and_store(int value)
+{
+  while (value < 1)
+    value += 9;
+  while (value > 9)
+    value -= 9;
+  filter_ratio = (unsigned char)value;
+  EEPROM.update(EEPROM_FILTER_RATIO, filter_ratio);
+}
+
+static void cfg_systm_clock_advance(void)
+{
+  ++systmClock;
+  if (systmClock > MTRGCLK)
+    systmClock = INTCLK;
+}
+
+static void cfg_systm_clock_retreat(void)
+{
+  if (systmClock == INTCLK)
+    systmClock = MTRGCLK;
+  else
+    --systmClock;
+}
+
+static void cfg_persist_systm_clock(void)
+{
+  EEPROM.update(EEPROM_SYS_CLK, systmClock);
+}
+
+static void cfg_core_mirror_toggle(unsigned char single_bit_mask)
+{
+  coreMirrorFlags ^= single_bit_mask;
+  coreMirrorFlags &= (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV);
+  EEPROM.update(EEPROM_CORE_MIRROR, coreMirrorFlags);
+}
+
+void UI_Cfg_FlushOnExitCfg(unsigned char page)
+{
+  switch (page)
+  {
+    case SOFT_PAGE2:
+      EEPROM.update(EEPROM_MIDI_CHANNEL, MIDI_CHANNEL);
+      break;
+    case SOFT_PAGE24:
+      EEPROM.update(EEPROM_SYS_CLK, systmClock);
+      break;
+    case SOFT_PAGE21:
+      STORE_GlobalParameters();
+      break;
+    case SOFT_PAGE22:
+      ZONE_Save();
+      break;
+    case SOFT_PAGE11:
+    case SOFT_PAGE12:
+      STORE_GlobalParameters();
+      break;
+    default:
+      break;
+  }
+}
+
 /////////////////////////////////////////////////////////////////////////////
-//  Display Cfg pages,
-// page 1
-// page 2
-// page 3
-// page 4
-/////////////////////////////////////////////////////////////////////////////
+// CFG LCD layout (20×2): five soft keys; columns 1, 6, 10, 14, 18 (LCD_SOFTKEY_COL1..5).
+// Row-0 headers use the same columns as row-1 values.
+//
+// MID sub-chain: SOFT_PAGE2 → 24 → 21 → 22 (persist via UI_Cfg_FlushOnExitCfg where applicable).
+//   SOFT_PAGE2: CH = base MIDI channel 1..16 (MIDI_CHANNEL, EEPROM_MIDI_CHANNEL). KEY1 arms encoder / INC / DEC.
+//     LOC = localControl: Matrix-facing UI from Ctrlr keys/pots (EEPROM_LOCAL_CONTROL).
+//     ECC = mirror incoming CC to Core OUT (CORE_MIRROR_INCOMING_CC, EEPROM_CORE_MIRROR).
+//     P2D = bank/program UI mirror to Core OUT (CORE_MIRROR_PATCH_NAV, same EEPROM byte).
+//     XCC = mThru_XCc: inbound CC → voice SysEx translator + RAM (EEPROM_MTHRU_XCC). Row1 * = on.
+//   SOFT_PAGE24: CLK = systmClock source (EEPROM_SYS_CLK): INT, Mid (MIDI F8), s24, Trg, mTg; Sys if EEPROM == SYSCLK (define.h; not advanced by KEY1 wrap).
+//     ZOn = zActive: keyboard zone split/routing (EEPROM_Z_ACTIVE). Row1 Y/N.
+//   SOFT_PAGE21: P1/P2 pedal CC# (GlobalParameters[17],[18]); L1/L2 lever CC# ([19],[20]); MCT = GP[13] Matrix MIDI controllers on/off.
+//   SOFT_PAGE22: Zone A–D (ui_Zone, column 19). Lo/Hi keys (ZONE[][Z_LOW], Z_HIGH); rC/tC receive/transmit MIDI channel; Tr = Z_TRANSPOSE (LCD shows ±5 around middle; oner.h).
+//   SOFT_PAGE3 (MISC): AdF = ADC blend filter_ratio 1..9 (EEPROM_FILTER_RATIO); Enc = encoder invert NOR/INV (EEPROM_ENCODER_INVERTED).
+///////////////////////////////////////////////////////////////////////////
+
+/* Refresh CFG mode LCD (and LED preset) for current SoftPanel.Page. */
 void UI_Display_Cfg()
 {
   switch (SoftPanel.Page)
   {
     case SOFT_PAGE1:
-      /*
-        Cfg PAGE 1
-        []  []   [ ]  []  []
-        01234567890123456789
-      */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
+      /* Columns K1..K5 match LCD_SOFTKEY_COL1..5 (1, 6, 10, 14, 18). */
+      cfg_prepare_cfg_display(0);
 
-      if (SoftPanel.IsNewPage)
-      {
-        LCD_Clear();
-        lcd.setCursor(0, 0); //1st line
-        lcd.print(F("CONFIGURE:          "));
-        lcd.setCursor(0, 1);
-        lcd.print(F("VIB MID MISC GRP DMP"));
-      }
-      break;
-
-    case SOFT_PAGE13:
-      /* Second CONFIGURE hub page: FORMAT EEPROM (via soft key 1). */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);
-      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
       if (SoftPanel.IsNewPage)
       {
         LCD_Clear();
         lcd.setCursor(0, 0);
-        lcd.print(F("EXPERT PAGE:        "));
+        lcd.print(F("CONFIGURE:          "));
         lcd.setCursor(0, 1);
-        lcd.print(F("Press KEY1 to cont."));
+        lcd.print(F("VIB MID MISC DEV DMP"));
+      }
+      break;
+
+    case SOFT_PAGE50:
+      /* CFG PAGE from CONFIGURE home: KEY1 opens FORMAT UI (SOFT_PAGE51); erase there. */
+      cfg_prepare_cfg_display(0);
+      if (SoftPanel.IsNewPage)
+      {
+        LCD_Clear();
+        lcd.setCursor(0, 0);
+        lcd.print(F("SYSTEM              "));
+        lcd.setCursor(0, 1);
+        lcd.print(F("KEY1: Format menu   "));
       }
       break;
 
     case SOFT_PAGE11:
-      /*
-        Cfg PAGE 1
-        []  []   [ ]  []  []
-        01234567890123456789
-      */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      //      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 1);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
+      /* Row1: speed, speed mod src, amount, wave, GLOBAL (Gbl); KEY arms column encoder route. */
+      cfg_leds_patch_edit_cfg_on_only();
+      /* Keypanel not cleared here so VIB armed-column LEDs from the handler stay visible. */
 
       if (SoftPanel.IsNewPage)
       {
         LCD_Clear();
-        lcd.setCursor(0, 0); // 1st line
+        lcd.setCursor(0, 0);
         lcd.print(F("SPD MOD AMNT WAV GBL"));
       }
       lcd.setCursor(1, 1);
@@ -134,18 +212,13 @@ void UI_Display_Cfg()
       break;
 
     case SOFT_PAGE12:
-      /*
-        Cfg PAGE 1
-        []  []   [ ]  []  []
-        01234567890123456789
-      */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      //      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 1);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
+      /* Second VIB row: amplitude path; BND column = GlobalParameters[164] (range clamp 0–24 in handler). */
+      cfg_leds_patch_edit_cfg_on_only();
+      /* Keypanel not cleared here so VIB armed-column LEDs from the handler stay visible. */
+
       if (SoftPanel.IsNewPage) {
         LCD_Clear();
-        lcd.setCursor(0, 0); // 1st line
+        lcd.setCursor(0, 0);
         lcd.print(F("AMP MOD AMNT BND GBL"));
       }
       lcd.setCursor(1, 1);
@@ -156,354 +229,277 @@ void UI_Display_Cfg()
       lcd.setCursor(9, 1);
       LCD_PrintBCD2(GlobalParameters[7]);
       lcd.setCursor(14, 1);
-      LCD_PrintBCD2(GlobalParameters[164]); // bend range 12 demi ton
+      LCD_PrintBCD2(GlobalParameters[164]);
       lcd.setCursor(17, 1);
       lcd.print(F("Snd"));
 
       break;
 
     case SOFT_PAGE2:
-      /*
-        CFG PAGE 2 (MID)
-        []  []   [ ]  []  []
-        12345678901234567890
-        CH    A   B   C   D
-        00    0   0   1   0
-      */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
+      /* MID hub 1/4: CH, LOC, XCC / ECC / P2D. Row0/1 same columns. */
+      cfg_prepare_cfg_display(0);
 
       if (SoftPanel.IsNewPage)
-      {
         LCD_Clear();
-        LCD_CursorSet(0 + LCD_Offset);
-        LCD_PrintCString(F("CH  A:  B:   C:  D: "));
-      }
-      //            lcd.print("CH  MxA MxB  MxC MxD");
-      LCD_CursorSet(64 + LCD_Offset);
-      LCD_PrintBCD2(MIDI_CHANNEL );
+      cfg_lcd_blank_row(0);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+      lcd.print(F("CH"));
+      lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+      lcd.print(F("LOC"));
+      lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+      lcd.print(F("XCC"));
+      lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+      lcd.print(F("ECC"));
+      lcd.setCursor(LCD_SOFTKEY_COL5, 0);
+      lcd.print(F("P2D"));
+      cfg_lcd_blank_row(1);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+      LCD_PrintBCD2(MIDI_CHANNEL);
+      lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+      lcd.print(localControl ? F("Y") : F("N"));
+      lcd.setCursor(LCD_SOFTKEY_COL3, 1);
+      lcd.print(mThru_XCc ? F("*") : F("."));
+      lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+      lcd.print((coreMirrorFlags & CORE_MIRROR_INCOMING_CC) ? F("*") : F("."));
+      lcd.setCursor(LCD_SOFTKEY_COL5, 1);
+      lcd.print((coreMirrorFlags & CORE_MIRROR_PATCH_NAV) ? F("*") : F("."));
+      break;
 
-      // deviceA = 1000 or 6
-      LCD_CursorSet(64 + 4 + LCD_Offset);
-      if (matrix_model_A) {
-        LCD_PrintCString(F("M6 "));
-      } else {
-        LCD_PrintCString(F("M1K"));
+    case SOFT_PAGE24:
+      /* MID 2/4: CLK cycles systmClock; ZOn toggles zActive; INC/DEC also step CLK. */
+      cfg_prepare_cfg_display(0);
+      if (SoftPanel.IsNewPage)
+        LCD_Clear();
+      /* Row0 CLK/ZOn; row1 clock tag + split Y/N under K2. */
+      cfg_lcd_blank_row(0);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+      lcd.print(F("CLK"));
+      lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+      lcd.print(F("ZOn"));
+      cfg_lcd_blank_row(1);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+      /* Tags: INT uClock; Mid UART F8; s24 jack; Trg gate; mTg; Sys EEPROM legacy; ??? = corrupt/unknown. */
+      switch (systmClock)
+      {
+        case INTCLK: lcd.print(F("INT")); break;
+        case MIDCLK: lcd.print(F("Mid")); break;
+        case S24CLK: lcd.print(F("s24")); break;
+        case TRGCLK: lcd.print(F("Trg")); break;
+        case MTRGCLK: lcd.print(F("mTg")); break;
+        case SYSCLK: lcd.print(F("Sys")); break;
+        default: lcd.print(F("???")); break;
       }
-      // device B = 1000 or 6
-      LCD_CursorSet(64 + 8 + LCD_Offset);
-      if (matrix_model_B) {
-        LCD_PrintCString(F("M6 "));
-      } else {
-        LCD_PrintCString(F("M1K"));
-      }
-      // device C = 1000 or 6
-      LCD_CursorSet(64 + 13 + LCD_Offset);
-      if (matrix_model_C) {
-        LCD_PrintCString(F("M6 "));
-      } else {
-        LCD_PrintCString(F("M1K"));
-      }
-      // device D = 1000 or 6
-      LCD_CursorSet(64 + 17 + LCD_Offset);
-      if (matrix_model_D) {
-        LCD_PrintCString(F("M6 "));
-      } else {
-        LCD_PrintCString(F("M1K"));
-      }
-
+      lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+      lcd.print(zActive ? F("Y") : F("N"));
       break;
 
     case SOFT_PAGE21:
-      /*
-        Cfg PAGE 21
-        []  []   [ ]  []  []
-        01234567890123456789
-      */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      //      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 1);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
-      if (SoftPanel.IsNewPage) {
+      /* MID 3/4: P1/P2/L1/L2 CC#, MCT = controllers on (GP[13]); encoder on armed row; KEY5 toggles MCT. */
+      cfg_leds_patch_edit_cfg_on_only();
+      if (SoftPanel.IsNewPage)
         LCD_Clear();
-        lcd.setCursor(0, 0); // 1st line
-        lcd.print(F("Pd1 Pd2  Lv1 Lv2 Ena"));
-      }
-      lcd.setCursor(1, 1);
-      LCD_PrintBCD2(GlobalParameters[17]); // Midi Pedal 1 Controller
-      lcd.setCursor(5, 1);
-      LCD_PrintBCD2(GlobalParameters[18]); // midi Pedal 2 Controller
-      lcd.setCursor(10, 1);
-      LCD_PrintBCD2(GlobalParameters[19]); // midi Lever 1 Controller
-      lcd.setCursor(14, 1);
-      LCD_PrintBCD2(GlobalParameters[20]); // midi Lever 2 Controller
-      lcd.setCursor(17, 1);
-      if (GlobalParameters[13])
-        lcd.print(F(" * "));
-      else
-        lcd.print(F(" . "));
+      cfg_lcd_blank_row(0);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+      lcd.print(F("P1"));
+      lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+      lcd.print(F("P2"));
+      lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+      lcd.print(F("L1"));
+      lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+      lcd.print(F("L2"));
+      lcd.setCursor(LCD_SOFTKEY_COL5, 0);
+      lcd.print(F("MCT"));
+      cfg_lcd_blank_row(1);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+      LCD_PrintBCD2(GlobalParameters[17]);
+      lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+      LCD_PrintBCD2(GlobalParameters[18]);
+      lcd.setCursor(LCD_SOFTKEY_COL3, 1);
+      LCD_PrintBCD2(GlobalParameters[19]);
+      lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+      LCD_PrintBCD2(GlobalParameters[20]);
+      lcd.setCursor(LCD_SOFTKEY_COL5, 1);
+      lcd.print(GlobalParameters[13] ? F("Y") : F("N"));
       break;
 
     case SOFT_PAGE22:
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      //      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 1);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
-      if (SoftPanel.IsNewPage) {
+      cfg_leds_patch_edit_cfg_on_only();
+      if (SoftPanel.IsNewPage)
         LCD_Clear();
-      }
-      // 1st line
-      lcd.setCursor(0, 0); // 1st line
-      switch (ui_Zone)
-      {
-        case 0: lcd.print(F("A:Range  rCH tCH Trp")); break;
-        case 1: lcd.print(F("B:Range  rCH tCH Trp")); break;
-        case 2: lcd.print(F("C:Range  rCH tCH Trp")); break;
-        case 3: lcd.print(F("D:Range  rCH tCH Trp")); break;
-
-      }
-
-      //2nd line
-      lcd.setCursor(0, 1);
+      /* MID 4/4: Lo/Hi keys, rC in ch, tC out ch, Tr octaves; trailing A-D = ui_Zone (see block comment above). */
+      cfg_lcd_blank_row(0);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+      lcd.print(F("Lo"));
+      lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+      lcd.print(F("Hi"));
+      lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+      lcd.print(F("rC"));
+      lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+      lcd.print(F("tC"));
+      lcd.setCursor(LCD_SOFTKEY_COL5, 0);
+      lcd.print(F("Tr"));
+      lcd.setCursor(19, 0);
+      lcd.print((char)((unsigned char)'A' + ui_Zone));
+      cfg_lcd_blank_row(1);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 1);
       lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ZONE[ui_Zone][1]]))));
-
-      lcd.setCursor(4, 1);
+      lcd.setCursor(LCD_SOFTKEY_COL2, 1);
       lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ZONE[ui_Zone][3]]))));
-
-      lcd.setCursor(9, 1);
+      lcd.setCursor(LCD_SOFTKEY_COL3, 1);
       LCD_PrintBCD2(ZONE[ui_Zone][0]);
-
-      lcd.setCursor(13, 1);
+      lcd.setCursor(LCD_SOFTKEY_COL4, 1);
       LCD_PrintBCD2(ZONE[ui_Zone][4]);
-
-      lcd.setCursor(17, 1);
+      lcd.setCursor(LCD_SOFTKEY_COL5, 1);
       LCD_Display7BitSigned(ZONE[ui_Zone][2] - 5);
-
       break;
 
     case SOFT_PAGE3:
-      /*
-        CFG PAGE 3 (MISC)
-        []  []   [ ]  []  []
-        01234567890123456789
+      /* MISC: AdF = pot ADC EMA blend 1..9 (filter_ratio); Enc = encoder direction NOR/INV. */
+      cfg_leds_patch_edit_cfg_on_only();
 
-      */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      //  DOUT_PinSet0(DIN_ConfigMap[DIN_PAGE].dout_pin);    // off
-      //DOUT_PinSet_Keypanel(0, 0, 1, 1, 0, 1);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
-
-      //      lcd.print(F("Cfg page 3"));
-      if (SoftPanel.IsNewPage) {
+      if (SoftPanel.IsNewPage)
         LCD_Clear();
-        lcd.setCursor(0, 0);
-        lcd.print(F("CLK ZON LOC  JTR XCC"));
-      }
-
-      /* Second line: LCD only (no mode / soft-key LED mirroring). */
-      lcd.setCursor(0, 1);
-      switch (systmClock)
-      {
-        case INTCLK:
-          LCD_PrintCString(F("INT"));
-          break;
-
-        case MIDCLK:
-          lcd.print(F("Mid"));
-          break;
-
-        case S24CLK:
-          lcd.print(F("s24"));
-          break;
-
-        case TRGCLK:
-          lcd.print(F("Trg"));
-          break;
-
-        case MTRGCLK:
-          lcd.print(F("mTg"));
-          break;
-
-        case SYSCLK:
-          lcd.print(F("Sys"));
-          break;
-
-        default:
-          lcd.print(F("UKN"));
-          break;
-      }
-
-      lcd.setCursor(4, 1);
-      if (zActive)
-        lcd.print(F(" * "));
-      else
-        lcd.print(F(" . "));
-
-      lcd.setCursor(8, 1);
-      if (localControl)
-        lcd.print(F("on "));
-      else
-        lcd.print(F("off"));
-
-      lcd.setCursor(13, 1);
-      lcd.print(filter_ratio, DEC);
-
-      lcd.setCursor(17, 1);
-      if (mThru_XCc)
-        lcd.print(F(" * "));
-      else
-        lcd.print(F(" . "));
-
+      cfg_lcd_blank_row(0);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+      lcd.print(F("AdF"));
+      lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+      lcd.print(F("Enc"));
+      cfg_lcd_blank_row(1);
+      lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+      LCD_PrintBCD2(filter_ratio);
+      lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+      lcd.print(encoder_inverted ? F("INV") : F("NOR"));
       break;
 
     case SOFT_PAGE4:
-      /*
-        CFG PAGE 3
-        []  []   [ ]  []  []
-        01234567890123456789
+      /* Per-device model (6 vs 1000) on KEY1..4; KEY5 + encoder cycles voice group (not yet in EEPROM — define.h). */
+      cfg_prepare_cfg_display(1);
+      if (SoftPanel.IsNewPage)
+        LCD_Clear();
+      lcd.setCursor(0, 0);
+      lcd.print(F("A"));
+      lcd.setCursor(4, 0);
+      lcd.print(F("B"));
+      lcd.setCursor(8, 0);
+      lcd.print(F("C"));
+      lcd.setCursor(12, 0);
+      lcd.print(F("D"));
+      lcd.setCursor(15, 0);
+      lcd.print(F("Group"));
 
-      */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_ARP].dout_pin);     // ON
-      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
-
-      LCD_Clear();
-      lcd.print(F("CFG : GRouP (page 4)"));
       lcd.setCursor(0, 1);
+      lcd.print(matrix_model_A ? F("6 ") : F("1K"));
+      lcd.setCursor(4, 1);
+      lcd.print(matrix_model_B ? F("6 ") : F("1K"));
+      lcd.setCursor(8, 1);
+      lcd.print(matrix_model_C ? F("6 ") : F("1K"));
+      lcd.setCursor(12, 1);
+      lcd.print(matrix_model_D ? F("6 ") : F("1K"));
+      lcd.setCursor(15, 1);
+      lcd.print(F("     "));
+      lcd.setCursor(15, 1);
       switch (ui_groupMode) {
+        case GROUPNONE:
+          lcd.print(F("Off"));
+          break;
         case GROUPSOLO:
           lcd.print(F("Solo"));
           break;
-
         case GROUPDUO:
-          lcd.print(F("Duo "));
+          lcd.print(F("Duo"));
           break;
-
         case GROUPTRIO:
           lcd.print(F("Trio"));
           break;
-
         case GROUPQUARTET:
           lcd.print(F("Quar"));
           break;
-
         case GROUPDOUBLEDUO:
           lcd.print(F("2Duo"));
           break;
-
         default:
-          lcd.print(F("none"));
+          lcd.print(F("?"));
           break;
-
       }
-      //      lcd.print(ui_groupMode);
       break;
 
-    case SOFT_PAGE5: // Matrix Ctrlr memory Dump
-      /*
-        ARP PAGE 3
-        []  []   [ ]  []  []
-        01234567890123456789
-
-      */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_ARP].dout_pin);     // ON
-      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
-      DOUT_PinSet1(DIN_ConfigMap[DIN_CFG].dout_pin);
-
-      LCD_Clear();
+    case SOFT_PAGE5: /* DUMP: per-bank / system / masters / all banks */
+      cfg_prepare_cfg_display(1);
+      if (SoftPanel.IsNewPage)
+      {
+        LCD_Clear();
+      }
+      lcd.setCursor(0, 0);
       lcd.print(F("DUMP CTRLR MEMORY : "));
       lcd.setCursor(0, 1);
       lcd.print(F("Bank"));
       LCD_PrintBCD2(uBank[device]);
       lcd.setCursor(9, 1);
       lcd.print(F("Sys Mst All"));
-
       break;
 
     case SOFT_PAGE51:
-      LCD_Clear();
+      cfg_prepare_cfg_display(0);
+      if (SoftPanel.IsNewPage)
+        LCD_Clear();
       lcd.setCursor(0, 0);
-      lcd.print(F("FORMAT EEPROM :  ENC"));
+      lcd.print(F("FORMAT EEPROM       "));
       lcd.setCursor(0, 1);
-      lcd.print(F("Ext Int Init Sys "));
-
-      lcd.setCursor(17, 1);
-      if (encoder_inverted)
-      {
-        lcd.print(F("INV"));
-        DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX].dout_pin);
-      }
-      else
-      {
-        lcd.print(F("NOR"));
-        DOUT_PinSet1(DIN_ConfigMap[DIN_MATRIX].dout_pin);
-      }
+      lcd.print(F("Ext Int Init Sys    "));
       break;
   }
 }
 
-/////////////////////////////////////////////////////////////////////////////
-//  Configure Arp pages
-/////////////////////////////////////////////////////////////////////////////
+/* Soft-panel button/encoder handling for CONFIGURE (CFG mode) pages. */
 void UI_Handle_Cfg()
 {
-  if (SoftPanel.Page == SOFT_PAGE1) // cfg page 1 ///////////////////////////// main page CFG ////////
+  if (SoftPanel.Page == SOFT_PAGE1)
   {
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
         if (!Shift)
-          SoftPanel.Page = SOFT_PAGE13;
+          SoftPanel.Page = SOFT_PAGE50;
         break;
 
-      case SOFT_EDIT_1: //
+      case SOFT_EDIT_1:
         SoftPanel.Page = SOFT_PAGE11;
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2: //
+      case SOFT_EDIT_2:
         SoftPanel.Page = SOFT_PAGE2;
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3: //
+      case SOFT_EDIT_3:
         SoftPanel.Page = SOFT_PAGE3;
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: //
+      case SOFT_EDIT_4:
         SoftPanel.Page = SOFT_PAGE4;
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5: //
+      case SOFT_EDIT_5:
         SoftPanel.Page = SOFT_PAGE5;
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_INC: //
+      case SOFT_EDIT_INC:
         break;
 
-      case SOFT_EDIT_DEC: //
+      case SOFT_EDIT_DEC:
         break;
 
       default:
         break;
     }
-    // encoder : set toto
-    // toto += SoftPanel.EncoderValue;
-
     if (!(SoftPanel.Button == DIN_PAGE && Shift))
       app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE13)
+  else if (SoftPanel.Page == SOFT_PAGE50)
   {
     switch (SoftPanel.Button)
     {
@@ -523,36 +519,38 @@ void UI_Handle_Cfg()
     if (!(SoftPanel.Button == DIN_PAGE && !Shift))
       app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE11) { /// cfg page 1.1 ///////////////////////////////////////////////// CFG/VIB page 1 //////////////////
+  else if (SoftPanel.Page == SOFT_PAGE11)
+  {
     switch (SoftPanel.Button) {
 
       case DIN_PAGE:
         if (Shift)
           break;
+        STORE_GlobalParameters();
         SoftPanel.Page = SOFT_PAGE12;
         break;
 
-      case SOFT_EDIT_1: // vibrato speed
+      case SOFT_EDIT_1: /* Vibrato speed (GlobalParameters[1]) */
         DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2: //
+      case SOFT_EDIT_2:
         DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3: //
+      case SOFT_EDIT_3:
         DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: //
+      case SOFT_EDIT_4:
         DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5: //
+      case SOFT_EDIT_5:
         DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
         MIDI_RequestMastersParameters(INTERFACE_SERIAL);
 
@@ -562,18 +560,15 @@ void UI_Handle_Cfg()
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_INC: //
+      case SOFT_EDIT_INC:
         break;
 
-      case SOFT_EDIT_DEC: //
+      case SOFT_EDIT_DEC:
         break;
 
       default:
         break;
     }
-    // encoder : set toto
-    // toto += SoftPanel.EncoderValue;
-
     if (SoftPanel.EncoderValue != 0) {
       if (SoftPanel.EditButton == Edit1) {
         SetEncoderValue(&GlobalParameters[1], 63);
@@ -585,7 +580,7 @@ void UI_Handle_Cfg()
         SetEncoderValue(&GlobalParameters[3], 63);
       }
       else if (SoftPanel.EditButton == Edit4) {
-        SetEncoderValue(&GlobalParameters[4], 5); // same as for LFO : Tri DnSaw, UpSaw, Sqr, Rnd, noise
+        SetEncoderValue(&GlobalParameters[4], 5); /* Wave index: same order as main LFO (tri, d.saw, u.saw, sqr, rnd, noise). */
       }
       else return;
     }
@@ -593,54 +588,55 @@ void UI_Handle_Cfg()
     if (!(SoftPanel.Button == DIN_PAGE && Shift))
       app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE12) { // cfg page 1.2 ////////////////////////////////////////////////// CFG/VIB page 2 //////////////////
+  else if (SoftPanel.Page == SOFT_PAGE12)
+  {
     switch (SoftPanel.Button) {
 
       case DIN_PAGE:
         /* Terminal: plain PAGE no-op; Shift+PAGE returns to VIB page 1. */
         if (Shift)
+        {
+          STORE_GlobalParameters();
           SoftPanel.Page = SOFT_PAGE11;
+        }
         break;
 
-      case SOFT_EDIT_1: // vibrato speed
+      case SOFT_EDIT_1: /* vibration amp (GlobalParameters[5]) */
         DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2: //
+      case SOFT_EDIT_2:
         DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3: //
+      case SOFT_EDIT_3:
         DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: //
+      case SOFT_EDIT_4:
         DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5: //
+      case SOFT_EDIT_5:
         STORE_GlobalParameters();
-        READ_GlobalParameters();
-        SendGlobalParameters(INTERFACE_SERIAL); // edited matrix
-        SendGlobalParameters(INTERFACE_SERIAL3); // core OUT to DAW
+        SendGlobalParameters(INTERFACE_SERIAL); /* Matrix device UART */
+        SendGlobalParameters(INTERFACE_SERIAL3); /* Core out (e.g. DAW) */
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_INC: //
+      case SOFT_EDIT_INC:
         break;
 
-      case SOFT_EDIT_DEC: //
+      case SOFT_EDIT_DEC:
         break;
 
       default:
         break;
     }
-    // encoder : set toto
-    // toto += SoftPanel.EncoderValue;
     if (SoftPanel.EncoderValue != 0) {
       if (SoftPanel.EditButton == Edit1) {
         SetEncoderValue(&GlobalParameters[5], 63);
@@ -661,46 +657,40 @@ void UI_Handle_Cfg()
       app_flags.Display_DIN_Req = 1;
 
   }
-  else if (SoftPanel.Page == SOFT_PAGE2) { // cfg page 2 //////////////////////////////////////////////////// CFG/MID Page 1 //////////////////
+  else if (SoftPanel.Page == SOFT_PAGE2) { /* MID 1/4: CH/LOC/XCC/ECC/P2D — see UI_Display_Cfg glossary */
 
     switch (SoftPanel.Button) {
       case DIN_PAGE:
         if (Shift)
           break;
-        SoftPanel.Page = SOFT_PAGE21;
-        break;
-
-      case SOFT_EDIT_1:
-        // click this button to save the midi channel to eeprom
         EEPROM.update(EEPROM_MIDI_CHANNEL, MIDI_CHANNEL);
+        SoftPanel.Page = SOFT_PAGE24;
+        break;
+
+      case SOFT_EDIT_1: /* CH: arm encoder → MIDI_CHANNEL 1..16 */
+        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2:
-        // store in EEPROM device A model
-        matrix_model_A = !matrix_model_A;
-        EEPROM.update(EEPROM_MATRIX_MODELE_A, matrix_model_A);
+      case SOFT_EDIT_2: /* LOC: toggle localControl + EEPROM */
+        localControl ^= 1;
+        EEPROM.update(EEPROM_LOCAL_CONTROL, localControl);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3:
-        // store in EEPROM device B model
-        matrix_model_B = !matrix_model_B;
-        EEPROM.update(EEPROM_MATRIX_MODELE_B, matrix_model_B);
+      case SOFT_EDIT_3: /* XCC: CC→SysEx translator path (mThru_XCc) + EEPROM */
+        mThru_XCc = !mThru_XCc;
+        EEPROM.update(EEPROM_MTHRU_XCC, mThru_XCc);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4:
-        // store in EEPROM device C model
-        matrix_model_C = !matrix_model_C;
-        EEPROM.update(EEPROM_MATRIX_MODELE_C, matrix_model_C);
+      case SOFT_EDIT_4: /* ECC: mirror incoming CC to Core OUT */
+        cfg_core_mirror_toggle(CORE_MIRROR_INCOMING_CC);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5:
-        // store in EEPROM device D model
-        matrix_model_D = !matrix_model_D;
-        EEPROM.update(EEPROM_MATRIX_MODELE_D, matrix_model_D);
+      case SOFT_EDIT_5: /* P2D: mirror bank/program UI to Core OUT */
+        cfg_core_mirror_toggle(CORE_MIRROR_PATCH_NAV);
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -726,91 +716,123 @@ void UI_Handle_Cfg()
     if (!(SoftPanel.Button == DIN_PAGE && Shift))
       app_flags.Display_DIN_Req = 1;
   }
-
-  else if (SoftPanel.Page == SOFT_PAGE21)  // cfg page 21 //////////////////////////////////////////////////// CFG/MID Page 2 //////////////////
+  else if (SoftPanel.Page == SOFT_PAGE24) /* MID 2/4: CLK + ZOn (zActive); INC/DEC = CLK */
   {
-    switch (SoftPanel.Button) {
+    switch (SoftPanel.Button)
+    {
       case DIN_PAGE:
         if (Shift)
+        {
+          cfg_persist_systm_clock();
           SoftPanel.Page = SOFT_PAGE2;
+        }
         else
         {
-          STORE_GlobalParameters(); // save Masters Parameters into internal eeprom before leaving
-          READ_GlobalParameters();
-          SendGlobalParameters(INTERFACE_SERIAL); // edited matrix
-          SendGlobalParameters(INTERFACE_SERIAL3); // core OUT to DAW
-          SoftPanel.Page = SOFT_PAGE22;
+          cfg_persist_systm_clock();
+          SoftPanel.Page = SOFT_PAGE21;
         }
         break;
 
-      case SOFT_EDIT_1: // vibrato speed
-        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
+      case SOFT_EDIT_1: /* CLK: advance systmClock */
+        cfg_systm_clock_advance();
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2: //
-        DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
+      case SOFT_EDIT_2: /* ZOn: zone split / routing enable zActive */
+        zActive = !zActive;
+        EEPROM.update(EEPROM_Z_ACTIVE, zActive);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3: //
-        DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
+      case SOFT_EDIT_INC:
+        cfg_systm_clock_advance();
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: //
-        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
+      case SOFT_EDIT_DEC:
+        cfg_systm_clock_retreat();
         SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_5: //
-        DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
-        ++GlobalParameters[13];
-        if (GlobalParameters[13] > 1)
-          GlobalParameters[13] = 0;
-        SoftPanel_AckSoftKeyActivity();
-        //
-        //        SendGlobalParameters(INTERFACE_SERIAL); // edited matrix
-        //        SendGlobalParameters(INTERFACE_SERIAL3); // core OUT to DAW
-        break;
-
-      case SOFT_EDIT_INC: //
-        break;
-
-      case SOFT_EDIT_DEC: //
         break;
 
       default:
         break;
     }
-    // encoder : set toto
-    // toto += SoftPanel.EncoderValue;
-    if (SoftPanel.EncoderValue != 0) {
-      if (SoftPanel.EditButton == Edit1) {
-        SetEncoderValue(&GlobalParameters[17], 120);
-      }
-      if (SoftPanel.EditButton == Edit2) {
-        SetEncoderValue(&GlobalParameters[18], 120);
-      }
-      if (SoftPanel.EditButton == Edit3) {
-        SetEncoderValue(&GlobalParameters[19], 120);
-      }
-      if (SoftPanel.EditButton == Edit4) {
-        SetEncoderValue(&GlobalParameters[20], 120);
-      }
-      else
-        return;
-      /*
-        // this is buggy and does not refresh Globalparam values in real time: expected, it is outside the conditions!
-           SendGlobalParameters(INTERFACE_SERIAL); // matrix to edit
-           SendGlobalParameters(INTERFACE_SERIAL3); // core OUT to DAW
-      */
-    }
 
-    // realtime display feature
     app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE22)  // cfg page 22 //////////////////////////////////////////////////// CFG/MID Page 22 //////////////////
+
+  else if (SoftPanel.Page == SOFT_PAGE21) /* MID 3/4: P1/P2/L1/L2 CC# + MCT (GP[13]); encoder on armed row */
+  {
+    switch (SoftPanel.Button) {
+      case DIN_PAGE:
+        if (Shift)
+        {
+          STORE_GlobalParameters();
+          SoftPanel.Page = SOFT_PAGE24;
+        }
+        else
+        {
+          STORE_GlobalParameters();
+          SendGlobalParameters(INTERFACE_SERIAL); /* Matrix device UART */
+          SendGlobalParameters(INTERFACE_SERIAL3); /* Core out (e.g. DAW) */
+          SoftPanel.Page = SOFT_PAGE22;
+        }
+        break;
+
+      case SOFT_EDIT_1: /* arm P1 → encoder edits GlobalParameters[17] (Pedal 1 CC#) */
+        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_2: /* arm P2 → GlobalParameters[18] Pedal 2 CC# */
+        DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_3: /* arm L1 → GlobalParameters[19] Lever 2 CC# */
+        DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_4: /* arm L2 → GlobalParameters[20] Lever 3 CC# */
+        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_5: /* MCT: toggle GlobalParameters[13] (Matrix MIDI controllers on/off) */
+        DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
+        ++GlobalParameters[13];
+        if (GlobalParameters[13] > 1)
+          GlobalParameters[13] = 0;
+        STORE_GlobalParameters();
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_INC:
+        break;
+
+      case SOFT_EDIT_DEC:
+        break;
+
+      default:
+        break;
+    }
+    if (SoftPanel.EncoderValue != 0) {
+      if (SoftPanel.EditButton == Edit1) {
+        SetEncoderValue(&GlobalParameters[17], 120); /* P1 */
+      } else if (SoftPanel.EditButton == Edit2) {
+        SetEncoderValue(&GlobalParameters[18], 120); /* P2 */
+      } else if (SoftPanel.EditButton == Edit3) {
+        SetEncoderValue(&GlobalParameters[19], 120); /* L1 Lever2 */
+      } else if (SoftPanel.EditButton == Edit4) {
+        SetEncoderValue(&GlobalParameters[20], 120); /* L2 Lever3 */
+      } else
+        return;
+    }
+
+    app_flags.Display_DIN_Req = 1;
+  }
+  else if (SoftPanel.Page == SOFT_PAGE22) /* MID 4/4: zone split Lo/Hi/rC/tC/Tr; ±/+ zone with INC/DEC */
   {
     switch (SoftPanel.Button) {
       case DIN_PAGE:
@@ -819,83 +841,72 @@ void UI_Handle_Cfg()
           SoftPanel.Page = SOFT_PAGE21;
         break;
 
-      case SOFT_EDIT_1:
+      case SOFT_EDIT_1: /* Lo: arm → encoder edits Z_LOW */
         DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2: //
+      case SOFT_EDIT_2: /* Hi → Z_HIGH */
         DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3: //
+      case SOFT_EDIT_3: /* rC → Z_RCH */
         DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: //
+      case SOFT_EDIT_4: /* tC → Z_TCH */
         DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5: //
+      case SOFT_EDIT_5: /* Tr → Z_TRANSPOSE */
         DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_INC: //
+      case SOFT_EDIT_INC: /* next zone A→D */
         ++ui_Zone;
         if (ui_Zone > 3) ui_Zone = 3;
         break;
 
-      case SOFT_EDIT_DEC: //
+      case SOFT_EDIT_DEC: /* previous zone */
         --ui_Zone;
         if (ui_Zone == 255) ui_Zone = 0;
         break;
 
       default: break;
     }
-    // encoder : set toto
-    // toto += SoftPanel.EncoderValue;
     if (SoftPanel.EncoderValue != 0) {
-
-      if (SoftPanel.EditButton == Edit3) {
-        SetEncoderValue(&ZONE[ui_Zone][0], 16);
-        if (ZONE[ui_Zone][0] == 0)
-          ZONE[ui_Zone][0] = 1;
-      }
-
-      if (SoftPanel.EditButton == Edit1) {
-        SetEncoderValue(&ZONE[ui_Zone][1], 127);
-        if (ZONE[ui_Zone][1] < 0)
-          ZONE[ui_Zone][1] = 0;
-      }
-
-      if (SoftPanel.EditButton == Edit5) {
-        SetEncoderValue(&ZONE[ui_Zone][2], 10);
-      }
-
-      if (SoftPanel.EditButton == Edit2) {
-        SetEncoderValue(&ZONE[ui_Zone][3], 127);
-        if (ZONE[ui_Zone][3] < 0)
-          ZONE[ui_Zone][3] = 0;
-      }
-      if (SoftPanel.EditButton == Edit4) {
-        SetEncoderValue(&ZONE[ui_Zone][4], 16);
-        if (ZONE[ui_Zone][4] == 0)
-          ZONE[ui_Zone][4] = 1;
-      }
-
-      else
+      if (SoftPanel.EditButton == Edit3) { /* rC */
+        SetEncoderValue(&ZONE[ui_Zone][Z_RCH], 16);
+        if (ZONE[ui_Zone][Z_RCH] == 0)
+          ZONE[ui_Zone][Z_RCH] = 1;
+      } else if (SoftPanel.EditButton == Edit1) { /* Lo */
+        SetEncoderValue(&ZONE[ui_Zone][Z_LOW], 127);
+        if (ZONE[ui_Zone][Z_LOW] < 0)
+          ZONE[ui_Zone][Z_LOW] = 0;
+      } else if (SoftPanel.EditButton == Edit5) { /* Tr */
+        SetEncoderValue(&ZONE[ui_Zone][Z_TRANSPOSE], 10);
+      } else if (SoftPanel.EditButton == Edit2) { /* Hi */
+        SetEncoderValue(&ZONE[ui_Zone][Z_HIGH], 127);
+        if (ZONE[ui_Zone][Z_HIGH] < 0)
+          ZONE[ui_Zone][Z_HIGH] = 0;
+      } else if (SoftPanel.EditButton == Edit4) { /* tC */
+        SetEncoderValue(&ZONE[ui_Zone][Z_TCH], 16);
+        if (ZONE[ui_Zone][Z_TCH] == 0)
+          ZONE[ui_Zone][Z_TCH] = 1;
+      } else {
         return;
-
+      }
     }
 
     if (!(SoftPanel.Button == DIN_PAGE && !Shift))
       app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE23)  // cfg page 23 //////////////////////////////////////////////////// CFG/MID Page 23 //////////////////
+  /* SOFT_PAGE23: unused in normal MID navigation; keys only arm LEDs. */
+  else if (SoftPanel.Page == SOFT_PAGE23)
   {
     switch (SoftPanel.Button)
     {
@@ -905,130 +916,114 @@ void UI_Handle_Cfg()
         SoftPanel.Page = SOFT_PAGE22;
         break;
 
-      case SOFT_EDIT_1: // vibrato speed
+      case SOFT_EDIT_1: /* SOFT_PAGE23: LED arm only; chain does not use this page */
         DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2: //
+      case SOFT_EDIT_2:
         DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3: //
+      case SOFT_EDIT_3:
         DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: //
+      case SOFT_EDIT_4:
         DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5: //
+      case SOFT_EDIT_5:
         DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_INC: //
+      case SOFT_EDIT_INC:
         break;
 
-      case SOFT_EDIT_DEC: //
-        break;
-
-      default:
-        break;
-
-    }
-    // encoder : set toto
-    // toto += SoftPanel.EncoderValue;
-    if (SoftPanel.EncoderValue != 0)
-    {
-      // TODO: What to do here?
-    }
-
-    // realtime display feature
-    app_flags.Display_DIN_Req = 1;
-  }
-  else if (SoftPanel.Page == SOFT_PAGE3) { /// cfg page 3 ////////////////// CFG/MISC page //////////////////
-    switch (SoftPanel.Button)
-    {
-      case DIN_PAGE:
-        if (Shift)
-          break;
-        EEPROM.update(EEPROM_SYS_CLK, systmClock);
-        //EEPROM.update(EEPROM_SYS_BPM, bpm); // -> feature ?
-        break;
-
-      case SOFT_EDIT_1: // set midi clock for system
-        ++systmClock;
-        if (systmClock > MTRGCLK)
-          systmClock = INTCLK; // can't be zero
-        SoftPanel_AckSoftKeyActivity();
-        //EEPROM.update(EEPROM_SYS_CLK, systmClock); // don't save with this button as it is frequently pushed. use PAGE
-        break;
-
-      case SOFT_EDIT_2: // ext clock
-        zActive = !zActive;
-        EEPROM.update(EEPROM_Z_ACTIVE, zActive);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_3: // midi local control of Ctrlr
-        localControl ^=1; //localControl = !localControl;
-        EEPROM.update(EEPROM_LOCAL_CONTROL, localControl);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_4: // edit potentiometers jitter "filter_ratio"
-        ++filter_ratio;
-        if (filter_ratio > 9) filter_ratio = 1;
-        EEPROM.update(EEPROM_FILTER_RATIO, filter_ratio);
-        SoftPanel_AckSoftKeyActivity();
-        // toggle env1 filter mode to handle sustain bug. enable/disable
-        //        FilterSustainMode = FilterSustainMode == FILTER_ENV_MODE_BUGGED ? FILTER_ENV_MODE_HACKED : FILTER_ENV_MODE_BUGGED;
-        //        EEPROM.update(EEPROM_FILTERSUSTAIN_MODE, FilterSustainMode); // save this
-        break;
-
-      case SOFT_EDIT_5: // Set A/B : deviceA is arp, device B is Seq
-        mThru_XCc = !mThru_XCc;
-        EEPROM.update(EEPROM_MTHRU_XCC, mThru_XCc);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_INC: //
-        break;
-
-      case SOFT_EDIT_DEC: //
+      case SOFT_EDIT_DEC:
         break;
 
       default:
         break;
+
     }
-//    // encoder : set bpm
-//    if (systmClock == INTCLK)
-//      bpm += SoftPanel.EncoderValue;
-//    // range bpm :
-//    if (bpm < BPM_min)
-//      bpm = BPM_min;
-//    if (bpm > BPM_Max)
-//      bpm = BPM_Max;
-//    uClock.setTempo(bpm);
-    // realtime display feature
     app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE4) { // cfg  page 4 //////////////////////////////////////////////////// CFG/GRouP page 4 //////////////////
+  else if (SoftPanel.Page == SOFT_PAGE3) { /* MISC: AdF blend + encoder direction; K1 arm AdF for encoder */
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
         break;
 
-      case SOFT_EDIT_1: //
+      case SOFT_EDIT_1:
+        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
+        cfg_filter_ratio_wrap_and_store((int)filter_ratio + 1);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_2:
+        encoder_inverted = !encoder_inverted;
+        EEPROM.update(EEPROM_ENCODER_INVERTED, encoder_inverted);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_INC:
+      case SOFT_EDIT_DEC:
+      {
+        signed char delta = (SoftPanel.Button == SOFT_EDIT_INC) ? 1 : -1;
+        cfg_filter_ratio_wrap_and_store((int)filter_ratio + delta);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+      }
+
+      default:
+        break;
+    }
+    if (SoftPanel.EncoderValue != 0 && SoftPanel.EditButton == Edit1)
+      cfg_filter_ratio_wrap_and_store((int)filter_ratio + (int)SoftPanel.EncoderValue);
+
+    app_flags.Display_DIN_Req = 1;
+  }
+  else if (SoftPanel.Page == SOFT_PAGE4)
+  {
+    switch (SoftPanel.Button)
+    {
+      case DIN_PAGE:
+        break;
+
+      case SOFT_EDIT_1:
+        matrix_model_A = !matrix_model_A;
+        EEPROM.update(EEPROM_MATRIX_MODELE_A, matrix_model_A);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_2:
+        matrix_model_B = !matrix_model_B;
+        EEPROM.update(EEPROM_MATRIX_MODELE_B, matrix_model_B);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_3:
+        matrix_model_C = !matrix_model_C;
+        EEPROM.update(EEPROM_MATRIX_MODELE_C, matrix_model_C);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_4:
+        matrix_model_D = !matrix_model_D;
+        EEPROM.update(EEPROM_MATRIX_MODELE_D, matrix_model_D);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_5:
+        DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
         ++ui_groupMode;
         if (ui_groupMode > 5)
           ui_groupMode = 0;
-
-        // update system groupMode value :
         groupMode = ui_groupMode;
         SoftPanel_AckSoftKeyActivity();
         break;
@@ -1036,22 +1031,26 @@ void UI_Handle_Cfg()
       default:
         break;
     }
-    // encoder : set groupMode
-    ui_groupMode += SoftPanel.EncoderValue;
-    if (ui_groupMode > 5)
-      ui_groupMode = 0;
+    if (SoftPanel.EncoderValue != 0 && SoftPanel.EditButton == Edit5)
+    {
+      int wrappedGroup = (int)ui_groupMode + (int)SoftPanel.EncoderValue;
+      while (wrappedGroup < 0)
+        wrappedGroup += 6;
+      while (wrappedGroup > 5)
+        wrappedGroup -= 6;
+      ui_groupMode = (unsigned char)wrappedGroup;
+      groupMode = ui_groupMode;
+    }
 
-    // update system groupMode value :
-    groupMode = ui_groupMode;
-
-    // realtime display feature
     app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE51) { // cfg  page 51 //////////////////////////////////////////////////// HIDDEN FORMAT FEATURE /////////////////
+  else if (SoftPanel.Page == SOFT_PAGE51)
+  {
+    /* Factory FORMAT: ext EEPROM, int EEPROM, patch table, system + masters */
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE13;
+        SoftPanel.Page = SOFT_PAGE50;
         break;
 
       case SOFT_EDIT_1:
@@ -1078,7 +1077,7 @@ void UI_Handle_Cfg()
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: //
+      case SOFT_EDIT_4:
         FORMAT_Memory(4);
         lcd.setCursor(0, 1);
         lcd.print(F(" Sys & Masters ready "));
@@ -1086,36 +1085,25 @@ void UI_Handle_Cfg()
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5: //
-        encoder_inverted = !encoder_inverted;
-        EEPROM.update(EEPROM_ENCODER_INVERTED, encoder_inverted);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
       default:
         break;
     }
-    // encoder : set toto
-    // toto += SoftPanel.EncoderValue;
-
-    // realtime display feature
     app_flags.Display_DIN_Req = 1;
   }
   else
   {
-    switch (SoftPanel.Button) { // cfg page5 //////////////////////////////////////////////////// CFG/DuMP page //////////////////
-
+    switch (SoftPanel.Button)
+    { /* DUMP (SOFT_PAGE5): sysex export helpers */
       case DIN_PAGE:
         break;
 
-      case SOFT_EDIT_1: // l
-        // dump bank selected in Patch to CORE OUT & selected device
+      case SOFT_EDIT_1: /* Dump current bank to Core + Matrix device UART */
         DumpCtrlrBank(INTERFACE_SERIAL3, uBank[device]);
         DumpCtrlrBank(INTERFACE_SERIAL, uBank[device]);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2: // bank dump
+      case SOFT_EDIT_2: /* Bank select uses encoder (Edit2); no soft-key action */
         break;
 
       case SOFT_EDIT_3:
@@ -1124,22 +1112,19 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_4:
-        // dump Global Parameters to CORE OUT & selected device
+        /* GlobalParameters snapshot to Core + Matrix */
         SendGlobalParameters(INTERFACE_SERIAL3);
         SendGlobalParameters(INTERFACE_SERIAL);
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_5:
-        // dump ALL Banks and Global parameters to CORE OUT & selected device
+        /* All banks on Core UART (device loop), then globals + system config */
         for (unsigned char i = 0; i <= uBANK_MAX; ++i)
         {
-          // specify bank (in sysex) first:
           MIDI_SetBank(INTERFACE_SERIAL3, i);
-          // then dump 100 patches on core out
           DumpCtrlrBank(INTERFACE_SERIAL3, i);
         }
-        // ends with Globals
         SendGlobalParameters(INTERFACE_SERIAL3);
         SendCtrlrSystemCfg(INTERFACE_SERIAL3);
         SoftPanel_AckSoftKeyActivity();
@@ -1148,15 +1133,11 @@ void UI_Handle_Cfg()
       default:
         break;
     }
-    // encoder : set toto
-    // toto += SoftPanel.EncoderValue;
-
     if (SoftPanel.EncoderValue != 0) {
       if (SoftPanel.EditButton == Edit2) {
         SetEncoderValue(&uBank[device], uBANK_MAX);
       }
     }
-    // realtime display feature
     app_flags.Display_DIN_Req = 1;
   }
 }
