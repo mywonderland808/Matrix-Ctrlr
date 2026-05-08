@@ -3,6 +3,7 @@
 #include "memo.h"
 #include "oner.h"
 #include "ui_patch.h"
+#include "define.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -55,6 +56,15 @@ void Boot(void)
   mThru_XCc = EEPROM.read(EEPROM_MTHRU_XCC);
   systmClock = EEPROM.read(EEPROM_SYS_CLK);
   localControl = EEPROM.read(EEPROM_LOCAL_CONTROL);
+  unsigned char coreMirrorFlagsFromEeprom = EEPROM.read(EEPROM_CORE_MIRROR);
+  if (EEPROM.read(EEPROM_CORE_MIRROR_MARKER) != CORE_MIRROR_EEPROM_MARKER)
+  {
+    coreMirrorFlagsFromEeprom = CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV;
+    EEPROM.update(EEPROM_CORE_MIRROR, coreMirrorFlagsFromEeprom);
+    EEPROM.update(EEPROM_CORE_MIRROR_MARKER, CORE_MIRROR_EEPROM_MARKER);
+  }
+  coreMirrorFlagsFromEeprom &= (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV);
+  coreMirrorFlags = coreMirrorFlagsFromEeprom;
 
   delayMicroseconds (50);
   for (unsigned char k = 0; k < 128; k++)
@@ -120,7 +130,7 @@ void Boot(void)
   for (unsigned char d = MATRIX_DEVICE_A; d <= MATRIX_DEVICE_D; d++) {
     // recall device configuration
     Device_Init(d);
-    // recall last patch (restore last saved patch and bank, load EditBuffer[device] from 24LC512, send it)
+    // recall last patch (Ctrlr BS → RAM load only; SND or Core PC/sync pushes Matrix hardware)
     PATCH_Init(d);
   }
 

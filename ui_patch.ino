@@ -5,6 +5,7 @@
 #include "din.h"
 #include "Midi.h"
 #include "device.h"
+#include "define.h"
 #include <EEPROM.h>
 
 unsigned char uBank[4];
@@ -18,6 +19,12 @@ unsigned char BankNumberDump;
 // not enough memory so a single 128 bytes buffer for copy/paste :
 unsigned char copyBuffer[136];
 static bool copy, paste;
+
+static void UI_Patch_MirrorPatchNavToCore(unsigned char bank, unsigned char patch)
+{
+  if (coreMirrorFlags & CORE_MIRROR_PATCH_NAV)
+    MIDI_SendPatchNumber(INTERFACE_SERIAL3, bank, patch);
+}
 
 // Patch page 1: show preview slot + tone name while browsing; revert after idle (Display_Tick poll).
 #define PATCH_SCROLL_PREVIEW_MS 5000UL
@@ -555,7 +562,7 @@ void UI_Handle_Patch(void)
         ARP_GLOBAL_INIT(device);
         Reset_UI_ARP(); // keep arp state consistent with patch selection
         // send Bank and Patch number & EditBuffer[device] to Core  Midi out :
-        MIDI_SendPatchNumber(INTERFACE_SERIAL3, uBank[device], uPatch[device]);
+        UI_Patch_MirrorPatchNavToCore(uBank[device], uPatch[device]);
         UI_Display_Patch();
 
         break;
@@ -577,7 +584,7 @@ void UI_Handle_Patch(void)
         ARP_GLOBAL_INIT(device);
         Reset_UI_ARP(); // keep arp state consistent with patch selection
         // send Bank et Patch number to Core  Midi out
-        MIDI_SendPatchNumber(INTERFACE_SERIAL3, uBank[device], uPatch[device]);
+        UI_Patch_MirrorPatchNavToCore(uBank[device], uPatch[device]);
         UI_Display_Patch();
 
         break;
@@ -609,7 +616,7 @@ void UI_Handle_Patch(void)
         Reset_UI_ARP(); // keep arp state consistent with patch selection
         UI_Display_Patch(); // refresh selected slot
         // send Bank et Patch number & EditBuffer[device] to Core  Midi out :
-        MIDI_SendPatchNumber(INTERFACE_SERIAL3, uBank[device], uPatch[device]);
+        UI_Patch_MirrorPatchNavToCore(uBank[device], uPatch[device]);
 
         break;
     }

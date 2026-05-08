@@ -113,9 +113,20 @@
 
 #define EEPROM_LOCAL_CONTROL 39
 #define EEPROM_FILTER_RATIO 40
+/* TODO: Persist voice group (`ui_groupMode` / `groupMode`, DEV page, 0..5): pick a free
+   internal EEPROM byte, load in Boot with legacy default, save on KEY5/encoder change and/or
+   `UI_Cfg_FlushOnExitCfg` when exiting CFG from SOFT_PAGE4. */
 #define EEPROM_SYS_CLK 41
-//#define EEPROM_SYS_BPM 42
+#define EEPROM_CORE_MIRROR 42 /*!< bit0=t echo Core-port CC mirror; bit1=patch/bank announces (MIDI_SendPatchNumber) */
+#define EEPROM_CORE_MIRROR_MARKER 43
+#define CORE_MIRROR_EEPROM_MARKER 0x42
 
+/** Core OUT mirror policy bits (orthogonal to localControl): stored as EEPROM_CORE_MIRROR. */
+#define CORE_MIRROR_INCOMING_CC 0x01 /*!< router: echo non-translated inbound CC toward Core DIN out */
+#define CORE_MIRROR_PATCH_NAV  0x02 /*!< ui_patch: INC/DEC/encoder announce bank+prog on Core OUT */
+//#define EEPROM_SYS_BPM 44
+
+extern unsigned char coreMirrorFlags;
 
 #define EEPROM_GLOBALPARAMETERS 500   // start address 500, end address 671 included
 #define GLOBALPARAMETERS_SIZE   172   // number of global-parameter bytes in EEPROM and in RAM

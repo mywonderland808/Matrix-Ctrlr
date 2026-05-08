@@ -1,6 +1,7 @@
 #include "chaosmatrix.h"
 #include <avr/pgmspace.h>
 #include "lcd.h"
+#include "define.h"
 
 unsigned char EditBuffer[4][134];
 unsigned char EditBufferOrig [134];
@@ -10,7 +11,7 @@ unsigned char UnisonDetuneOrig;
 
 unsigned char GlobalParameters[GLOBALPARAMETERS_SIZE];
 //unsigned char GlobalParameters_6[236]; // NOT IMPLEMENTED (too complicated, use too much RAM)
-byte SystemConfig[47];
+byte SystemConfig[48];
 
 unsigned char ProgramNumber; // patches
 unsigned char ProgramNumberEdit; // patches
@@ -26,7 +27,7 @@ unsigned char Osc2_ClickMode; // DCO2 click button toggles click and noise wavef
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Constantes
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////
-const byte DefaultSystemConfig[47 ] PROGMEM = {
+const byte DefaultSystemConfig[48 ] PROGMEM = {
   1, // midi channel
   0, // filter sustain hack
   0, // last bankA
@@ -70,11 +71,13 @@ const byte DefaultSystemConfig[47 ] PROGMEM = {
   127, // EEPROM ZoneD
   4, // EEPROM ZoneD
 
-  false, // EEPROM_Z_ACTIVE
-  1, // localControl
-  1, // EEPROM_FILTER_RATIO
-  INTCLK, // EEPROM_SYS_CLK
-  0, 0, 0, 0, 0 // 6 free parameters
+  false, // EEPROM_Z_ACTIVE (38)
+  1, // localControl (39)
+  1, // EEPROM_FILTER_RATIO (40)
+  INTCLK, // EEPROM_SYS_CLK (41)
+  (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV), // EEPROM_CORE_MIRROR (42)
+  CORE_MIRROR_EEPROM_MARKER, // EEPROM_CORE_MIRROR_MARKER (43)
+  0, 0, 0, 0 // remaining reserved / free bytes
 
 };
 
@@ -1631,8 +1634,8 @@ void SendCtrlrSystemCfg(unsigned char interface)
     EEPROM.read(EEPROM_ZONE + 19),
     EEPROM.read(EEPROM_Z_ACTIVE ), // 0xd8
     EEPROM.read(EEPROM_LOCAL_CONTROL),
-    0x00,
-    0x00,
+    EEPROM.read(EEPROM_CORE_MIRROR) & (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV),
+    CORE_MIRROR_EEPROM_MARKER,
     0x00,
     0x00,
     0x00,

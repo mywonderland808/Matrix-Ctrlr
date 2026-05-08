@@ -186,6 +186,11 @@ unsigned char systmClock; // midi clock choice for a patch : INTernal, MIDi exte
 unsigned char patch_clock; // system midi clock choice. can be chosen in a patch
 bool localControl;
 
+/* Core DIN mirror (see EEPROM_CORE_MIRROR): independent of localControl hardware routing.
+   CORE_MIRROR_INCOMING_CC: inbound device-channel CC echoed on Core OUT when not CC→SysEx translated.
+   CORE_MIRROR_PATCH_NAV: Patch page INC/DEC / encoder push announces bank+prog on Core OUT. */
+unsigned char coreMirrorFlags;
+
 // set bit to control cd4051 S0 S1 S2 :
 byte controlPins[] = {
   B00000000,
