@@ -264,9 +264,11 @@ void LivePanel_BlinkLFOs(void)
 {
   static unsigned char lfo1_blinkcounter;
   static unsigned char lfo2_blinkcounter;
-  unsigned char previous_layer = LED_GetWriteLayer();
 
-  if (inTest && booting) return;
+  if (inTest && booting)
+    return;
+
+  unsigned char previous_layer = LED_GetWriteLayer();
   LED_SetWriteLayer(LED_LAYER_ACTIVITY);
 
   // lfo 1
@@ -304,9 +306,11 @@ void LivePanel_BlinkLEDs(void)
   static bool blink;
   static bool dco2_noise_blink;
   static bool sync_blink_state;
-  unsigned char previous_layer = LED_GetWriteLayer();
 
-  if (inTest && booting) return;
+  if (inTest && booting)
+    return;
+
+  unsigned char previous_layer = LED_GetWriteLayer();
   LED_SetWriteLayer(LED_LAYER_ACTIVITY);
 
   // Is there a MIDI message incoming ?
