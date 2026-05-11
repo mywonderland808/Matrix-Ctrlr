@@ -321,6 +321,32 @@ static unsigned char arp_snap_page = 255;
 static unsigned long arp_bpm_numeric_visible_until_ms = 0;
 static unsigned long arp_bpm_poll_window_end_ms = 0;
 
+/* Matches SEQ loop span used for playback (seqLength 0 + Param 19 unset → full row). */
+static unsigned char UI_SeqEffectiveLoopLengthForDisplay(void)
+{
+  unsigned char denom = seqLength;
+  if (denom == 0)
+    denom = ArpParameters[device][19];
+  if (denom == 0)
+    denom = 32;
+  if (denom > 32)
+    denom = 32;
+  return denom;
+}
+
+static void UI_PrintPitchNotationWidth4(unsigned char midiNote)
+{
+  if (midiNote > 127)
+    midiNote = 127;
+  const char *s = strcpy_P(bufferProgmem,
+      (PGM_P)pgm_read_word(&(pitchNotation[midiNote])));
+  unsigned char col = 0;
+  for (; col < 4 && s[col]; ++col)
+    lcd.print((char)s[col]);
+  for (; col < 4; ++col)
+    lcd.print(' ');
+}
+
 static void UI_Arp_UpdateEncoderFocusFromSelection(void)
 {
   arp_encoder_focus = Edit0;
@@ -657,22 +683,19 @@ void UI_Display_Arp()
       }
       else if (ui_seqPlay)
       {
-        /* NOTE column during PLAY: use full 4 chars (13–16). LN shows only length. */
+        /* NOTE during PLAY: output pitch (transpose/trigger) when trigger holds a sounding note; else stored step. */
         lcd.setCursor(13, 1);
         lcd.print(F("    "));
         lcd.setCursor(13, 1);
         unsigned char typ = sequence[seqPlayStep][1];
         if (typ == 0)
           lcd.print(F("Rst "));
+        else if (seqTriggerActive && seqLastSoundingNote != 255)
+          UI_PrintPitchNotationWidth4(seqLastSoundingNote);
         else if (typ == 128)
           lcd.print(F("Tie "));
         else
-        {
-          const char *s = strcpy_P(bufferProgmem,
-              (PGM_P)pgm_read_word(&(pitchNotation[sequence[seqPlayStep][0]])));
-          for (unsigned char i = 0; i < 4 && s[i]; ++i)
-            lcd.print((char)s[i]);
-        }
+          UI_PrintPitchNotationWidth4(sequence[seqPlayStep][0]);
       }
       else
         lcd.print(F("    "));
@@ -692,13 +715,7 @@ void UI_Display_Arp()
       if (ui_seqPlay)
       {
         /* LN during PLAY: show loop length only (cols 18–19), keep NOTE at cols 13–16. */
-        unsigned char denom = seqLength;
-        if (denom == 0)
-          denom = ArpParameters[device][19];
-        if (denom == 0)
-          denom = 32;
-        if (denom > 32)
-          denom = 32;
+        unsigned char denom = UI_SeqEffectiveLoopLengthForDisplay();
 
         /* Clear cols 17–19, then render PLAY length in cols 18–19. */
         lcd.setCursor(17, 1);
@@ -715,11 +732,13 @@ void UI_Display_Arp()
         {
           unsigned char lenvis;
           if (ui_seqRec)
+          {
             lenvis = seqRecStep;
+            if (lenvis > 32)
+              lenvis = 32;
+          }
           else
-            lenvis = ArpParameters[device][19];
-          if (lenvis > 32)
-            lenvis = 32;
+            lenvis = UI_SeqEffectiveLoopLengthForDisplay();
           LCD_PrintBCD2(lenvis);
         }
       }
