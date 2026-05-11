@@ -78,7 +78,7 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
   {false, false, true},  // thru : arp_send_notes
   {0, 0, 1},  // grv
   {false, false, true}, // ui_aHold
-  {true, false, true},  // ui_SetAB
+  {ROUTER_SPLIT_ARP_ABOVE_SPLIT, ROUTER_SPLIT_ARP_BELOW_SPLIT, ROUTER_SPLIT_FULL_KEYBED},  // split zone mode (ArpParameters[][5])
   {59, 1, 126}, // ui_aSplit = 59; // B before C3
   {3, 0, 6},  //  ui_TrspA = 3
   {3, 0, 6},  //  ui_TrspB = 3

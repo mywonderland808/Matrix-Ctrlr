@@ -1,5 +1,6 @@
 
 #include "chaosmatrix.h"
+#include "define.h"
 #include "softpanel.h"
 #include "ui_arp.h"
 #include "din.h"
@@ -301,7 +302,7 @@ unsigned char ui_patchbay_limits_index;
 unsigned char enc_value; // general purpose value for test
 unsigned char arp_on; // launch clockbox (PLAY/STOP)
 
-bool ui_SetAB;
+unsigned char ui_SetAB;
 bool ui_aSplitLearning;
 bool ui_toggleSeq;
 unsigned char ui_aSplit;
@@ -841,8 +842,8 @@ void UI_Display_Arp()
         ARP PAGE
         []  []   [ ]  []  []
         01234567890123456789
-        SET SPLT TrA TrS SEQ
-        A/S  B3  + 1 - 2  5
+        MOD SPLT TrA TrS SEQ
+        MOD cycles A/S, S/A, ALL (ALL = whole keybed: SEQ rec/play then ARP else notes).
       */
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
@@ -853,18 +854,16 @@ void UI_Display_Arp()
       {
         LCD_Clear();
         lcd.setCursor(0, 0);
-        lcd.print(F("SET SPLT TrA TrS SEQ"));
+        lcd.print(F("MOD SPLT TrA TrS SEQ"));
       }
       // 2nd line
       lcd.setCursor(0, 1);
-      if (ui_SetAB)
-      {
+      if (ui_SetAB == ROUTER_SPLIT_FULL_KEYBED)
+        lcd.print(F("ALL "));
+      else if (ui_SetAB == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
         lcd.print(F("S/A "));
-      }
       else
-      {
         lcd.print(F("A/S "));
-      }
 
       lcd.setCursor(4, 1);
       lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ui_aSplit]))));
@@ -1155,7 +1154,8 @@ void UI_Handle_Arp()
         break;
 
       case SOFT_EDIT_1:
-        ui_SetAB = !ui_SetAB;
+        ui_SetAB = (unsigned char)((ui_SetAB + 1u) % 3u);
+        ArpParameters[device][5] = ui_SetAB;
         SoftPanel_AckSoftKeyActivity();
         break;
 

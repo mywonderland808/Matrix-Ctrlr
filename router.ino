@@ -213,15 +213,15 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
 ///////////////////////////////////////////////////////////
 //extern byte mClock; // clock tick
 byte seqTriggerKeyNote = 255; // key pushed while Seq played
-bool SetAB;
 byte aSplit; // split note A/B = C4 (3rd octave on Matrix 6 keyboard)
+static unsigned char routerSplitZoneMode;
 
-/* SEQ area depends on split orientation:
-   - SetAB=true  -> ARP is above split, SEQ is <= split
-   - SetAB=false -> ARP is below split, SEQ is > split */
+/* SEQ keyboard zone (split modes only). FULL_KEYBED: whole board participates in SEQ trigger rules. */
 static bool Router_IsPitchInSeqZone(byte pitch)
 {
-  if (SetAB)
+  if (routerSplitZoneMode == ROUTER_SPLIT_FULL_KEYBED)
+    return true;
+  if (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
     return (pitch <= aSplit);
   return (pitch > aSplit);
 }
@@ -268,22 +268,67 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
   if (channel == MIDI_CHANNEL)
   {
     // update split point: done in NoteOn
-    SetAB = ui_SetAB;
+    routerSplitZoneMode = ui_SetAB;
     aSplit = ui_aSplit;
+
+    if (routerSplitZoneMode == ROUTER_SPLIT_FULL_KEYBED)
+    {
+      if (ui_seqPlay && seqTriggerKeyHeld && (pitch != seqTriggerKeyNote))
+        return;
+
+      if (ui_aHold && arpRoutingEnabled)
+        ARP_CaptureLatchNoteOff(pitch, velocity, channel);
+      else
+        MIDI1.sendNoteOff(pitch, velocity, channel);
+
+      if (ui_seqRec || ui_seqPlay)
+      {
+        if (ui_seqRec)
+          MIDI1.sendNoteOff(pitch, velocity, channel);
+
+        if (ui_seqPlay && seqTriggerKeyHeld && (pitch == seqTriggerKeyNote))
+        {
+          if (ui_toggleSeq)
+          {
+            seqTriggerKeyHeld = false;
+            seqTriggerKeyNote = 255;
+            return;
+          }
+          seqTriggerActive = false;
+          SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, false);
+          seqTriggerKeyNote = 255;
+        }
+
+        if (ui_seqPlay && seqTriggerKeyHeld && (pitch != seqTriggerKeyNote))
+          return;
+        return;
+      }
+
+      if (arpRoutingEnabled)
+      {
+        ARP_UpdateNoteStack(pitch, velocity, channel, 0);
+        ARP_UpdateTriggerState(pitch, velocity, channel, 0);
+#if DEBUG_ARP
+        Serial.println(F("ArpegiateOption false"));
+#endif
+      }
+      return;
+    }
+
     /* SEQ trigger is monophonic inside SEQ zone only; notes outside SEQ zone must keep playing. */
     if (ui_seqPlay && seqTriggerKeyHeld && (pitch != seqTriggerKeyNote) && Router_IsPitchInSeqZone(pitch))
       return;
 
     // holds notesOff or pass thru:
     // if (ui_aHold) // previous version
-    if (ui_aHold && SetAB && (pitch > aSplit))
+    if (ui_aHold && (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT) && (pitch > aSplit))
       ARP_CaptureLatchNoteOff(pitch, velocity, channel);
-    else if (ui_aHold && (SetAB == false) && (pitch < aSplit))
+    else if (ui_aHold && (routerSplitZoneMode == ROUTER_SPLIT_ARP_BELOW_SPLIT) && (pitch < aSplit))
       ARP_CaptureLatchNoteOff(pitch, velocity, channel);
     else                                           //   if(1)// ((arpNoteCount >= 7-1)||(arpNoteCount==0))
       MIDI1.sendNoteOff(pitch, velocity, channel); // let pass last noteOff after arpegio ***
 
-    if (SetAB)
+    if (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
     {
       /* Note-off must reach ARP_UpdateNoteStack even when arpNoteCount == ARP_MAX_NOTES (stack full).
          Otherwise extra keys hold notes stuck until patch reload. */
@@ -482,12 +527,60 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
     if (channel == MIDI_CHANNEL)
     {
       // update split point:
-      SetAB = ui_SetAB;
+      routerSplitZoneMode = ui_SetAB;
       aSplit = ui_aSplit;
       //      TrspA = ui_TrspA; // 3
       //      pitchA = pitch + ((TrspA << 2) + (TrspA << 3) - 36); // 12*x = 4*x+8*x = x<<2 + x<<3
 
-      if (SetAB)
+      if (routerSplitZoneMode == ROUTER_SPLIT_FULL_KEYBED)
+      {
+        if (ui_seqRec || ui_seqPlay)
+        {
+          if (ui_seqRec)
+          {
+            Rec_Seq(pitch, velocity, channel, 0);
+            MIDI1.sendNoteOn(pitch, velocity, channel);
+
+#if DEBUG_SEQ
+            Serial.println(F("we are in Rec_Seq() inside router"));
+#endif
+
+            return;
+          }
+
+          seqTriggerKeyNote = pitch;
+          seqTriggerActive = true;
+          SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, seqTriggerActive);
+
+#if DEBUG_SEQ
+          Serial.println(F("we are in SEQ_SetTriggerFromKeyEvent() inside router"));
+          Serial.print(F("pitch/velo/chnl : $"));
+          Serial.print(pitch, HEX);
+          Serial.print(F(" "));
+          Serial.print(velocity, HEX);
+          Serial.print(F(" "));
+          Serial.println(channel, HEX);
+          Serial.println();
+#endif
+          return;
+        }
+
+        if (arpRoutingEnabled && (arpNoteCount < ARP_MAX_NOTES))
+        {
+          ARP_UpdateNoteStack(pitch, velocity, channel, 1);
+          ARP_UpdateTriggerState(pitch, velocity, channel, 1);
+
+#if DEBUG_ARP
+          Serial.println(F("ArpegiateOption TRUE"));
+#endif
+          return;
+        }
+
+        MIDI1.sendNoteOn(pitch, velocity, channel);
+        return;
+      }
+
+      if (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
       {
         // ARPEGIO
         if ((pitch > aSplit) && (arpRoutingEnabled) && (arpNoteCount < ARP_MAX_NOTES)) // was only 'if(active_arp)'

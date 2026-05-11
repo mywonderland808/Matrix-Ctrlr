@@ -43,6 +43,11 @@
 #define MIDI_TRIGGER_NOTE 37 // 37 = rimshot
 #define MIDI_DRUMS_CHANNEL 10
 
+/* Stored in ArpParameters[device][5] (same slot as legacy ui_SetAB bool). */
+#define ROUTER_SPLIT_ARP_BELOW_SPLIT  0u
+#define ROUTER_SPLIT_ARP_ABOVE_SPLIT  1u
+#define ROUTER_SPLIT_FULL_KEYBED      2u
+
 
 // i2c speed and buffer length :
 #define TWI_FREQ 400000L // default 100000L (100 KHz, 400 KHz :  400000L)
