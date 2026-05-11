@@ -600,8 +600,8 @@ void ARP_PlayFromClockTick(void)
     }
 
     ///////////////////////////////////////////
-    // gate is ending
-    if (aTik == aGate)
+    // gate is ending (gate==0 = legato through full subdivision; NoteOff at aDiv boundary below)
+    if (aGate > 0 && aTik == aGate)
     {
       //if(AB_ArpSeq_Cfg)
       MIDI1.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
@@ -634,6 +634,22 @@ void ARP_PlayFromClockTick(void)
     //    if (aTik == (aGate + aGate))
     if (aTik == aDiv) // at least = 1
     {
+      /* Legato gate (ui_aGate==0): release at subdivision boundary so NoteOff never coincides with NoteOn on tik 0. */
+      if (aGate == 0)
+      {
+        MIDI1.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
+        if (arp_send_notes)
+        {
+          MIDI3.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
+        }
+        lastNote[0] = aChordPlay[aStep][0];
+        lastNote[1] = aChordPlay[aStep][1];
+        lastNote[2] = MIDI_CHANNEL;
+        lastNote[3] = false;
+        weakTap = !weakTap;
+        aGroove = ui_aGroove;
+      }
+
       aTik = 0; // reset
 
 #if DEBUG_ARPN

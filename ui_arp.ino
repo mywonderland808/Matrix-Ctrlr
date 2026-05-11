@@ -1030,7 +1030,7 @@ void UI_Handle_Arp()
       case Edit4:
         SetEncoderValueARP(&ui_aGroove, 127);
         // rules:
-        if (ui_aGroove > (ui_aGate - 1))
+        if (ui_aGate > 0 && ui_aGroove > (ui_aGate - 1))
           ui_aGroove = ui_aGate - 1;
         if (ui_aGroove == 255)
         {
@@ -1116,7 +1116,7 @@ void UI_Handle_Arp()
     if (ui_aGate > arp_div_index) ui_aGate = arp_div_index;
     if (ui_aGroove < 0)
       ui_aGroove = 0;
-    if (ui_aGroove > (ui_aGate - 1))
+    if (ui_aGate > 0 && ui_aGroove > (ui_aGate - 1))
       ui_aGroove = ui_aGate - 1;
 
   }
