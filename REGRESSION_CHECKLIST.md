@@ -88,3 +88,12 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **No immediate repaint overwrite:** While a temporary message is active, verify DIN/ENC-driven redraw paths do not immediately repaint the normal page (including soft-button handling, device select, bank/program MIDI routing updates, patch scroll poll, and ARP BPM poll).
 - **Menu transition exception works:** While a temporary message is active, pressing a real menu key (`PATCH`, `EDIT`, `ARP`, `CFG`) must still switch mode/page immediately and must not revert to the previous mode/page when the hold timeout expires.
 - **Clean return after hold:** After the hold interval expires, confirm UI returns to the correct softpanel mode/page and LEDs remain consistent with current state.
+
+## 13) ARP / SEQ (clock, gate, presets, routing)
+- **ARP gate 0:** With gate length **0**, notes sustain for the full arp subdivision then release at the boundary (no immediate NoteOff on the same tick as NoteOn).
+- **ARP groove vs gate 0:** With gate **0**, groove must remain adjustable (no underflow clamp that forces gate back to 1).
+- **SEQ page LN column:** Idle and play both show the effective loop length (**seqLength** fallbacks match playback: unset → param 19 → 32).
+- **SEQ NOTE while playing:** With trigger held, NOTE shows **transposed/sounding** pitch (`seqLastSoundingNote`); rests stay **Rst**; without active sounding note, ties/stored step labels behave as before.
+- **SEQ preset encoder (ARP page 4, SEQ column):** Value **0** reloads **patch snapshot** (`sequenceOrig`, length from `ArpParametersOrig[19]`). Values **1–10** load factory rows flash **[0..9]**. Old bankstick pages without layout marker **0x2E** at aux byte **126** remap legacy stored values once on load (**10→0**, **0..9→1..10**); re-save patch to stamp marker. Verify snapshot recall after loading a factory demo without re-reading BS.
+- **MOD split mode (ARP page 4, KEY1):** Cycles **A/S**, **S/A**, **ALL**. **ALL** routes the whole keybed by priority: SEQ rec/play first, else ARP when routing on, else normal notes; SEQ trigger monophonic discard applies across the full keyboard.
+- **Bank stick write path:** `Write_Bank_To_BS` must persist **ArpParametersOrig** and **sequenceOrig** together with **EditBufferOrig** (same backing store as `PATCH_Store` page 2). After an operation that uses `Write_Bank_To_BS`, recall the slot and confirm ARP/SEQ data matches what was in RAM.
