@@ -426,6 +426,24 @@ void Write_Bank_To_BS(unsigned char device, unsigned char bank, unsigned char pa
   for ( j = 0; j < 134; j++)
     EditBufferOrig[j] = EditBuffer[device][j];
 
+#if GliGliON
+  UnisonDetuneOrig = UnisonDetune[device];
+#else
+  UnisonDetuneOrig = 0;
+#endif
+
+  for ( j = 0; j < 20; j++)
+    ArpParametersOrig[j] = ArpParameters[device][j];
+
+  if (device == MATRIX_DEVICE_A)
+  {
+    for ( j = 0; j < 32; j++)
+    {
+      sequenceOrig[j][0] = sequence[j][0];
+      sequenceOrig[j][1] = sequence[j][1];
+    }
+  }
+
   // section below removed in 1.02c
   // when GET, set this section. Using a tag like MIDI_REceivingBank wouldn't work
   // when uploading bank from computer :
