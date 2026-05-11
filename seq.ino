@@ -22,8 +22,8 @@ static unsigned char SeqWrappedNext(unsigned char step)
 }
 // https://programmingelectronics.com/tutorial-24-multi-dimensional-arrays-aka-matrix-old-version/
 // default seq pattern :
-const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could be longer later), {note, velo, rest/tie}
-  { //  NULL - 0
+const unsigned char Default_Sequence[10][32][2] PROGMEM = { /* Encoder 1..10 → rows [0..9]; encoder 0 = patch snapshot (not stored here). */
+  { /* Preset index 0 — chromatic fragment + rests (legacy label "NULL"). */
     {60, 100}, // step16
     {60, 128}, //
     {59, 100}, //
@@ -60,7 +60,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {60, 100}, //
     {0, 0} //
   },
-  { //  BASIC - 1
+  { // BASIC — preset index 1
     {48, 100}, // step0
     {48, 128}, //
     {50, 100}, //
@@ -97,7 +97,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {48, 100}, //
     {0, 0} // step31
   },
-  { //  Halloween - J.Carpenter (1978) - 3
+  { // Halloween - J.Carpenter (1978) — preset index 2
     {48, 80}, // step0
     {41, 80}, //
     {41, 80}, //
@@ -135,7 +135,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {39, 80} // step31
   },
   // more below
-  { // Billie Jean - M.Jackson - 4
+  { // Billie Jean - M.Jackson — preset index 3
     {67, 53}, // step0
     {60, 128},
     {62, 50}, //
@@ -153,7 +153,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {62, 50}, //
     {60, 128},
 
-    {67, 53}, // step0
+    {67, 53}, // step16 (repeat first half)
     {60, 128},
     {62, 50}, //
     {60, 128},
@@ -171,7 +171,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {60, 128}
 
   },
-  { // Thriller - M.Jackson - 5
+  { // Thriller - M.Jackson — preset index 4
     {60, 104}, // step0
     {60, 128}, //
     {62, 82 }, //
@@ -181,7 +181,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {67, 104}, //
     {67, 128}, //
 
-    {62, 104}, // step16
+    {62, 104}, // step8
     {0, 0}, //
     {0, 0}, //
     {50, 74}, //
@@ -190,7 +190,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {0, 0}, //
     {62, 74}, //
 
-    {60, 104}, // repeat
+    {60, 104}, // step16
     {60, 128}, //
     {62, 82 }, //
     {62, 128}, //
@@ -199,7 +199,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {67, 104}, //
     {67, 128}, //
 
-    {62, 104}, // repeat
+    {62, 104}, // step24
     {0, 0}, //
     {0, 0}, //
     {50, 74}, //
@@ -209,7 +209,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {62, 74} //
 
   },
-  { // I feel love - G.Moroder - 6
+  { // I feel love - G.Moroder — preset index 5
     {48, 57},
     {48, 52},
     {48, 54},
@@ -247,7 +247,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     {65, 55}
   },
 
-  { //  Moskow disko - Telex - https://www.youtube.com/watch?v=z900sXr3bf0
+  { // Moskow disko - Telex — preset index 6
     {55, 65 }, // step0
     {55, 59 }, //
     {53, 49 }, //
@@ -275,7 +275,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     { 0, 0}, //
     { 0, 0}, //
 
-    {60, 41  }, // step34
+    {60, 41  }, // step24
     {60, 46 }, //
     {58, 34 }, //
     {58, 39 }, //
@@ -285,7 +285,7 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
     { 0, 0} // step31
   },
 
-  { //  Fame bassline https://www.youtube.com/watch?v=qjA_pDFoHnc
+  { // Fame bassline — preset index 7
     {36, 80}, // step0
     {36, 80}, //
     {36, 97}, //
@@ -344,6 +344,17 @@ const unsigned char Default_Sequence[10][32][2] PROGMEM = { // 32 steps (could b
 unsigned char sequence[32][2]; //
 unsigned char sequenceOrig[32][2]; //
 unsigned char seqNbr;
+
+void SeqPreset_MigrateArpOrigIfLegacyBankstick(unsigned char bankstick_marker_byte)
+{
+  if (bankstick_marker_byte == SEQ_PRESET_BANKSTICK_LAYOUT_MARKER)
+    return;
+  unsigned char sn = ArpParametersOrig[9];
+  if (sn <= 9)
+    ArpParametersOrig[9] = (unsigned char)(sn + 1);
+  else if (sn == 10)
+    ArpParametersOrig[9] = 0;
+}
 unsigned char seqLength;
 unsigned char seqRecStep;
 unsigned char seqPlayStep;
@@ -401,16 +412,36 @@ void Init_Seq(void)
 void DefaultSeq_Load(unsigned char index)
 {
   MIDI1.sendControlChange(123, 0, MIDI_CHANNEL); // all notes off msg
+  seqLastSoundingNote = 255;
 
-  /* Default_Sequence is declared [10][32][2] — valid preset indices are 0..9. */
-  if (index > 9)
-    index = 9;
+  if (index == SEQ_PRESET_PATCH_SNAPSHOT)
+  {
+    for (unsigned char i = 0; i < 32; ++i)
+    {
+      sequence[i][0] = sequenceOrig[i][0];
+      sequence[i][1] = sequenceOrig[i][1];
+    }
+    seqLength = ArpParametersOrig[19];
+    if (seqLength > seqLengthMAX)
+      seqLength = seqLengthMAX;
+    seqRecStep = 0;
 
-  // set to default array depending of index
+#if DEBUG_SEQ
+    Serial.println(F("DefaultSeq_Load(patch snapshot)"));
+    SerialPrintSeq();
+#endif
+    return;
+  }
+
+  unsigned char flash_row = 0;
+  if (index >= 1 && index <= SEQ_PRESET_ENCODER_MAX)
+    flash_row = (unsigned char)(index - 1);
+  /* Else garbage index: row 0 (same as encoder slot 1). */
+
   for (unsigned char i = 0; i < 32; ++i)
   {
-    sequence[i][0] = pgm_read_byte_near(&Default_Sequence[index][i][0]);
-    sequence[i][1] = pgm_read_byte_near(&Default_Sequence[index][i][1]);
+    sequence[i][0] = pgm_read_byte_near(&Default_Sequence[flash_row][i][0]);
+    sequence[i][1] = pgm_read_byte_near(&Default_Sequence[flash_row][i][1]);
   }
 
   /* Do not touch seqSpeed: caller's clock div must stay in sync with the SEQ page. */

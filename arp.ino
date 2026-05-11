@@ -82,7 +82,7 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
   {59, 1, 126}, // ui_aSplit = 59; // B before C3
   {3, 0, 6},  //  ui_TrspA = 3
   {3, 0, 6},  //  ui_TrspB = 3
-  {2, 0, 9}, //  SEQ nbr (Default_Sequence rows are 0..9)
+  {3, 0, 10}, // SEQ preset encoder: 0 = patch snapshot; 1..10 = factory flash rows 0..9 (default 3 = Halloween row)
   {0, 0, 5},  //  typ
   {5, 1, 96}, //  arp div index
   {1, 1,  4}, //  arp_mltp

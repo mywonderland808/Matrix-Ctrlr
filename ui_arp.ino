@@ -1163,7 +1163,9 @@ void UI_Handle_Arp()
         break;
 
       case Edit5:
-        SetEncoderValueARP(&seqNbr, 9);
+        SetEncoderValueARP(&seqNbr, SEQ_PRESET_ENCODER_MAX);
+        if (seqNbr > SEQ_PRESET_ENCODER_MAX)
+          seqNbr = SEQ_PRESET_ENCODER_MAX;
         DefaultSeq_Load(seqNbr);
         ArpParameters[device][9]  = seqNbr;
         ArpParameters[device][19] = seqLength;

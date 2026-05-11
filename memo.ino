@@ -67,6 +67,8 @@ unsigned char PATCH_Load(unsigned char bank, unsigned char patch)
       sequenceOrig[i][1] = dataPage[i + 29 + 32]; // seq data
     }
 
+    SeqPreset_MigrateArpOrigIfLegacyBankstick(dataPage[126]);
+
   }
   else
   {
@@ -91,6 +93,9 @@ unsigned char PATCH_Load(unsigned char bank, unsigned char patch)
       sequenceOrig[i][0] = dataPage[i + 29];
       sequenceOrig[i][1] = dataPage[i + 29 + 32]; // seq data
     }
+
+    SeqPreset_MigrateArpOrigIfLegacyBankstick(dataPage[126]);
+
   }
   return 1;
 
@@ -132,6 +137,9 @@ unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool method)
         dataPage[i + 29 + 32] = sequenceOrig[i][1];
       }
 
+      dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
+      dataPage[127] = 0;
+
       mem_1.writePage(patch + (bank * 100), dataPage );
 
 #if DEBUG_eeprom
@@ -159,6 +167,9 @@ unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool method)
         dataPage[i + 29] = sequenceOrig[i][0]; // seq data
         dataPage[i + 29 + 32] = sequenceOrig[i][1];
       }
+
+      dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
+      dataPage[127] = 0;
 
       mem_3.writePage(patch + ((bank - 5) * 100), dataPage );
 
@@ -197,6 +208,9 @@ unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool method)
         dataPage[i + 29 + 32] = sequenceOrig[i][1];
       }
 
+      dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
+      dataPage[127] = 0;
+
       for (i = 0; i < 128; i++)
         mem_1.writeByte(bank * 100 * 128 + patch * 128 + i, dataPage[i] );
 
@@ -229,6 +243,9 @@ unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool method)
         dataPage[i + 29] = sequenceOrig[i][0]; // seq data
         dataPage[i + 29 + 32] = sequenceOrig[i][1];
       }
+
+      dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
+      dataPage[127] = 0;
 
       for (i = 0; i < 128; i++)
         mem_3.writeByte(bank * 100 * 128 + patch * 128 + i, dataPage[i] );
