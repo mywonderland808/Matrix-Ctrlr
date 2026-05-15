@@ -112,6 +112,17 @@ static void cfg_core_mirror_toggle(unsigned char single_bit_mask)
   EEPROM.update(EEPROM_CORE_MIRROR, coreMirrorFlags);
 }
 
+/* FORMAT page: destructive erase only with Shift held. */
+static unsigned char cfg_require_shift_for_format(const __FlashStringHelper *shiftHint)
+{
+  if (Shift)
+    return 1;
+  lcd.setCursor(0, 1);
+  lcd.print(shiftHint);
+  elapsedTime = 0;
+  return 0;
+}
+
 void UI_Cfg_FlushOnExitCfg(unsigned char page)
 {
   switch (page)
@@ -1054,6 +1065,8 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_1:
+        if (!cfg_require_shift_for_format(F(" Shift+KEY1=format  ")))
+          break;
         FORMAT_Memory(1);
         lcd.setCursor(0, 1);
         lcd.print(F("Ext.EEPROM formatted "));
@@ -1062,6 +1075,8 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_2:
+        if (!cfg_require_shift_for_format(F(" Shift+KEY2=format  ")))
+          break;
         FORMAT_Memory(2);
         lcd.setCursor(0, 1);
         lcd.print(F("Int.EEPROM formatted "));
@@ -1070,6 +1085,8 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_3:
+        if (!cfg_require_shift_for_format(F(" Shift+KEY3=format  ")))
+          break;
         FORMAT_Memory(3);
         lcd.setCursor(0, 1);
         lcd.print(F(" Patch 000-999 ready "));
@@ -1078,6 +1095,8 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_4:
+        if (!cfg_require_shift_for_format(F(" Shift+KEY4=format  ")))
+          break;
         FORMAT_Memory(4);
         lcd.setCursor(0, 1);
         lcd.print(F(" Sys & Masters ready "));
