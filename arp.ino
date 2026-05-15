@@ -32,10 +32,10 @@ unsigned char ui_aMltp;
 unsigned char ui_aGroove;
 unsigned char ui_aGate;      // duration of each arpegiated note
 unsigned char ui_aOctave;    // transpose value
-bool ui_aHold;
+bool ui_aHold; /* ARP hold (Shift+F1); ArpParameters[4]; F1 blinks when on with ACT */
 
 bool active_arp;
-bool arpRoutingEnabled; // true when arpeggiator routes incoming MIDI notes
+bool arpRoutingEnabled; // ACT: route keybed into arpeggiator (F1); persisted in ArpParameters[16]
 bool router_seq_tag;
 bool arp_send_notes;
 unsigned char pattern_number;
@@ -53,7 +53,9 @@ const byte default_aChord[8][2] PROGMEM = {
   {0, 0}
 };
 byte aChordSorted[8][2]; // sorted chord
-byte aChordPlay[128][2]; // played chord
+#define ARP_CHORD_PLAY_SLOT_COUNT 128
+
+byte aChordPlay[ARP_CHORD_PLAY_SLOT_COUNT][2]; // played chord
 byte aChordLatch[8][3]; // array to store notes to release when (un)latching
 unsigned char latchCounter; // counter for latch release
 unsigned char aTik;
@@ -71,6 +73,17 @@ byte lastNote[4] = {0, 0, 0, 0};
 
 unsigned char  ArpParameters[4][20]; // each device has its own ArpParameters[4][20]
 unsigned char  ArpParametersOrig[20];
+
+/* aChordPlay[128][2]: index = (arpNoteCount * octave * mltp) + (note * mltp + repeat-1); repeat starts at 1 */
+static void arp_fill_chord_play_slot(unsigned char octaveIndex, unsigned char repeatIndex, unsigned char noteIndex)
+{
+  unsigned int chordPlayIndex =
+      (unsigned int)(arpNoteCount * octaveIndex * aMltp) + (unsigned int)(noteIndex * aMltp + (repeatIndex - 1)); // k-1 because k starts at 1
+  if (chordPlayIndex >= ARP_CHORD_PLAY_SLOT_COUNT)
+    return;
+  aChordPlay[chordPlayIndex][0] = aChordSorted[noteIndex][0] + 12 * octaveIndex;
+  aChordPlay[chordPlayIndex][1] = aChordSorted[noteIndex][1];
+}
 
 void RouterSplit_MigrateArpOrigIfLegacyBankstick(unsigned char bankstick_marker_byte_127)
 {
@@ -99,7 +112,7 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
   {120, 20, 230},   // bpm value
   {false, false, true},  // thru : arp_send_notes
   {0, 0, 1},  // grv
-  {false, false, true}, // ui_aHold
+  {false, false, true}, // [4] ui_aHold — ARP hold (Shift+F1); F1 blinks when on with ACT
   {ROUTER_SPLIT_FULL_KEYBED, 0, 2},  // MOD: default AxS (full keybed); A/S=1; S/A=2
   {59, 1, 126}, // ui_aSplit = 59; // B before C3
   {3, 0, 6},  //  ui_TrspA = 3
@@ -110,9 +123,9 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
   {1, 1,  4}, //  arp_mltp
   {3, 1, 95}, //  arpgate
   {0, 0, 3},  //  ui_aOctave 8va
-  {0, 0, 1},  // seq toggle
-  {false, false, true}, // active arp
-  {false, false, true}, // active seq
+  {0, 0, 1},  // [15] ui_seqLatch — SEQ latch (Shift+F2); F2 blinks when on with PLAY
+  {false, false, true}, // [16] arpRoutingEnabled — ACT (F1 steady when on, hold off)
+  {false, false, true}, // [17] ui_seqPlay — SEQ play armed (F2 steady when on, latch off)
   {3, 1, 47}, // seq speed max could be 96 (2mes)
   {0, 0, 32}, // seq Len stored in patch: 0 = no sequence, 1..32 = step count
 };
@@ -318,7 +331,7 @@ void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned c
   {
     case 0: // noteOff
       // if hold (arp) is active and keys released, don't forward event to aChord
-      if (ui_aHold)
+      if (ARP_HoldMechanismActive())
       {
         // feed the arp latch  buffer to release notes later, and return
         ARP_CaptureLatchNoteOff(pitch, velocity, channel);
@@ -556,12 +569,11 @@ void ARP_PlayFromClockTick(void)
       // set the step
       // what to play ? aChordPlay ! new version with aChordsorted (0.99i)
       // to modulate by pattern : TO DO
+      /* Fill aChordPlay from aChordSorted (pattern modulation: TODO) */
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
-          for (unsigned char i = 0; i < arpNoteCount; ++i) {
-            aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 because k starts at 1
-            aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][1] = aChordSorted[i][1];
-          }
+          for (unsigned char i = 0; i < arpNoteCount; ++i)
+            arp_fill_chord_play_slot(j, k, i);
         }
       }
 #if DEBUG_ARP2CHORD
@@ -742,12 +754,11 @@ void ARP_PlayFromGateEdge(bool gateHigh)
 
       // what to play ? aChordPlay ! new version with aChordsorted (0.99i)
       // to modulate by pattern : TO DO
+      /* Fill aChordPlay from aChordSorted (pattern modulation: TODO) */
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
-          for (unsigned char i = 0; i < arpNoteCount; ++i) {
-            aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][0] = aChordSorted[i][0] + 12 * j; // k-1 because k starts at 1
-            aChordPlay[(arpNoteCount * j * aMltp) + (i * aMltp + (k - 1))][1] = aChordSorted[i][1];
-          }
+          for (unsigned char i = 0; i < arpNoteCount; ++i)
+            arp_fill_chord_play_slot(j, k, i);
         }
       }
 #if DEBUG_ARP2CHORD
