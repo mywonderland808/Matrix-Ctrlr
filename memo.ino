@@ -18,6 +18,8 @@
 #include <EEPROM24LC256_512.h>
 #include <Wire.h>
 #include "chaosmatrix.h"
+#include "device.h"
+#include "define.h"
 #include "din.h"
 #include "memo.h"
 #include "softpanel.h"
@@ -34,6 +36,19 @@
 unsigned char dataPage[128]; // ext EEPROM
 unsigned char ToneName[8];
 
+void Memo_ClampBankPatch(unsigned char *bank, unsigned char *patch)
+{
+  if (*bank > uBANK_MAX)
+    *bank = uBANK_MAX;
+  if (*patch > uPATCH_MAX)
+    *patch = uPATCH_MAX;
+}
+
+unsigned char Memo_DeviceIndexValid(unsigned char device)
+{
+  return (unsigned char)(device <= MATRIX_DEVICE_D);
+}
+
 /////////////////////////////////////////////////////////
 // This function read a patch stored into BS
 // This function loads the patch structure from EEPROM/BankStick
@@ -41,6 +56,8 @@ unsigned char ToneName[8];
 unsigned char PATCH_Load(unsigned char bank, unsigned char patch)
 {
   unsigned char i;
+
+  Memo_ClampBankPatch(&bank, &patch);
 
   // offset page = patch + 100 x bank, car il y a 100 patch par bank
   if (bank < 5)
@@ -109,6 +126,8 @@ unsigned char PATCH_Load(unsigned char bank, unsigned char patch)
 unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool method)
 {
   unsigned char i;
+
+  Memo_ClampBankPatch(&bank, &patch);
 
   // trick:
   // we could use 2 pages to store the 256 bytes as 2x128 but that cost twice RAM
@@ -269,6 +288,10 @@ void Read_Patch_From_BS(unsigned char device, unsigned char bank, unsigned char 
 {
   unsigned char j;
 
+  if (!Memo_DeviceIndexValid(device))
+    return;
+
+  Memo_ClampBankPatch(&bank, &patch);
   PATCH_Load(bank, patch); // we feed the  arrays[]
 
   // matrix patch
@@ -335,6 +358,11 @@ void Write_Patch_To_BS(unsigned char device, unsigned char bank, unsigned char p
 {
   unsigned char j;
 
+  if (!Memo_DeviceIndexValid(device))
+    return;
+
+  Memo_ClampBankPatch(&bank, &patch);
+
   for ( j = 0; j < 134; j++)
     EditBufferOrig[j] = EditBuffer[device][j];
 
@@ -396,6 +424,11 @@ void Write_Bank_To_BS(unsigned char device, unsigned char bank, unsigned char pa
 {
   unsigned char j;
 
+  if (!Memo_DeviceIndexValid(device))
+    return;
+
+  Memo_ClampBankPatch(&bank, &patch);
+
 #if DEBUG_eeprom
   Serial.print(F("Write_Bank_To_BS()/ device = ")); Serial.print(device, DEC); Serial.print(F("/ bank = ")); Serial.print(bank, DEC); Serial.print(F("/ patch = ")); Serial.println(patch, DEC);
   Serial.println();
@@ -444,6 +477,11 @@ void Write_Bank_To_BS(unsigned char device, unsigned char bank, unsigned char pa
 ////////////////////////////////////////////////////////////////////////////
 void Write_Bank_To_BS2(unsigned char device, unsigned char bank, unsigned char patch)
 {
+  if (!Memo_DeviceIndexValid(device))
+    return;
+
+  Memo_ClampBankPatch(&bank, &patch);
+
   for (unsigned char i = 8; i < 134; i++)
     dataPage[i - 8] = EditBuffer[device][i]; // data of EditBuffer[device]
 
@@ -712,7 +750,7 @@ void FORMAT_Memory(unsigned char memory)
       lcd.setCursor(0, 0);
       lcd.print(F("CLEARING WITH 0xff   "));
 
-      for (unsigned int addr = 0; addr <= EEPROM.length(); addr++)
+      for (unsigned int addr = 0; addr < EEPROM.length(); addr++)
       {
         EEPROM.write(addr, 0xff);
 

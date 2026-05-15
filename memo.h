@@ -30,6 +30,8 @@
 // Prototypes
 /////////////////////////////////////////////////////////////////////////////
 
+void Memo_ClampBankPatch(unsigned char *bank, unsigned char *patch);
+unsigned char Memo_DeviceIndexValid(unsigned char device);
 
 //unsigned char PATCH_ReadByte(unsigned char addr);
 //void PATCH_WriteByte(unsigned char addr, unsigned char biite);
