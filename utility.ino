@@ -1,4 +1,5 @@
 #include <SRIO_mxctr.h>
+#include <avr/interrupt.h>
 #include "din.h"
 #include "define.h"
 /*
@@ -14,12 +15,12 @@
 #define bitWrite(value, bit, bitvalue) (bitvalue ? bitSet(value, bit) : bitClear(value, bit))
 #define invertByte(value) ((value) ^ 0xFF)
 
-static unsigned char led_toggle_layer[NBR_LED];
-static unsigned char led_selection_layer[NBR_LED];
-static unsigned char led_activity_layer[NBR_LED];
-static unsigned char led_committed_state[NBR_LED];
-static unsigned char led_write_layer = LED_LAYER_TOGGLE;
-static unsigned char led_layers_initialized = 0;
+static volatile unsigned char led_toggle_layer[NBR_LED];
+static volatile unsigned char led_selection_layer[NBR_LED];
+static volatile unsigned char led_activity_layer[NBR_LED];
+static volatile unsigned char led_committed_state[NBR_LED];
+static volatile unsigned char led_write_layer = LED_LAYER_TOGGLE;
+static volatile unsigned char led_layers_initialized = 0;
 
 static unsigned char LED_IsPrimaryModePin(unsigned char pin)
 {
@@ -84,9 +85,13 @@ void LED_ClearLayer(unsigned char layer)
     target[i] = 0;
 }
 
+/* Push resolved layer state to the LED shift register. cli/sei (avr/interrupt.h) mask
+   interrupts for this loop: Timer/MIDI/DIN ISRs also write led_*_layer[] and must not
+   interleave with a partial commit or led_committed_state would diverge from hardware. */
 void LED_Commit(void)
 {
   LED_InitLayersIfNeeded();
+  cli();
   for (unsigned char pin = 0; pin < NBR_LED; ++pin)
   {
     unsigned char resolved = LED_ResolvePinState(pin);
@@ -96,6 +101,7 @@ void LED_Commit(void)
       led_committed_state[pin] = resolved;
     }
   }
+  sei();
 }
 
 ////////////////////////////////////////////////////////////////////
