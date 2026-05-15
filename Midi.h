@@ -30,6 +30,9 @@ void MIDI_SendSustainBuffer(unsigned char value);
 void MIDI_Send_BreathController(unsigned char interface, unsigned char value);
 void MIDI_SetBank(unsigned char interface, unsigned char bank);
 
+void MatrixDevice_SendNoteOn(unsigned char matrixDevice, byte pitch, byte velocity, byte channel);
+void MatrixDevice_SendNoteOff(unsigned char matrixDevice, byte pitch, byte velocity, byte channel);
+
 //void MIDI_SavePatch(unsigned char banksaved, unsigned char programsaved);
 void MIDI_SendCC(unsigned char pin, unsigned int pin_value);
 void MIDI_EnterRemoteEdit(unsigned char interface);

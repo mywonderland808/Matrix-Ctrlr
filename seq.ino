@@ -1,6 +1,8 @@
 #include "ui_arp.h"
 #include "arp.h"
 #include "seq.h"
+#include "device.h"
+#include "Midi.h"
 
 #define seqLengthMAX 32
 
@@ -558,6 +560,22 @@ void Insert_SeqRest(unsigned char param)
 /////////////////////////////////////////////////////////////////////////////////////////
 // used to play the seq
 /////////////////////////////////////////////////////////////////////////////////////////
+void UI_Seq_StopPlaybackFromLatch(void)
+{
+  if (!ui_seqPlay || !seqTriggerActive)
+    return;
+
+  seqTriggerActive = false;
+  if (seqTriggerKeyNote != 255)
+    SEQ_SetTriggerFromKeyEvent(seqTriggerKeyNote, 0, MIDI_CHANNEL, false);
+  else if (seqLastSoundingNote != 255)
+    MatrixDevice_SendNoteOff(device, seqLastSoundingNote, 0, MIDI_CHANNEL);
+
+  seqTriggerKeyHeld = false;
+  seqTriggerKeyNote = 255;
+  seqLastSoundingNote = 255;
+}
+
 void SEQ_SetTriggerFromKeyEvent(byte pitch, byte velocity, byte channel, bool type)
 {
   if (ui_seqPlay && (channel == MIDI_CHANNEL))
@@ -570,7 +588,7 @@ void SEQ_SetTriggerFromKeyEvent(byte pitch, byte velocity, byte channel, bool ty
        other voices on the same channel are left untouched. */
     if (type && seqTriggerKeyHeld && seqLastSoundingNote != 255)
     {
-      MIDI1.sendNoteOff(seqLastSoundingNote, 0, MIDI_CHANNEL);
+      MatrixDevice_SendNoteOff(device, seqLastSoundingNote, 0, MIDI_CHANNEL);
       if (arp_send_notes)
         MIDI3.sendNoteOff(seqLastSoundingNote, 0, MIDI_CHANNEL);
       seqLastSoundingNote = 255;
@@ -625,7 +643,7 @@ void SEQ_PlayFromClockTick(void)
     {
       if (seqPlayStep >= SeqPlaybackSteps())
         seqPlayStep = 0;
-      //MIDI1.sendNoteOn(sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
+      //MatrixDevice_SendNoteOn(device, sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
       // new model with triggers:
       // pitch = Seq[i] - Seq[0] + trigger
       // idem velocity,
@@ -643,7 +661,7 @@ void SEQ_PlayFromClockTick(void)
       else // else normal note
       {
         seqLastSoundingNote = sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36);
-        MIDI1.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
+        MatrixDevice_SendNoteOn(device, seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         if (arp_send_notes)
         {
           MIDI3.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
@@ -672,7 +690,7 @@ void SEQ_PlayFromClockTick(void)
     //if it was a tie note, get previous pitch and send note off
     if (sequence[seqPlayStep][1] > 127)
     {
-      MIDI1.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
+      MatrixDevice_SendNoteOff(device, sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
       if (arp_send_notes)
       {
         MIDI3.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
@@ -680,7 +698,7 @@ void SEQ_PlayFromClockTick(void)
     }
     else if (sequence[seqPlayStep][1] != 0)
     {
-      MIDI1.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
+      MatrixDevice_SendNoteOff(device, sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
       if (arp_send_notes)
       {
         MIDI3.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
@@ -723,7 +741,7 @@ void SEQ_PlayFromClockTick(void)
       else if (sequence[seqPlayStep][1] > 127) // if it's a 'tie'
       {
         // play pitch of previous note with a zero velocity
-        MIDI1.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
+        MatrixDevice_SendNoteOff(device, sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
         if (arp_send_notes)
         {
           MIDI3.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
@@ -733,7 +751,7 @@ void SEQ_PlayFromClockTick(void)
       }
       else // play note off normally
       {
-        MIDI1.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
+        MatrixDevice_SendNoteOff(device, sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         if (arp_send_notes)
         {
           MIDI3.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
@@ -795,7 +813,7 @@ void SEQ_PlayFromGateEdge(bool gateHigh)
       skipSeqStep = 0; // reset
       if (seqPlayStep >= SeqPlaybackSteps())
         seqPlayStep = 0;
-      //MIDI1.sendNoteOn(sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
+      //MatrixDevice_SendNoteOn(device, sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
       // new model with triggers:
       // pitch = Seq[i] - Seq[0] + trigger
       // idem velocity,
@@ -813,7 +831,7 @@ void SEQ_PlayFromGateEdge(bool gateHigh)
       else // else normal note
       {
         seqLastSoundingNote = sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36);
-        MIDI1.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
+        MatrixDevice_SendNoteOn(device, seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         if (arp_send_notes)
         {
           MIDI3.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
@@ -842,7 +860,7 @@ void SEQ_PlayFromGateEdge(bool gateHigh)
     //if it was a tie note, get previous pitch and send note off
     if (sequence[seqPlayStep][1] > 127)
     {
-      MIDI1.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
+      MatrixDevice_SendNoteOff(device, sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
       if (arp_send_notes)
       {
         MIDI3.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
@@ -850,7 +868,7 @@ void SEQ_PlayFromGateEdge(bool gateHigh)
     }
     else if (sequence[seqPlayStep][1] != 0)
     {
-      MIDI1.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
+      MatrixDevice_SendNoteOff(device, sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
       if (arp_send_notes)
       {
         MIDI3.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
@@ -893,7 +911,7 @@ void SEQ_PlayFromGateEdge(bool gateHigh)
       else if (sequence[seqPlayStep][1] > 127) // if it's a 'tie'
       {
         // play pitch of previous note with a zero velocity
-        MIDI1.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
+        MatrixDevice_SendNoteOff(device, sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
         if (arp_send_notes)
         {
           MIDI3.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
@@ -903,7 +921,7 @@ void SEQ_PlayFromGateEdge(bool gateHigh)
       }
       else // play note off normally
       {
-        MIDI1.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
+        MatrixDevice_SendNoteOff(device, sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         if (arp_send_notes)
         {
           MIDI3.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);

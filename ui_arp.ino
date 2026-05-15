@@ -304,7 +304,7 @@ unsigned char arp_on; // launch clockbox (PLAY/STOP)
 
 unsigned char ui_SetAB;
 bool ui_aSplitLearning;
-bool ui_toggleSeq;
+bool ui_seqLatch;
 unsigned char ui_aSplit;
 unsigned char ui_TrspA;
 unsigned char ui_TrspB;
@@ -331,7 +331,7 @@ static void UI_Arp_ClearSeqRoutingState(void)
 {
   ui_seqRec = false;
   ui_seqPlay = false;
-  ui_toggleSeq = false;
+  ui_seqLatch = false;
   seqTick = 0;
   seqTriggerActive = false;
   seqTriggerKeyHeld = false;
@@ -369,6 +369,22 @@ void UI_Arp_OnSeqRoutingEnabled(void)
     return;
   if (ui_seqRec || ui_seqPlay)
     UI_Arp_ClearArpRoutingState();
+}
+
+void UI_Arp_SetSeqLatch(bool latchOn)
+{
+  if (ui_seqLatch == latchOn)
+    return;
+  ui_seqLatch = latchOn;
+  ArpParameters[device][15] = ui_seqLatch;
+  ArpParametersOrig[15] = ui_seqLatch;
+  if (!latchOn)
+    UI_Seq_StopPlaybackFromLatch();
+}
+
+void UI_Arp_ToggleSeqLatch(void)
+{
+  UI_Arp_SetSeqLatch(!ui_seqLatch);
 }
 
 /* Matches SEQ loop span used for playback (seqLength 0 + Param 19 unset → full row). */
@@ -699,7 +715,7 @@ void UI_Display_Arp()
         lcd.print(F(" .  "));
 
       lcd.setCursor(8, 1);
-      if (ui_seqPlay && ui_toggleSeq)
+      if (ui_seqPlay && ui_seqLatch)
       {
         lcd.print(F("togl"));
       }
@@ -1049,7 +1065,7 @@ void UI_Handle_Arp()
     case SOFT_EDIT_F2:
       if (Shift)
       {
-        ui_toggleSeq = !ui_toggleSeq;
+        UI_Arp_ToggleSeqLatch();
       }
       else
       {
@@ -1090,13 +1106,6 @@ void UI_Handle_Arp()
 
       case SOFT_EDIT_4: // swing time
         // SEE BELOW
-        break;
-
-      case SOFT_EDIT_5:
-        if (ui_aHold)
-          ARP_ReleaseLatchedNoteOffs(ui_aHold);
-        ui_aHold = !ui_aHold;
-        SoftPanel_AckSoftKeyActivity();
         break;
 
       default:
@@ -1343,7 +1352,7 @@ void UI_Handle_Arp()
           }
         }
         ui_seqRec = false;
-        ui_seqPlay = !ui_seqPlay; // + ui_toggleSeq
+        ui_seqPlay = !ui_seqPlay; // + ui_seqLatch
         seqTick = 0;
         if (ui_seqPlay)
           UI_Arp_OnSeqRoutingEnabled();
@@ -1486,7 +1495,7 @@ void UI_Arp_ResetRuntime(void)
   arpRoutingEnabled = false;
   active_arp = false;
 
-  ui_toggleSeq = false;
+  ui_seqLatch = false;
   seqTick = 0;
   ui_seqRec = false;
   ui_seqPlay = false;

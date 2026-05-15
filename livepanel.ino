@@ -434,9 +434,9 @@ void LivePanel_BlinkLEDs(void)
       DOUT_PinSet(DOUT_F1, DIN_STATE_OFF);
 
     // blink F2 led if seqplay & toggle
-    if (ui_seqPlay && !ui_toggleSeq)
+    if (ui_seqPlay && !ui_seqLatch)
       DOUT_PinSet(DOUT_F2, DIN_STATE_ON);
-    else if (ui_seqPlay && ui_toggleSeq)
+    else if (ui_seqPlay && ui_seqLatch)
       DOUT_PinSet(DOUT_F2, blink);
 
     else

@@ -19,6 +19,7 @@
 #include "device.h"
 #include "define.h"
 #include "chaosmatrix.h"
+#include "Midi.h"
 
 ////////////////////////////////////
 // Globals
@@ -154,7 +155,7 @@ void ArpParameters_Load(unsigned char device)
   ui_aMltp = ArpParameters[device][12];
   ui_aGate = ArpParameters[device][13];
   ui_aOctave = ArpParameters[device][14];
-  ui_toggleSeq = ArpParameters[device][15];
+  ui_seqLatch = ArpParameters[device][15];
   arpRoutingEnabled = ArpParameters[device][16];
   ui_seqPlay = ArpParameters[device][17];
   seqSpeed = ArpParameters[device][18];
@@ -190,7 +191,7 @@ void ArpParameters_Store(unsigned char device)
     ArpParametersOrig[12 ] = ArpParameters[device][12] = ui_aMltp ;
     ArpParametersOrig[13 ] = ArpParameters[device][13] = ui_aGate ;
     ArpParametersOrig[14 ] = ArpParameters[device][14] = ui_aOctave ;
-    ArpParametersOrig[15 ] = ArpParameters[device][15] = ui_toggleSeq;
+    ArpParametersOrig[15 ] = ArpParameters[device][15] = ui_seqLatch;
     ArpParametersOrig[16 ] = ArpParameters[device][16] = arpRoutingEnabled ;
     ArpParametersOrig[17 ] = ArpParameters[device][17] = ui_seqPlay ;
     ArpParametersOrig[18 ] = ArpParameters[device][18] = seqSpeed ;
@@ -228,7 +229,7 @@ void ArpParameters_Init(unsigned char device)
   ui_aMltp = ArpParameters[device][12];
   ui_aGate = ArpParameters[device][13];
   ui_aOctave = ArpParameters[device][14];
-  ui_toggleSeq = ArpParameters[device][15];
+  ui_seqLatch = ArpParameters[device][15];
   arpRoutingEnabled = ArpParameters[device][16];
   ui_seqPlay = ArpParameters[device][17];
   seqSpeed = ArpParameters[device][18];
@@ -576,7 +577,7 @@ void ARP_PlayFromClockTick(void)
 #endif
 
       // send Note On event:
-      MIDI1.sendNoteOn(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
+      MatrixDevice_SendNoteOn(device, aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
       if (arp_send_notes)
       {
         MIDI3.sendNoteOn(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
@@ -599,7 +600,7 @@ void ARP_PlayFromClockTick(void)
     if (aGate > 0 && aTik == aGate)
     {
       //if(AB_ArpSeq_Cfg)
-      MIDI1.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
+      MatrixDevice_SendNoteOff(device, aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
       if (arp_send_notes)
       {
         MIDI3.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
@@ -632,7 +633,7 @@ void ARP_PlayFromClockTick(void)
       /* Legato gate (ui_aGate==0): release at subdivision boundary so NoteOff never coincides with NoteOn on tik 0. */
       if (aGate == 0)
       {
-        MIDI1.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
+        MatrixDevice_SendNoteOff(device, aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
         if (arp_send_notes)
         {
           MIDI3.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
@@ -692,7 +693,7 @@ void ARP_PlayFromClockTick(void)
   if ((lastNote[3] == true) && (arpNoteCount == 0)) // prior 0.99l
     //  if ((lastNote[3] == true) && (active_arp = false)) // since 0.99l2 BUGGY
   {
-    MIDI1.sendNoteOff(lastNote[0], lastNote[1], lastNote[2]);
+    MatrixDevice_SendNoteOff(device, lastNote[0], lastNote[1], lastNote[2]);
     if (arp_send_notes)
     {
       MIDI3.sendNoteOff(lastNote[0], lastNote[1], lastNote[2]);
@@ -761,7 +762,7 @@ void ARP_PlayFromGateEdge(bool gateHigh)
 #endif
 
       // send Note On event:
-      MIDI1.sendNoteOn(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
+      MatrixDevice_SendNoteOn(device, aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
       if (arp_send_notes)
       {
         MIDI3.sendNoteOn(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
@@ -785,7 +786,7 @@ void ARP_PlayFromGateEdge(bool gateHigh)
     if (gateHigh == false)
     {
       //if(AB_ArpSeq_Cfg)
-      MIDI1.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
+      MatrixDevice_SendNoteOff(device, aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
       if (arp_send_notes)
       {
         MIDI3.sendNoteOff(aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
@@ -848,7 +849,7 @@ void ARP_PlayFromGateEdge(bool gateHigh)
   if ((lastNote[3] == true) && (arpNoteCount == 0)) // prior 0.99l
     //  if ((lastNote[3] == true) && (active_arp = false)) // since 0.99l2 BUGGY
   {
-    MIDI1.sendNoteOff(lastNote[0], lastNote[1], lastNote[2]);
+    MatrixDevice_SendNoteOff(device, lastNote[0], lastNote[1], lastNote[2]);
     if (arp_send_notes)
     {
       MIDI3.sendNoteOff(lastNote[0], lastNote[1], lastNote[2]);
@@ -905,7 +906,7 @@ void ARP_ReleaseLatchedNoteOffs(bool releaseNow)
     {
       while (i < latchCounter)
       {
-        MIDI1.sendNoteOff( aChordLatch[i][0], aChordLatch[i][1], aChordLatch[i][2] );
+        MatrixDevice_SendNoteOff(device,  aChordLatch[i][0], aChordLatch[i][1], aChordLatch[i][2] );
         ++i;
       }
       latchCounter = 0; // reset

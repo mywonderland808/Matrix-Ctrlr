@@ -27,5 +27,6 @@ extern unsigned char seqSpeed; // 0 - 255
 extern signed char skipSeqStep;
 
 extern void Insert_SeqRest(unsigned char param);
+void UI_Seq_StopPlaybackFromLatch(void);
 
 #endif

@@ -215,6 +215,7 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
 byte seqTriggerKeyNote = 255; // key pushed while Seq played
 byte aSplit; // split note A/B = C4 (3rd octave on Matrix 6 keyboard)
 static unsigned char routerSplitZoneMode;
+static bool cc64PedalHeldForSeqLatch;
 
 /* SEQ keyboard zone (split modes only). AxS (FULL_KEYBED): whole board; ARP xor SEQ enforced in ui_arp.ino. */
 static bool Router_IsPitchInSeqZone(byte pitch)
@@ -279,16 +280,16 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
       if (ui_aHold && arpRoutingEnabled)
         ARP_CaptureLatchNoteOff(pitch, velocity, channel);
       else
-        MIDI1.sendNoteOff(pitch, velocity, channel);
+        MatrixDevice_SendNoteOff(device, pitch, velocity, channel);
 
       if (ui_seqRec || ui_seqPlay)
       {
         if (ui_seqRec)
-          MIDI1.sendNoteOff(pitch, velocity, channel);
+          MatrixDevice_SendNoteOff(device, pitch, velocity, channel);
 
         if (ui_seqPlay && seqTriggerKeyHeld && (pitch == seqTriggerKeyNote))
         {
-          if (ui_toggleSeq)
+          if (ui_seqLatch)
           {
             seqTriggerKeyHeld = false;
             seqTriggerKeyNote = 255;
@@ -326,7 +327,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
     else if (ui_aHold && (routerSplitZoneMode == ROUTER_SPLIT_ARP_BELOW_SPLIT) && (pitch < aSplit))
       ARP_CaptureLatchNoteOff(pitch, velocity, channel);
     else                                           //   if(1)// ((arpNoteCount >= 7-1)||(arpNoteCount==0))
-      MIDI1.sendNoteOff(pitch, velocity, channel); // let pass last noteOff after arpegio ***
+      MatrixDevice_SendNoteOff(device, pitch, velocity, channel); // let pass last noteOff after arpegio ***
 
     if (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
     {
@@ -336,7 +337,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
       {
         // send to arp buffer
         ARP_UpdateNoteStack(pitch, velocity, channel, 0);
-        //if (arpNoteCount == 0) MIDI1.sendNoteOff(pitch, velocity, channel); // kill last note
+        //if (arpNoteCount == 0) MatrixDevice_SendNoteOff(device, pitch, velocity, channel); // kill last note
         ARP_UpdateTriggerState(pitch, velocity, channel, 0);
 
 #if DEBUG_ARP
@@ -348,14 +349,14 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
         if (ui_seqRec) // if we record a seq
         {
           //don't call the seqREC() with noteOff, only noteOn are useful
-          MIDI1.sendNoteOff(pitch, velocity, channel); // to listen what you rec !
+          MatrixDevice_SendNoteOff(device, pitch, velocity, channel); // to listen what you rec !
         }
 
         if (ui_seqPlay && seqTriggerKeyHeld && (pitch == seqTriggerKeyNote)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
         {
           // play notesOff from the sequence following midi clock and gate time and pattern and speed :
           // TO DO : it' done in SEQ() of seq.ino
-          if (ui_toggleSeq)
+          if (ui_seqLatch)
           {
             seqTriggerKeyHeld = false;
             seqTriggerKeyNote = 255;
@@ -381,7 +382,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
 #endif
       }
       else // normal behaviour : play notes thru
-        //MIDI1.sendNoteOff(pitch, velocity, channel); // ***
+        //MatrixDevice_SendNoteOff(device, pitch, velocity, channel); // ***
         return;
     }
     else
@@ -391,7 +392,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
       {
         // send to arp buffer
         ARP_UpdateNoteStack(pitch, velocity, channel, 0);
-        //if (arpNoteCount == 0) MIDI1.sendNoteOff(pitch, velocity, channel); // kill last note
+        //if (arpNoteCount == 0) MatrixDevice_SendNoteOff(device, pitch, velocity, channel); // kill last note
         ARP_UpdateTriggerState(pitch, velocity, channel, 0);
 
 #if DEBUG_ARP
@@ -403,14 +404,14 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
         if (ui_seqRec) // if we record a seq
         {
           //don't call the seqREC() with noteOff, only noteOn are useful
-          MIDI1.sendNoteOff(pitch, velocity, channel); // to listen what you rec !
+          MatrixDevice_SendNoteOff(device, pitch, velocity, channel); // to listen what you rec !
         }
 
         if (ui_seqPlay && seqTriggerKeyHeld && (pitch == seqTriggerKeyNote)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
         {
           // play notesOff from the sequence following midi clock and gate time and pattern and speed :
           // TO DO : it' done in SEQ() of seq.ino
-          if (ui_toggleSeq)
+          if (ui_seqLatch)
           {
             seqTriggerKeyHeld = false;
             seqTriggerKeyNote = 255;
@@ -436,7 +437,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
 #endif
       }
       else // normal behaviour : play notes thru
-        //MIDI1.sendNoteOff(pitch, velocity, channel); // *** double noteoff in midimonitor, comment required (see *** above)
+        //MatrixDevice_SendNoteOff(device, pitch, velocity, channel); // *** double noteoff in midimonitor, comment required (see *** above)
         return;
     }
   }
@@ -539,7 +540,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
           if (ui_seqRec)
           {
             Rec_Seq(pitch, velocity, channel, 0);
-            MIDI1.sendNoteOn(pitch, velocity, channel);
+            MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
 
 #if DEBUG_SEQ
             Serial.println(F("we are in Rec_Seq() inside router"));
@@ -576,7 +577,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
           return;
         }
 
-        MIDI1.sendNoteOn(pitch, velocity, channel);
+        MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
         return;
       }
 
@@ -598,7 +599,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
           if (ui_seqRec) // if we record a seq
           {
             Rec_Seq(pitch, velocity, channel, 0);       // opt = 0 for the moment TO IMPROVE
-            MIDI1.sendNoteOn(pitch, velocity, channel); // to listen what you rec !
+            MatrixDevice_SendNoteOn(device, pitch, velocity, channel); // to listen what you rec !
 
 #if DEBUG_SEQ
             Serial.println(F("we are in Rec_Seq() inside router"));
@@ -633,7 +634,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
 #endif
         }
         else // normal behabviour : play notes
-          MIDI1.sendNoteOn(pitch, velocity, channel);
+          MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
 
         return;
       }
@@ -655,7 +656,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
           if (ui_seqRec) // if we record a seq
           {
             Rec_Seq(pitch, velocity, channel, 0);       // opt = 0 for the moment TO IMPROVE
-            MIDI1.sendNoteOn(pitch, velocity, channel); // to listen what you rec !
+            MatrixDevice_SendNoteOn(device, pitch, velocity, channel); // to listen what you rec !
 
 #if DEBUG_SEQ
             Serial.println(F("we are in Rec_Seq() inside router"));
@@ -687,7 +688,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
 #endif
         }
         else // normal behabviour : play notes
-          MIDI1.sendNoteOn(pitch, velocity, channel);
+          MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
         return;
       }
     }
@@ -802,28 +803,50 @@ void HandleControlChange(byte channel, byte controlNumber, byte value)
       // MIDI CC 64 Damper Pedal /Sustain Pedal On/Off switch that controls sustain. (See also Sostenuto CC 66)
       // 0 to 63 = Off, 64 to 127 = On
       case 64:  // Sustain (pedal 2)
-        if (channel == MIDI_CHANNEL &&  arpRoutingEnabled) { // active_arp
-          /*if (value > 63)
-            ui_aHold = true;
-            else
-            ui_aHold = false;
-          */
-          // complicated on pedal release
-        }
-        else {
-          if (channel == MIDI_CHANNEL + 0)
-            MIDI1.sendControlChange(controlNumber, value, channel);
+        if (channel == MIDI_CHANNEL)
+        {
+          if (arpRoutingEnabled)
+          {
+            if (value > 63)
+              ui_aHold = true;
+            else if (ui_aHold)
+            {
+              ARP_ReleaseLatchedNoteOffs(true);
+              ui_aHold = false;
+            }
+          }
+          else if (ui_seqPlay && !ui_seqRec)
+          {
+            if (value > 63)
+            {
+              if (!cc64PedalHeldForSeqLatch)
+              {
+                UI_Arp_SetSeqLatch(true);
+                cc64PedalHeldForSeqLatch = true;
+              }
+            }
+            else if (cc64PedalHeldForSeqLatch)
+            {
+              UI_Arp_SetSeqLatch(false);
+              cc64PedalHeldForSeqLatch = false;
+            }
+          }
+          else
+          {
+            if (channel == MIDI_CHANNEL + 0)
+              MIDI1.sendControlChange(controlNumber, value, channel);
 
-          if (channel == MIDI_CHANNEL + 1)
-            MIDI2.sendControlChange(controlNumber, value, channel);
+            if (channel == MIDI_CHANNEL + 1)
+              MIDI2.sendControlChange(controlNumber, value, channel);
 
 #if SOFTSERIAL_ENABLED
-          if (channel == MIDI_CHANNEL + 2)
-            MIDI4.sendControlChange(controlNumber, value, channel);
+            if (channel == MIDI_CHANNEL + 2)
+              MIDI4.sendControlChange(controlNumber, value, channel);
 
-          if (channel == MIDI_CHANNEL + 3)
-            MIDI5.sendControlChange(controlNumber, value, channel);
+            if (channel == MIDI_CHANNEL + 3)
+              MIDI5.sendControlChange(controlNumber, value, channel);
 #endif
+          }
         }
         break;
 

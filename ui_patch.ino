@@ -459,11 +459,7 @@ void UI_Handle_Patch(void)
 
       case SOFT_EDIT_F2:
         if (Shift)
-        {
-          ui_toggleSeq = !ui_toggleSeq;
-          if (seqTriggerKeyNote != 255)
-            HandleNoteOff(seqTriggerKeyNote, 0x00, MIDI_CHANNEL);
-        }
+          UI_Arp_ToggleSeqLatch();
         else
         {
           ui_seqPlay = !ui_seqPlay;

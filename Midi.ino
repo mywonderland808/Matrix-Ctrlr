@@ -1164,3 +1164,53 @@ byte Translate_CC_SX(unsigned char ctrl)
   }
   return sx_param;
 }
+
+void MatrixDevice_SendNoteOn(unsigned char matrixDevice, byte pitch, byte velocity, byte channel)
+{
+  switch (Device_MatrixUart(matrixDevice))
+  {
+    case INTERFACE_SERIAL1:
+      MIDI1.sendNoteOn(pitch, velocity, channel);
+      break;
+    case INTERFACE_SERIAL2:
+      MIDI2.sendNoteOn(pitch, velocity, channel);
+      break;
+    case INTERFACE_SERIAL3:
+      break;
+#if SOFTSERIAL_ENABLED
+    case INTERFACE_SERIAL4:
+      MIDI4.sendNoteOn(pitch, velocity, channel);
+      break;
+    case INTERFACE_SERIAL5:
+      MIDI5.sendNoteOn(pitch, velocity, channel);
+      break;
+#endif
+    default:
+      break;
+  }
+}
+
+void MatrixDevice_SendNoteOff(unsigned char matrixDevice, byte pitch, byte velocity, byte channel)
+{
+  switch (Device_MatrixUart(matrixDevice))
+  {
+    case INTERFACE_SERIAL1:
+      MIDI1.sendNoteOff(pitch, velocity, channel);
+      break;
+    case INTERFACE_SERIAL2:
+      MIDI2.sendNoteOff(pitch, velocity, channel);
+      break;
+    case INTERFACE_SERIAL3:
+      break;
+#if SOFTSERIAL_ENABLED
+    case INTERFACE_SERIAL4:
+      MIDI4.sendNoteOff(pitch, velocity, channel);
+      break;
+    case INTERFACE_SERIAL5:
+      MIDI5.sendNoteOff(pitch, velocity, channel);
+      break;
+#endif
+    default:
+      break;
+  }
+}
