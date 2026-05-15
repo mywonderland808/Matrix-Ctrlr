@@ -16,5 +16,7 @@ unsigned char UI_Arp_SplitModeIsFullKeybed(void);
 void UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed(void);
 void UI_Arp_OnArpRoutingEnabled(unsigned char enabled);
 void UI_Arp_OnSeqRoutingEnabled(void);
+void UI_Arp_ResetRuntime(void);
+void Reset_UI_ARP(void);
 
 #endif

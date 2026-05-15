@@ -3,6 +3,7 @@
 #include "memo.h"
 #include "oner.h"
 #include "ui_patch.h"
+#include "ui_arp.h"
 #include "define.h"
 
 
@@ -147,8 +148,9 @@ void Boot(void)
   // load EditBufferOrig, (done previously above)
   // send Unison detune value TO DO to A, B, C, D : done in patch_init() in the loop
 
-  // load &ArpParameters into ui*_arpVar of last device (is this particular case : MtrixA)
-  ArpParameters_Load(MATRIX_DEVICE_A);
+  Read_Patch_From_BS(device, uBank[device], uPatch[device]);
+  UI_Arp_ResetRuntime();
+  ArpParameters_Load(device);
   ARP_ResetChordStack();
   initChords();
   delay(200);

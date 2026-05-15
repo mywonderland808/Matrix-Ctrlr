@@ -1472,14 +1472,10 @@ void ui_aSpeedGateGrooveLimits()
 }
 
 ///////////////////////////////////////////////////////////////////////////////////
-// reset arp ui_ parameters when loading a patch from eeprom external
+// Clear ARP/SEQ transport; does not load patch parameters from bankstick.
 ///////////////////////////////////////////////////////////////////////////////////
-void Reset_UI_ARP(void)
+void UI_Arp_ResetRuntime(void)
 {
-  // only work when device = A
-  if (device != MATRIX_DEVICE_A)
-    return; // quit
-
   if (ui_aHold == true)
     ARP_ReleaseLatchedNoteOffs(true);
 
@@ -1492,8 +1488,17 @@ void Reset_UI_ARP(void)
 
   ui_toggleSeq = false;
   seqTick = 0;
-  ui_seqPlay = ui_seqRec = false;
+  ui_seqRec = false;
+  ui_seqPlay = false;
+  seqTriggerActive = false;
+  seqTriggerKeyHeld = false;
+  seqTriggerKeyNote = 255;
+  seqLastSoundingNote = 255;
+}
 
+void Reset_UI_ARP(void)
+{
+  UI_Arp_ResetRuntime();
 }
 
 /////////////////////////////////////////////////////////////////////////////

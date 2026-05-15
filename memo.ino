@@ -288,26 +288,13 @@ void Read_Patch_From_BS(unsigned char device, unsigned char bank, unsigned char 
   for ( j = 0; j < 20; j++)
     ArpParameters[device][j] = ArpParametersOrig[j];
 
-  //    // shift the array into variables :
-  //    ArpParameters_Load(device);
+  for ( j = 0; j < 32; j++)
+  {
+    sequence[j][0] = sequenceOrig[j][0];
+    sequence[j][1] = sequenceOrig[j][1];
+  }
 
-  //sequence associated to patch
-  if (device == MATRIX_DEVICE_A)
-  {
-    for ( j = 0; j < 32; j++)
-    {
-      sequence[j][0] = sequenceOrig[j][0];
-      sequence[j][1] = sequenceOrig[j][1];
-    }
-  }
-  else
-  {
-    for ( j = 0; j < 32; j++)
-    {
-      sequence[j][0] = sequence[j][0];
-      sequence[j][1] = sequence[j][1];
-    }
-  }
+  ArpParameters_Load(device);
 
 
   //	Recall_LastBankPatch_from_EEPROM(); // <-- do not enable this here, it creates a loop on uBS uPatch[device]
@@ -363,21 +350,10 @@ void Write_Patch_To_BS(unsigned char device, unsigned char bank, unsigned char p
   for ( j = 0; j < 20; j++)
     ArpParametersOrig[j] = ArpParameters[device][j];
 
-  //sequence associated to patch
-  if (device == MATRIX_DEVICE_A)
+  for ( j = 0; j < 32; j++)
   {
-    for ( j = 0; j < 32; j++)
-    {
-      sequenceOrig[j][0] = sequence[j][0];
-      sequenceOrig[j][1] = sequence[j][1];
-    }
-  }
-  else
-  {
-    for ( j = 0; j < 32; j++) {
-      sequenceOrig[j][0] = sequenceOrig[j][0];
-      sequenceOrig[j][1] = sequenceOrig[j][1];
-    }
+    sequenceOrig[j][0] = sequence[j][0];
+    sequenceOrig[j][1] = sequence[j][1];
   }
 
 #if DEBUG_eeprom
@@ -437,13 +413,10 @@ void Write_Bank_To_BS(unsigned char device, unsigned char bank, unsigned char pa
   for ( j = 0; j < 20; j++)
     ArpParametersOrig[j] = ArpParameters[device][j];
 
-  if (device == MATRIX_DEVICE_A)
+  for ( j = 0; j < 32; j++)
   {
-    for ( j = 0; j < 32; j++)
-    {
-      sequenceOrig[j][0] = sequence[j][0];
-      sequenceOrig[j][1] = sequence[j][1];
-    }
+    sequenceOrig[j][0] = sequence[j][0];
+    sequenceOrig[j][1] = sequence[j][1];
   }
 
   // section below removed in 1.02c

@@ -976,44 +976,24 @@ void HandleProgramChange(byte channel, byte program)
     if (localControl)
     {
       /* LOC ON: Ctrlr BS snapshot + SysEx snapshot to Matrix (legacy DAW/Library authority). */
-      switch (device)
-      {
-      case MATRIX_DEVICE_A:
-        ARP_GLOBAL_INIT(device);
-        Reset_UI_ARP();
-        Read_Patch_From_BS(device, uBank[device], uPatch[device]);
-        UpdateDinStates();
-        SendEditBuffer(device, mxUart);
-        MIDI_Send_UNISONDETUNE(mxUart, UnisonDetune[device]);
-        ArpParameters_Load(device);
-        break;
-
-      case MATRIX_DEVICE_B:
-      case MATRIX_DEVICE_C:
-      case MATRIX_DEVICE_D:
-        Read_Patch_From_BS(device, uBank[device], uPatch[device]);
-        UpdateDinStates();
-        SendEditBuffer(device, mxUart);
-        MIDI_Send_UNISONDETUNE(mxUart, UnisonDetune[device]);
-        break;
-      }
+      Read_Patch_From_BS(device, uBank[device], uPatch[device]);
+      UI_Arp_ResetRuntime();
+      ArpParameters_Load(device);
+      UpdateDinStates();
+      SendEditBuffer(device, mxUart);
+      MIDI_Send_UNISONDETUNE(mxUart, UnisonDetune[device]);
     }
     else
     {
       /* LOC OFF: MIDI bank/program to Matrix UART, then GET to align Ctrlr RAM + naming. */
-      if (device == MATRIX_DEVICE_A)
-      {
-        ARP_GLOBAL_INIT(device);
-        Reset_UI_ARP();
-      }
+      UI_Arp_ResetRuntime();
       UpdateDinStates();
       if (!Device_MatrixIs6(device))
         MIDI_SetBank(mxUart, uBank[device]);
       MIDI_SendPatchProgram(mxUart, program);
       UI_Patch_InvalidateRamSlotSync(device);
       MIDI_RequestCurrentEditBuffer(device, mxUart);
-      if (device == MATRIX_DEVICE_A)
-        ArpParameters_Load(device);
+      ArpParameters_Load(device);
     }
 
     SoftPanel.Mode = Patch;

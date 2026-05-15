@@ -6,6 +6,8 @@
 #include "Midi.h"
 #include "device.h"
 #include "define.h"
+#include "memo.h"
+#include "ui_arp.h"
 #include <EEPROM.h>
 
 unsigned char uBank[4];
@@ -431,6 +433,9 @@ void UI_Handle_Patch(void)
     {
       unsigned long t = millis();
       patch_scroll_poll_window_end_ms = t + PATCH_SCROLL_PREVIEW_MS + PATCH_SCROLL_POLL_TAIL_MS;
+      Read_Patch_From_BS(device, tBank, tPatch);
+      UI_Arp_ResetRuntime();
+      ArpParameters_Load(device);
     }
     UI_Display_Patch(); // to update patch name on display
 
@@ -559,9 +564,9 @@ void UI_Handle_Patch(void)
 
         UI_Patch_SendSelectedToMatrix(uBank[device], uPatch[device]);
         UI_Patch_InvalidateRamSlotSync(device);
-        ARP_GLOBAL_INIT(device);
-        Reset_UI_ARP(); // keep arp state consistent with patch selection
-        // send Bank and Patch number & EditBuffer[device] to Core  Midi out :
+        Read_Patch_From_BS(device, tBank, tPatch);
+        UI_Arp_ResetRuntime();
+        ArpParameters_Load(device);
         UI_Patch_MirrorPatchNavToCore(uBank[device], uPatch[device]);
         UI_Display_Patch();
 
@@ -581,9 +586,9 @@ void UI_Handle_Patch(void)
         tPatch = uPatch[device];
         UI_Patch_SendSelectedToMatrix(uBank[device], uPatch[device]);
         UI_Patch_InvalidateRamSlotSync(device);
-        ARP_GLOBAL_INIT(device);
-        Reset_UI_ARP(); // keep arp state consistent with patch selection
-        // send Bank et Patch number to Core  Midi out
+        Read_Patch_From_BS(device, tBank, tPatch);
+        UI_Arp_ResetRuntime();
+        ArpParameters_Load(device);
         UI_Patch_MirrorPatchNavToCore(uBank[device], uPatch[device]);
         UI_Display_Patch();
 
@@ -612,8 +617,9 @@ void UI_Handle_Patch(void)
           if (uBank[device] != ub_prev || uPatch[device] != up_prev)
             UI_Patch_InvalidateRamSlotSync(device);
         }
-        ARP_GLOBAL_INIT(device);
-        Reset_UI_ARP(); // keep arp state consistent with patch selection
+        Read_Patch_From_BS(device, tBank, tPatch);
+        UI_Arp_ResetRuntime();
+        ArpParameters_Load(device);
         UI_Display_Patch(); // refresh selected slot
         // send Bank et Patch number & EditBuffer[device] to Core  Midi out :
         UI_Patch_MirrorPatchNavToCore(uBank[device], uPatch[device]);

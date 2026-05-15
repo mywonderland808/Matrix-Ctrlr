@@ -6,7 +6,9 @@
 #include "chaosmatrix.h"
 //#include "arp.h"
 #include "ui_patch.h"
-//#include "memo.h"
+#include "ui_arp.h"
+#include "memo.h"
+#include "arp.h"
 #include <EEPROM.h>
 
 //matrix_model_t matrix_model;
@@ -78,7 +80,8 @@ void Matrix_Modele_Init(void)
 ////////////////////////////////////////////////////////////////////////////
 void Device_Select(unsigned char pin)  // unsigned char Device_Select(unsigned char pin) return device;
 {
-  //SoftPanel.Mode = Device;
+  unsigned char previousDevice = device;
+
   RefreshSoftPanel = true;
 
   ///////////////////////// commande : ///////////////////////////////////
@@ -119,8 +122,15 @@ void Device_Select(unsigned char pin)  // unsigned char Device_Select(unsigned c
     Serial.println(F(" & modele is Matrix 1000 "));
 #endif
 
-  //  Choose EditBufferOrig, UnisonDetuneOrig, ArpParametersOrig, sequenceOrig :
-  PATCH_Load(uBank[device], uPatch[device]);
+  if (previousDevice != device)
+  {
+    ArpParameters_Store(previousDevice);
+    Write_Patch_To_BS(previousDevice, uBank[previousDevice], uPatch[previousDevice]);
+  }
+
+  ChooseEditBufferOrig(device);
+  UI_Arp_ResetRuntime();
+  ArpParameters_Load(device);
 
   // store in eeprom which device is edited -> NO, only when a patch is saved , don't use too much write.eeprom
 
@@ -231,10 +241,6 @@ void ChooseEditBufferOrig(unsigned char device)
 void ChooseUnisonDetuneOrig(unsigned char device)
 {
   UnisonDetune[device] = UnisonDetuneOrig;
-}
-void ChooseArpParametersOrig(unsigned char device)
-{
-
 }
 /////////////////////////////////////////////////////////////////
 // Copy EditBufferOrig into EditBuffer

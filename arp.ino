@@ -121,56 +121,46 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
 //////////////////////////////////////////////////////////////////////////////////////
 void ArpParameters_Load(unsigned char device)
 {
-  // only work when device = A
-  if (device != MATRIX_DEVICE_A)
-    return; // quit
+  if (device > MATRIX_DEVICE_D)
+    return;
 
-  else
-  {
 #if DEBUG_eeprom
-    Serial.print(F("ArpParameters_Load(")); Serial.print(device + 0x0a, HEX); Serial.println(F(")"));
+  Serial.print(F("ArpParameters_Load(")); Serial.print(device + 0x0a, HEX); Serial.println(F(")"));
 #endif
 
-    // trick to compensate the problem of the eeprom reading while the arp hasn't been set previously (normal behaviour) :
-    // arp[] has been loaded from eeprom, compare that the value is between min & max. if not set to default
-    for (unsigned char k = 0; k < 20; ++k)
-    {
-      if ((ArpParametersOrig[k] < (pgm_read_byte_near (&Default_ArpParameters[k][1]))) || (ArpParametersOrig[k] > (pgm_read_byte_near (&Default_ArpParameters[k][2]))))
-        ArpParametersOrig[k] = pgm_read_byte_near (&Default_ArpParameters[k][0]);
-      else
-        ArpParametersOrig[k]  = ArpParametersOrig[k]; // leave unchanged (useful line for later, like random or smtg)
-    }
-
-    for (unsigned char k = 0; k < 20; ++k)
-      ArpParameters[device][k] = ArpParametersOrig[k];
-
-    //initialise achord
-    ARP_ResetChordStack();
-
-    // load indiv arp.ino & ui_arp.ino variblaes with value array
-    //systmClock = ArpParameters[device][0];
-    bpm = ArpParameters[device][1]; uClock.setTempo(bpm);
-    arp_send_notes = ArpParameters[device][2];
-    ui_aGroove = ArpParameters[device][3];
-    ui_aHold = ArpParameters[device][4];
-    ui_SetAB = ArpParameters[device][5];
-    ui_aSplit = ArpParameters[device][6];
-    ui_TrspA = ArpParameters[device][7];
-    ui_TrspB = ArpParameters[device][8];
-    seqNbr = ArpParameters[device][9];
-    ui_aMotif = ArpParameters[device][10];
-    arp_div_index = ArpParameters[device][11];
-    ui_aMltp = ArpParameters[device][12];
-    ui_aGate = ArpParameters[device][13];
-    ui_aOctave = ArpParameters[device][14];
-    ui_toggleSeq = ArpParameters[device][15]; // not implemnted yet
-    arpRoutingEnabled = ArpParameters[device][16];
-    ui_seqPlay = ArpParameters[device][17];
-    seqSpeed = ArpParameters[device][18];
-    seqLength = ArpParameters[device][19];
-
-    UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed();
+  /* Clamp Orig[] when bankstick holds out-of-range values (first load or legacy patch). */
+  for (unsigned char k = 0; k < 20; ++k)
+  {
+    if ((ArpParametersOrig[k] < (pgm_read_byte_near (&Default_ArpParameters[k][1]))) || (ArpParametersOrig[k] > (pgm_read_byte_near (&Default_ArpParameters[k][2]))))
+      ArpParametersOrig[k] = pgm_read_byte_near (&Default_ArpParameters[k][0]);
   }
+
+  for (unsigned char k = 0; k < 20; ++k)
+    ArpParameters[device][k] = ArpParametersOrig[k];
+
+  ARP_ResetChordStack();
+
+  bpm = ArpParameters[device][1]; uClock.setTempo(bpm);
+  arp_send_notes = ArpParameters[device][2];
+  ui_aGroove = ArpParameters[device][3];
+  ui_aHold = ArpParameters[device][4];
+  ui_SetAB = ArpParameters[device][5];
+  ui_aSplit = ArpParameters[device][6];
+  ui_TrspA = ArpParameters[device][7];
+  ui_TrspB = ArpParameters[device][8];
+  seqNbr = ArpParameters[device][9];
+  ui_aMotif = ArpParameters[device][10];
+  arp_div_index = ArpParameters[device][11];
+  ui_aMltp = ArpParameters[device][12];
+  ui_aGate = ArpParameters[device][13];
+  ui_aOctave = ArpParameters[device][14];
+  ui_toggleSeq = ArpParameters[device][15];
+  arpRoutingEnabled = ArpParameters[device][16];
+  ui_seqPlay = ArpParameters[device][17];
+  seqSpeed = ArpParameters[device][18];
+  seqLength = ArpParameters[device][19];
+
+  UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed();
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -178,17 +168,14 @@ void ArpParameters_Load(unsigned char device)
 //////////////////////////////////////////////////////////////////////////////////////
 void ArpParameters_Store(unsigned char device)
 {
-  // only do job when device = A
-  if (device != MATRIX_DEVICE_A)
-    return; // quit
-  else
-  {
+  if (device > MATRIX_DEVICE_D)
+    return;
+
 #if DEBUG_eeprom
-    Serial.print(F("ArpParameters_Store(")); Serial.print(device + 0x0a, HEX); Serial.println(F(")"));
+  Serial.print(F("ArpParameters_Store(")); Serial.print(device + 0x0a, HEX); Serial.println(F(")"));
 #endif
 
-    // store to Orig[] -> ArpParametersOrig[k] = ArpParameters[device][k] = ui*_;
-    ArpParametersOrig[0 ] = ArpParameters[device][0] = systmClock ;// Clock source
+  ArpParametersOrig[0 ] = ArpParameters[device][0] = systmClock ;// Clock source
     ArpParametersOrig[1 ] = ArpParameters[device][1] = bpm ;
     ArpParametersOrig[2 ] = ArpParameters[device][2] = arp_send_notes;
     ArpParametersOrig[3 ] = ArpParameters[device][3] = ui_aGroove ;
@@ -207,11 +194,9 @@ void ArpParameters_Store(unsigned char device)
     ArpParametersOrig[16 ] = ArpParameters[device][16] = arpRoutingEnabled ;
     ArpParametersOrig[17 ] = ArpParameters[device][17] = ui_seqPlay ;
     ArpParametersOrig[18 ] = ArpParameters[device][18] = seqSpeed ;
-    ArpParametersOrig[19 ] = ArpParameters[device][19] = seqLength ;
+  ArpParametersOrig[19 ] = ArpParameters[device][19] = seqLength ;
 
-
-    // then, store to bankstick : done in PATCH_Store() -> dataPage = ArpParametersOrig[k]
-  }
+  /* Bankstick write: PATCH_Store / Write_Patch_To_BS. */
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -219,43 +204,35 @@ void ArpParameters_Store(unsigned char device)
 //////////////////////////////////////////////////////////////////////////////////////
 void ArpParameters_Init(unsigned char device)
 {
-  // only work when device = A
-  if (device != MATRIX_DEVICE_A)
-    return; // quit
-  else
-  {
+  if (device > MATRIX_DEVICE_D)
+    return;
+
 #if DEBUG_eeprom
-    Serial.print(F("ArpParameters_Init(")); Serial.print(device + 0x0a, HEX); Serial.println(F(")"));
+  Serial.print(F("ArpParameters_Init(")); Serial.print(device + 0x0a, HEX); Serial.println(F(")"));
 #endif
 
-    // copy default array
-    for (unsigned char k = 0; k < 20; ++k)
-    {
-      ArpParameters[device][k] = ArpParametersOrig[k] = pgm_read_byte_near(&Default_ArpParameters[k][0]); // [k] instead of +k
-    }
+  for (unsigned char k = 0; k < 20; ++k)
+    ArpParameters[device][k] = ArpParametersOrig[k] = pgm_read_byte_near(&Default_ArpParameters[k][0]);
 
-    // place values into various ui_var
-    //systmClock = ArpParameters[device][0];
-    bpm = ArpParameters[device][1]; uClock.setTempo(bpm);
-    arp_send_notes = ArpParameters[device][2];
-    ui_aGroove = ArpParameters[device][3];
-    ui_aHold = ArpParameters[device][4];
-    ui_SetAB = ArpParameters[device][5];
-    ui_aSplit = ArpParameters[device][6];
-    ui_TrspA = ArpParameters[device][7];
-    ui_TrspB = ArpParameters[device][8];
-    seqNbr = ArpParameters[device][9];
-    ui_aMotif = ArpParameters[device][10];
-    arp_div_index = ArpParameters[device][11];
-    ui_aMltp = ArpParameters[device][12];
-    ui_aGate = ArpParameters[device][13];
-    ui_aOctave = ArpParameters[device][14];
-    ui_toggleSeq = ArpParameters[device][15]; // not implemnted yet
-    arpRoutingEnabled = ArpParameters[device][16];
-    ui_seqPlay = ArpParameters[device][17];
-    seqSpeed = ArpParameters[device][18];
-    seqLength = ArpParameters[device][19];
-  }
+  bpm = ArpParameters[device][1]; uClock.setTempo(bpm);
+  arp_send_notes = ArpParameters[device][2];
+  ui_aGroove = ArpParameters[device][3];
+  ui_aHold = ArpParameters[device][4];
+  ui_SetAB = ArpParameters[device][5];
+  ui_aSplit = ArpParameters[device][6];
+  ui_TrspA = ArpParameters[device][7];
+  ui_TrspB = ArpParameters[device][8];
+  seqNbr = ArpParameters[device][9];
+  ui_aMotif = ArpParameters[device][10];
+  arp_div_index = ArpParameters[device][11];
+  ui_aMltp = ArpParameters[device][12];
+  ui_aGate = ArpParameters[device][13];
+  ui_aOctave = ArpParameters[device][14];
+  ui_toggleSeq = ArpParameters[device][15];
+  arpRoutingEnabled = ArpParameters[device][16];
+  ui_seqPlay = ArpParameters[device][17];
+  seqSpeed = ArpParameters[device][18];
+  seqLength = ArpParameters[device][19];
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -267,9 +244,8 @@ void ARP_GLOBAL_INIT(unsigned char device)
   Serial.print(F("ARP_GLOBAL_INIT(")); Serial.print(device + 0x0a, HEX); Serial.println(F(")"));
 #endif
 
-  // only work when device = A
-  if (device != MATRIX_DEVICE_A)
-    return; // quit
+  if (device > MATRIX_DEVICE_D)
+    return;
 
   ARP_PlayFromClockTick(); // does empty the stack
 
@@ -287,10 +263,6 @@ void ARP_GLOBAL_INIT(unsigned char device)
 /////////////////////////////////////////////////////////////////////////////////////
 void ARP_ResetChordStack(void)
 {
-  // only work when device = A
-  if (device != MATRIX_DEVICE_A)
-    return; // quit
-
   for (byte i = 0; i < 8; i++)
   {
     for (byte j = 0; j < 2; j++)
