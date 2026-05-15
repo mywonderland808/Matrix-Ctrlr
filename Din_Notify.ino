@@ -21,19 +21,22 @@ static byte din_pin_value;
 ///////////////////////////////////////////////////////////
 void ReadDigital(void)
 {
-  //  static unsigned char butt;
-  unsigned char a, b;
+  static unsigned char din_latched[NBR_BUTTON];
+  unsigned char firstRead;
+  unsigned char secondRead;
 
-  //Loop as many as connected buttons :
-  //button_state[butt] = SR.Button_Pin_Read(butt);
+  /* One SR latch per main-loop pass; scan one button per pass (butt wraps at NBR_BUTTON). */
+  SR.Button_LatchInputs();
+  for (unsigned char pinIndex = 0; pinIndex < NBR_BUTTON; ++pinIndex)
+    din_latched[pinIndex] = SR.Button_Pin_FromLatched(pinIndex);
 
-  // read (twice) button state, hold value in the variables
-  a = SR.Button_Pin_Read(butt);
-  b = SR.Button_Pin_Read(butt);
+  /* Read twice from latched state; accept only when both samples match (debounce). */
+  firstRead = din_latched[butt];
+  secondRead = din_latched[butt];
 
-  if (a == b) // if double reading is same result
+  if (firstRead == secondRead) // if double reading is same result
   {
-    button_state[butt] = a;
+    button_state[butt] = firstRead;
 
     // enter test mode if DCO2 Pulse & F1 pressed
     if (booting && button_state[19] == true && button_state[1] == true)
@@ -42,7 +45,7 @@ void ReadDigital(void)
     }
 
 #if DEBUG_SRIO
-    if (a == 1) // "pressed"
+    if (firstRead == 1) // "pressed"
     {
       Serial.print(F("butt ")); Serial.print(butt, DEC); Serial.print(F("  "));  Serial.print(button_state[butt]);
     }
