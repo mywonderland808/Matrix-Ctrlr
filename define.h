@@ -43,10 +43,11 @@
 #define MIDI_TRIGGER_NOTE 37 // 37 = rimshot
 #define MIDI_DRUMS_CHANNEL 10
 
-/* Stored in ArpParameters[device][5] (same slot as legacy ui_SetAB bool). */
-#define ROUTER_SPLIT_ARP_BELOW_SPLIT  0u
-#define ROUTER_SPLIT_ARP_ABOVE_SPLIT  1u
-#define ROUTER_SPLIT_FULL_KEYBED      2u
+/* Stored in ArpParameters[device][5] (MOD column on ARP page 4). Cycle order: AxS → A/S → S/A. */
+#define ROUTER_SPLIT_FULL_KEYBED      0u /* AxS — full keybed; ARP xor SEQ (mutual exclusion) */
+#define ROUTER_SPLIT_ARP_BELOW_SPLIT  1u /* A/S — ARP below split, SEQ above */
+#define ROUTER_SPLIT_ARP_ABOVE_SPLIT  2u /* S/A — ARP above split, SEQ below */
+#define ROUTER_SPLIT_BANKSTICK_LAYOUT_MARKER 0x2Fu /* mem_1/mem_3 patch page byte 127 */
 
 
 // i2c speed and buffer length :

@@ -68,6 +68,7 @@ unsigned char PATCH_Load(unsigned char bank, unsigned char patch)
     }
 
     SeqPreset_MigrateArpOrigIfLegacyBankstick(dataPage[126]);
+    RouterSplit_MigrateArpOrigIfLegacyBankstick(dataPage[127]);
 
   }
   else
@@ -95,6 +96,7 @@ unsigned char PATCH_Load(unsigned char bank, unsigned char patch)
     }
 
     SeqPreset_MigrateArpOrigIfLegacyBankstick(dataPage[126]);
+    RouterSplit_MigrateArpOrigIfLegacyBankstick(dataPage[127]);
 
   }
   return 1;
@@ -138,7 +140,7 @@ unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool method)
       }
 
       dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
-      dataPage[127] = 0;
+      dataPage[127] = ROUTER_SPLIT_BANKSTICK_LAYOUT_MARKER;
 
       mem_1.writePage(patch + (bank * 100), dataPage );
 
@@ -169,7 +171,7 @@ unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool method)
       }
 
       dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
-      dataPage[127] = 0;
+      dataPage[127] = ROUTER_SPLIT_BANKSTICK_LAYOUT_MARKER;
 
       mem_3.writePage(patch + ((bank - 5) * 100), dataPage );
 
@@ -209,7 +211,7 @@ unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool method)
       }
 
       dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
-      dataPage[127] = 0;
+      dataPage[127] = ROUTER_SPLIT_BANKSTICK_LAYOUT_MARKER;
 
       for (i = 0; i < 128; i++)
         mem_1.writeByte(bank * 100 * 128 + patch * 128 + i, dataPage[i] );
@@ -245,7 +247,7 @@ unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool method)
       }
 
       dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
-      dataPage[127] = 0;
+      dataPage[127] = ROUTER_SPLIT_BANKSTICK_LAYOUT_MARKER;
 
       for (i = 0; i < 128; i++)
         mem_3.writeByte(bank * 100 * 128 + patch * 128 + i, dataPage[i] );

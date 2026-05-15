@@ -322,6 +322,55 @@ static unsigned char arp_snap_page = 255;
 static unsigned long arp_bpm_numeric_visible_until_ms = 0;
 static unsigned long arp_bpm_poll_window_end_ms = 0;
 
+unsigned char UI_Arp_SplitModeIsFullKeybed(void)
+{
+  return (unsigned char)(ui_SetAB == ROUTER_SPLIT_FULL_KEYBED);
+}
+
+static void UI_Arp_ClearSeqRoutingState(void)
+{
+  ui_seqRec = false;
+  ui_seqPlay = false;
+  ui_toggleSeq = false;
+  seqTick = 0;
+  seqTriggerActive = false;
+  seqTriggerKeyHeld = false;
+  seqTriggerKeyNote = 255;
+  seqLastSoundingNote = 255;
+}
+
+static void UI_Arp_ClearArpRoutingState(void)
+{
+  if (ui_aHold)
+    ARP_ReleaseLatchedNoteOffs(true);
+  arpRoutingEnabled = false;
+  active_arp = false;
+}
+
+void UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed(void)
+{
+  if (!UI_Arp_SplitModeIsFullKeybed())
+    return;
+  if ((ui_seqRec || ui_seqPlay) && arpRoutingEnabled)
+    UI_Arp_ClearArpRoutingState();
+}
+
+void UI_Arp_OnArpRoutingEnabled(unsigned char enabled)
+{
+  if (!UI_Arp_SplitModeIsFullKeybed())
+    return;
+  if (enabled)
+    UI_Arp_ClearSeqRoutingState();
+}
+
+void UI_Arp_OnSeqRoutingEnabled(void)
+{
+  if (!UI_Arp_SplitModeIsFullKeybed())
+    return;
+  if (ui_seqRec || ui_seqPlay)
+    UI_Arp_ClearArpRoutingState();
+}
+
 /* Matches SEQ loop span used for playback (seqLength 0 + Param 19 unset → full row). */
 static unsigned char UI_SeqEffectiveLoopLengthForDisplay(void)
 {
@@ -843,7 +892,7 @@ void UI_Display_Arp()
         []  []   [ ]  []  []
         01234567890123456789
         MOD SPLT TrA TrS SEQ
-        MOD cycles A/S, S/A, ALL (ALL = whole keybed: SEQ rec/play then ARP else notes).
+        MOD cycles AxS, A/S, S/A (AxS = full keybed, ARP xor SEQ).
       */
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
@@ -859,15 +908,20 @@ void UI_Display_Arp()
       // 2nd line
       lcd.setCursor(0, 1);
       if (ui_SetAB == ROUTER_SPLIT_FULL_KEYBED)
-        lcd.print(F("ALL "));
-      else if (ui_SetAB == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
-        lcd.print(F("S/A "));
-      else
+        lcd.print(F("AxS "));
+      else if (ui_SetAB == ROUTER_SPLIT_ARP_BELOW_SPLIT)
         lcd.print(F("A/S "));
+      else
+        lcd.print(F("S/A "));
 
       lcd.setCursor(4, 1);
-      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ui_aSplit]))));
-      lcd.print(F(" "));
+      if (ui_SetAB == ROUTER_SPLIT_FULL_KEYBED)
+        lcd.print(F("--- "));
+      else
+      {
+        lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ui_aSplit]))));
+        lcd.print(F(" "));
+      }
 
       lcd.setCursor(9, 1);
       LCD_Display7BitSigned(ui_TrspA - 3);
@@ -987,6 +1041,8 @@ void UI_Handle_Arp()
         arpRoutingEnabled = !arpRoutingEnabled;
         if (arpRoutingEnabled == 0)
           active_arp = false;
+        else
+          UI_Arp_OnArpRoutingEnabled(1);
       }
       break;
 
@@ -999,6 +1055,8 @@ void UI_Handle_Arp()
       {
         ui_seqPlay = !ui_seqPlay;
         seqTick = 0;
+        if (ui_seqPlay)
+          UI_Arp_OnSeqRoutingEnabled();
       }
       break;
 
@@ -1020,6 +1078,8 @@ void UI_Handle_Arp()
         arpRoutingEnabled = !arpRoutingEnabled;
         if (arpRoutingEnabled == 0)
           active_arp = false;
+        else
+          UI_Arp_OnArpRoutingEnabled(1);
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -1156,6 +1216,8 @@ void UI_Handle_Arp()
       case SOFT_EDIT_1:
         ui_SetAB = (unsigned char)((ui_SetAB + 1u) % 3u);
         ArpParameters[device][5] = ui_SetAB;
+        if (UI_Arp_SplitModeIsFullKeybed())
+          UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed();
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -1255,6 +1317,8 @@ void UI_Handle_Arp()
         else
           Init_Seq();
         ui_seqRec = !ui_seqRec;
+        if (ui_seqRec)
+          UI_Arp_OnSeqRoutingEnabled();
 
 #if DEBUG_SEQ
         Serial.print(F("systmClock = ")); Serial.println(systmClock, DEC);
@@ -1281,6 +1345,8 @@ void UI_Handle_Arp()
         ui_seqRec = false;
         ui_seqPlay = !ui_seqPlay; // + ui_toggleSeq
         seqTick = 0;
+        if (ui_seqPlay)
+          UI_Arp_OnSeqRoutingEnabled();
 
 #if DEBUG_SEQ
         Serial.print(F("systmClock = ")); Serial.println(systmClock, DEC);

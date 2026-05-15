@@ -28,6 +28,7 @@ extern unsigned char pattern_number;
 extern unsigned char seqTick;
 
 extern void ArpParameters_Load(unsigned char device);
+void RouterSplit_MigrateArpOrigIfLegacyBankstick(unsigned char bankstick_marker_byte_127);
 extern void ArpParameters_Store(unsigned char device);
 extern void ArpParameters_Init(unsigned char device);
 extern void ARP_GLOBAL_INIT(unsigned char device);

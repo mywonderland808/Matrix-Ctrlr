@@ -71,6 +71,27 @@ byte lastNote[4] = {0, 0, 0, 0};
 unsigned char  ArpParameters[4][20]; // each device has its own ArpParameters[4][20]
 unsigned char  ArpParametersOrig[20];
 
+void RouterSplit_MigrateArpOrigIfLegacyBankstick(unsigned char bankstick_marker_byte_127)
+{
+  if (bankstick_marker_byte_127 == ROUTER_SPLIT_BANKSTICK_LAYOUT_MARKER)
+    return;
+  /* Pre-0x2F layout: 0=A/S split, 1=S/A split, 2=ALL full keybed → remap to current enum. */
+  switch (ArpParametersOrig[5])
+  {
+    case 0:
+      ArpParametersOrig[5] = ROUTER_SPLIT_ARP_BELOW_SPLIT;
+      break;
+    case 1:
+      ArpParametersOrig[5] = ROUTER_SPLIT_ARP_ABOVE_SPLIT;
+      break;
+    case 2:
+      ArpParametersOrig[5] = ROUTER_SPLIT_FULL_KEYBED;
+      break;
+    default:
+      break;
+  }
+}
+
 const unsigned char Default_ArpParameters[20][3] PROGMEM = {
   // default, min, max
   {0, 0 , 6},   // patch midi clock
@@ -78,7 +99,7 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
   {false, false, true},  // thru : arp_send_notes
   {0, 0, 1},  // grv
   {false, false, true}, // ui_aHold
-  {ROUTER_SPLIT_ARP_ABOVE_SPLIT, ROUTER_SPLIT_ARP_BELOW_SPLIT, ROUTER_SPLIT_FULL_KEYBED},  // split zone mode (ArpParameters[][5])
+  {ROUTER_SPLIT_FULL_KEYBED, 0, 2},  // MOD: default AxS (full keybed); A/S=1; S/A=2
   {59, 1, 126}, // ui_aSplit = 59; // B before C3
   {3, 0, 6},  //  ui_TrspA = 3
   {3, 0, 6},  //  ui_TrspB = 3
@@ -147,6 +168,8 @@ void ArpParameters_Load(unsigned char device)
     ui_seqPlay = ArpParameters[device][17];
     seqSpeed = ArpParameters[device][18];
     seqLength = ArpParameters[device][19];
+
+    UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed();
   }
 }
 

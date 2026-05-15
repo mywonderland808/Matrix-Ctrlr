@@ -216,7 +216,7 @@ byte seqTriggerKeyNote = 255; // key pushed while Seq played
 byte aSplit; // split note A/B = C4 (3rd octave on Matrix 6 keyboard)
 static unsigned char routerSplitZoneMode;
 
-/* SEQ keyboard zone (split modes only). FULL_KEYBED: whole board participates in SEQ trigger rules. */
+/* SEQ keyboard zone (split modes only). AxS (FULL_KEYBED): whole board; ARP xor SEQ enforced in ui_arp.ino. */
 static bool Router_IsPitchInSeqZone(byte pitch)
 {
   if (routerSplitZoneMode == ROUTER_SPLIT_FULL_KEYBED)
