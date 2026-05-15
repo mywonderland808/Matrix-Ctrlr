@@ -20,6 +20,18 @@ unsigned char ZONE[4][5];
 bool zActive;
 unsigned char ui_Zone;
 
+byte Zone_TransposedPitch(byte pitch, unsigned char zone)
+{
+  const int semitoneOffset =
+      ((int)ZONE[zone][Z_TRANSPOSE] - (int)Z_TRANSPOSE_MIDDLE) * 12;
+  int sum = (int)pitch + semitoneOffset;
+  if (sum < 0)
+    sum = 0;
+  else if (sum > 127)
+    sum = 127;
+  return (byte)sum;
+}
+
 ///////////////////////////////////////////////////////////
 // initialise zone parameters with default value (PROGMEM of an array)
 ///////////////////////////////////////////////////////////
@@ -115,10 +127,8 @@ void ZoneNoteOff(byte channel, byte pitch, byte velocity)
     for (unsigned char z = ZONEA; z <= ZONED; ++z) {
       if ((channel == ZONE[z][Z_RCH]) && (pitch >= ZONE[z][Z_LOW]) && (pitch <= ZONE[z][Z_HIGH]) )
       {
-        int transposed = pitch + (ZONE[z][Z_TRANSPOSE] - Z_TRANSPOSE_MIDDLE) * 12;
-        if (transposed < 0) transposed = 0;
-        if (transposed > 127) transposed = 127;
-        HandleNoteOff(ZONE[z][Z_TCH], transposed, velocity);
+        const byte transposedPitch = Zone_TransposedPitch(pitch, z);
+        HandleNoteOff(ZONE[z][Z_TCH], transposedPitch, velocity);
       }
     }
   }
@@ -141,10 +151,8 @@ void ZoneNoteOn(byte channel, byte pitch, byte velocity)
     for (unsigned char z = ZONEA; z <= ZONED; ++z)
     {
       if ((channel == ZONE[z][Z_RCH]) && (pitch >= ZONE[z][Z_LOW]) && (pitch <= ZONE[z][Z_HIGH]) ) { // rCH ZONEA, pitch between bounds et Zone activated
-        int transposed = pitch + (ZONE[z][Z_TRANSPOSE] - Z_TRANSPOSE_MIDDLE) * 12;
-        if (transposed < 0) transposed = 0;
-        if (transposed > 127) transposed = 127;
-        HandleNoteOn(ZONE[z][Z_TCH], transposed, velocity);
+        const byte transposedPitch = Zone_TransposedPitch(pitch, z);
+        HandleNoteOn(ZONE[z][Z_TCH], transposedPitch, velocity);
       }
     }
   }

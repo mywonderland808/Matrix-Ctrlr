@@ -33,6 +33,8 @@ extern void ZONE_Load(void);
 
 extern void ZoneNoteOff(byte channel, byte pitch, byte velocity);
 extern void ZoneNoteOn(byte channel, byte pitch, byte velocity);
+/* Inbound note + zone transpose (±5 octaves); result clamped to 0..127 for MIDI. */
+extern byte Zone_TransposedPitch(byte pitch, unsigned char zone);
 
 
 
