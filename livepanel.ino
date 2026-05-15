@@ -385,11 +385,11 @@ void LivePanel_BlinkLEDs(void)
       DOUT_PinSet(DOUT_DCO2_WAVE, DIN_STATE_OFF);
     }
 
-    // blink ARP led if sequenciate or arpegiate
-    if (ui_seqPlay || arpRoutingEnabled)
-    {
+    /* SEQ play blinks ARP menu LED; ACT/hold/latch use F1/F2 below (not CC64). */
+    if (ui_seqPlay)
       DOUT_PinSet(DOUT_ARP, (DOUT_PinGet(DOUT_ARP) == DIN_STATE_ON) ? DIN_STATE_OFF : DIN_STATE_ON);
-    }
+    else
+      DOUT_PinSet(DOUT_ARP, DIN_STATE_OFF);
 
     led_blinkcounter = 0;
   }
@@ -425,7 +425,7 @@ void LivePanel_BlinkLEDs(void)
   {
     blink = !blink;
 
-    // blink F1 led if arp play & Hold
+    /* F1: ACT on = steady; Shift+F1 hold = blink (CC64 sustain does not change LEDs). */
     if (arpRoutingEnabled && !ui_aHold)
       DOUT_PinSet(DOUT_F1, DIN_STATE_ON);
     else if (arpRoutingEnabled && ui_aHold)
@@ -433,12 +433,11 @@ void LivePanel_BlinkLEDs(void)
     else
       DOUT_PinSet(DOUT_F1, DIN_STATE_OFF);
 
-    // blink F2 led if seqplay & toggle
+    /* F2: PLAY armed = steady; Shift+F2 latch = blink (CC64 does not change LEDs). */
     if (ui_seqPlay && !ui_seqLatch)
       DOUT_PinSet(DOUT_F2, DIN_STATE_ON);
     else if (ui_seqPlay && ui_seqLatch)
       DOUT_PinSet(DOUT_F2, blink);
-
     else
       DOUT_PinSet(DOUT_F2, DIN_STATE_OFF);
 
@@ -671,6 +670,8 @@ void update_EditBuffer(unsigned char device, unsigned char param, unsigned char 
     case SX_UNISON_DETUNE         : UnisonDetune[device]                          = value; lastbyteindex = EB_UNISON_DETUNE         ; break;
 
       // Matrix Modulation is missing because is doesn't have SX_ parameters despite it has EB_
+    default:
+      break;
   }
 }
 

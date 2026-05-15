@@ -304,7 +304,10 @@ unsigned char arp_on; // launch clockbox (PLAY/STOP)
 
 unsigned char ui_SetAB;
 bool ui_aSplitLearning;
-bool ui_seqLatch;
+bool ui_seqLatch; /* SEQ latch (Shift+F2); ArpParameters[15]; F2 blinks when on with PLAY */
+static bool cc64ArpSustainActive;
+static bool cc64SeqLatchActive;
+static bool cc64SeqLatchPedalHeld;
 unsigned char ui_aSplit;
 unsigned char ui_TrspA;
 unsigned char ui_TrspB;
@@ -371,6 +374,9 @@ void UI_Arp_OnSeqRoutingEnabled(void)
     UI_Arp_ClearArpRoutingState();
 }
 
+/* F1/F2: ACT/PLAY (steady LED). Shift+F1/F2: hold/latch (blink). CC64: same routing as hold/latch
+   via cc64* flags; does not change ui_aHold/ui_seqLatch or F1/F2 LED state. */
+
 void UI_Arp_SetSeqLatch(bool latchOn)
 {
   if (ui_seqLatch == latchOn)
@@ -385,6 +391,121 @@ void UI_Arp_SetSeqLatch(bool latchOn)
 void UI_Arp_ToggleSeqLatch(void)
 {
   UI_Arp_SetSeqLatch(!ui_seqLatch);
+}
+
+void UI_Arp_SetHold(bool holdOn)
+{
+  if (ui_aHold == holdOn)
+    return;
+  if (!holdOn)
+    ARP_ReleaseLatchedNoteOffs(true);
+  ui_aHold = holdOn;
+  ArpParameters[device][4] = ui_aHold;
+  ArpParametersOrig[4] = ui_aHold;
+}
+
+void UI_Arp_ToggleHold(void)
+{
+  UI_Arp_SetHold(!ui_aHold);
+}
+
+unsigned char ARP_HoldMechanismActive(void)
+{
+  return (unsigned char)(ui_aHold || cc64ArpSustainActive);
+}
+
+unsigned char SEQ_LatchMechanismActive(void)
+{
+  return (unsigned char)(ui_seqLatch || cc64SeqLatchActive);
+}
+
+void UI_Arp_ToggleArpRouting(void)
+{
+  arpRoutingEnabled = !arpRoutingEnabled;
+  if (!arpRoutingEnabled)
+  {
+    active_arp = false;
+    UI_Arp_SetHold(false);
+  }
+  else
+    UI_Arp_OnArpRoutingEnabled(1);
+  ArpParameters[device][16] = arpRoutingEnabled;
+  ArpParametersOrig[16] = arpRoutingEnabled;
+}
+
+void UI_Arp_ToggleSeqPlay(void)
+{
+  ui_seqPlay = !ui_seqPlay;
+  seqTick = 0;
+  if (ui_seqPlay)
+    UI_Arp_OnSeqRoutingEnabled();
+  else
+    UI_Arp_SetSeqLatch(false);
+  ArpParameters[device][17] = ui_seqPlay;
+  ArpParametersOrig[17] = ui_seqPlay;
+}
+
+void UI_Arp_ShiftF1Hold(void)
+{
+  if (!arpRoutingEnabled)
+  {
+    arpRoutingEnabled = true;
+    UI_Arp_OnArpRoutingEnabled(1);
+    ArpParameters[device][16] = arpRoutingEnabled;
+    ArpParametersOrig[16] = arpRoutingEnabled;
+  }
+  UI_Arp_ToggleHold();
+}
+
+void UI_Arp_ShiftF2Latch(void)
+{
+  if (!ui_seqPlay)
+  {
+    ui_seqPlay = true;
+    seqTick = 0;
+    UI_Arp_OnSeqRoutingEnabled();
+    ArpParameters[device][17] = ui_seqPlay;
+    ArpParametersOrig[17] = ui_seqPlay;
+  }
+  UI_Arp_ToggleSeqLatch();
+}
+
+unsigned char UI_Arp_Cc64Consumed(bool pedalDown)
+{
+  unsigned char consumed = 0;
+
+  if (arpRoutingEnabled)
+  {
+    if (pedalDown)
+      cc64ArpSustainActive = true;
+    else if (cc64ArpSustainActive)
+    {
+      ARP_ReleaseLatchedNoteOffs(true);
+      cc64ArpSustainActive = false;
+    }
+    consumed = 1;
+  }
+
+  if (ui_seqPlay && !ui_seqRec)
+  {
+    if (pedalDown)
+    {
+      if (!cc64SeqLatchPedalHeld)
+      {
+        cc64SeqLatchActive = true;
+        cc64SeqLatchPedalHeld = true;
+      }
+    }
+    else if (cc64SeqLatchPedalHeld)
+    {
+      cc64SeqLatchActive = false;
+      UI_Seq_StopPlaybackFromLatch();
+      cc64SeqLatchPedalHeld = false;
+    }
+    consumed = 1;
+  }
+
+  return consumed;
 }
 
 /* Matches SEQ loop span used for playback (seqLength 0 + Param 19 unset → full row). */
@@ -625,7 +746,8 @@ void UI_Display_Arp()
     case SOFT_PAGE2:
       /*
         ARP sequencer page (SOFT_PAGE2).
-        SPD = clock div (KEY1 + encoder). REC / PLAY = record & play toggles.
+        SPD = clock div (KEY1 + encoder). REC / PLAY = record & play (KEY2/3).
+        PLAY column: play glyphs when armed; latch = F2 LED blink only (no LCD tag).
         NOTE = Rest / Tie / pitch (4 chars, cols 13–16) while rec/play; idle blanks.
         Len: idle=Arp[19] (0 empty); REC=seqRecStep; PLAY= cur/total e.g. 4/32 (cols 15–19); R/T 3ch during play.
       */
@@ -715,18 +837,15 @@ void UI_Display_Arp()
         lcd.print(F(" .  "));
 
       lcd.setCursor(8, 1);
-      if (ui_seqPlay && ui_seqLatch)
+      if (ui_seqPlay)
       {
-        lcd.print(F("togl"));
-      }
-      else if (ui_seqPlay)
-      {
-        lcd.write(254); lcd.write((byte)0); lcd.write(254); lcd.write(254);  //lcd.print(F(" >  "));
+        lcd.write(254);
+        lcd.write((byte)0);
+        lcd.write(254);
+        lcd.write(254);
       }
       else
-      {
         lcd.print(F(" .  "));
-      }
 
       /* NOTE column: max 4 chars (13–16) so LN column is never overwritten. */
       lcd.setCursor(13, 1);
@@ -815,8 +934,9 @@ void UI_Display_Arp()
         ARP PAGE
         []  []   [ ]  []  []
         01234567890123456789
-        BPM ACT THRU GRV HLD
-        120  *   Yes  0   *
+        BPM ACT THRU GRV
+        120  *   Yes  0
+        Hold = Shift+F1 + F1 LED; no HLD column. CC64 sustain = routing only.
       */
 
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
@@ -828,7 +948,7 @@ void UI_Display_Arp()
         //1st line
         LCD_Clear();
         LCD_CursorSet(0 + LCD_Offset);
-        lcd.print(F("BPM ACT THRU GRV HLD"));
+        lcd.print(F("BPM ACT THRU GRV    "));
       }
 
       // BPM column: numeric while encoder is used (short hold), else clock mode for external
@@ -889,16 +1009,6 @@ void UI_Display_Arp()
       lcd.setCursor(14, 1); // Groove
       lcd.print(ui_aGroove, DEC);
       lcd.print(F(" "));
-
-      lcd.setCursor(17, 1); //  HOLD indicator
-      if (ui_aHold)
-      {
-        lcd.print(F(" * "));
-      }
-      else
-      {
-        lcd.print(F(" . "));
-      }
 
       break;
 
@@ -1047,33 +1157,16 @@ void UI_Handle_Arp()
   {
     case SOFT_EDIT_F1:
       if (Shift)
-      {
-        if (ui_aHold)
-          ARP_ReleaseLatchedNoteOffs(ui_aHold);
-        ui_aHold = !ui_aHold;
-      }
+        UI_Arp_ShiftF1Hold();
       else
-      {
-        arpRoutingEnabled = !arpRoutingEnabled;
-        if (arpRoutingEnabled == 0)
-          active_arp = false;
-        else
-          UI_Arp_OnArpRoutingEnabled(1);
-      }
+        UI_Arp_ToggleArpRouting();
       break;
 
     case SOFT_EDIT_F2:
       if (Shift)
-      {
-        UI_Arp_ToggleSeqLatch();
-      }
+        UI_Arp_ShiftF2Latch();
       else
-      {
-        ui_seqPlay = !ui_seqPlay;
-        seqTick = 0;
-        if (ui_seqPlay)
-          UI_Arp_OnSeqRoutingEnabled();
-      }
+        UI_Arp_ToggleSeqPlay();
       break;
 
     case DIN_ARP:
@@ -1352,7 +1445,7 @@ void UI_Handle_Arp()
           }
         }
         ui_seqRec = false;
-        ui_seqPlay = !ui_seqPlay; // + ui_seqLatch
+        ui_seqPlay = !ui_seqPlay;
         seqTick = 0;
         if (ui_seqPlay)
           UI_Arp_OnSeqRoutingEnabled();
@@ -1489,6 +1582,9 @@ void UI_Arp_ResetRuntime(void)
     ARP_ReleaseLatchedNoteOffs(true);
 
   ui_aHold = false;
+  cc64ArpSustainActive = false;
+  cc64SeqLatchActive = false;
+  cc64SeqLatchPedalHeld = false;
 
   Active_Arp(false);
 

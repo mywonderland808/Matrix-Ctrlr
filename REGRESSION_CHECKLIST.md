@@ -99,7 +99,7 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **Bank stick write path:** `Write_Bank_To_BS` must persist **ArpParametersOrig** and **sequenceOrig** together with **EditBufferOrig** (same backing store as `PATCH_Store` page 2). After an operation that uses `Write_Bank_To_BS`, recall the slot and confirm ARP/SEQ data matches what was in RAM.
 - **Multi-device ARP/SEQ:** With Matrix **B** (or C/D) selected, load patch, arm SEQ play + latch, confirm notes and clock-driven output go to that device's MIDI port (not hardcoded A).
 - **SEQ latch off stops playback:** Shift+F2 latch off, or CC64 pedal up while SEQ play armed, must stop the running sequence (`ui_seqPlay` may stay armed).
-- **ARP hold / SEQ latch shortcuts:** Shift+F1 = ARP hold; Shift+F2 = SEQ latch (Patch page too). No Arp page 3 Edit 5 hold toggle.
-- **CC64 sustain:** With ARP routing on, pedal down = hold, pedal up releases latched ARP notes. With SEQ play (not REC), pedal down = latch on, pedal up = latch off and sequence stops.
+- **ARP hold / SEQ latch shortcuts:** F1 = ACT (F1 LED steady); Shift+F1 = hold (F1 blink; ACT stays on when hold off). F2 = PLAY (F2 steady); Shift+F2 = latch (F2 blink). Same on Patch page. No Arp page 3 KEY5 / LCD HLD or SEQ `togl`.
+- **CC64 sustain:** With ACT on, pedal routes like hold; pedal up releases latched ARP notes. With SEQ play (not REC), pedal routes like latch; pedal up stops sequence. CC64 does **not** change F1/F2 LED blink (only Shift+F1/F2 flags do). In A/S or S/A split, both zones may respond on one pedal.
 - **Device switch:** Edit ARP/SEQ on A, switch to B and back without save — prior device's in-RAM edits persist via store-before-switch on matrix keys.
 - **Patch browse preview:** Encoder scroll / INC/DEC on Patch page 1 loads preview slot ARP/SEQ from bankstick (`tBank`/`tPatch`).

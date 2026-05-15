@@ -18,7 +18,17 @@ void UI_Arp_OnArpRoutingEnabled(unsigned char enabled);
 void UI_Arp_OnSeqRoutingEnabled(void);
 void UI_Arp_ResetRuntime(void);
 void Reset_UI_ARP(void);
+/* Persisted UI flags (bankstick); LED feedback in LivePanel_BlinkLEDs. */
 void UI_Arp_SetSeqLatch(bool latchOn);
 void UI_Arp_ToggleSeqLatch(void);
+void UI_Arp_SetHold(bool holdOn);
+void UI_Arp_ToggleHold(void);
+void UI_Arp_ToggleArpRouting(void);  /* F1: ACT */
+void UI_Arp_ToggleSeqPlay(void);     /* F2: PLAY */
+void UI_Arp_ShiftF1Hold(void);       /* ensure ACT, toggle hold */
+void UI_Arp_ShiftF2Latch(void);      /* ensure PLAY, toggle latch */
+unsigned char ARP_HoldMechanismActive(void);   /* ui_aHold || CC64 sustain */
+unsigned char SEQ_LatchMechanismActive(void);  /* ui_seqLatch || CC64 latch */
+unsigned char UI_Arp_Cc64Consumed(bool pedalDown);
 
 #endif

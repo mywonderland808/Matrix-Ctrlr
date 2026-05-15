@@ -39,6 +39,10 @@ static void Router_OnPatchDumpMergedIntoRam(void)
 #endif
 }
 
+/* 134 voice bytes as nibbles + 5-byte header + 7-bit checksum before F7 */
+#define MATRIX_VOICE_SYSEX_MIN_LENGTH (5 + 2 * 134 + 1)
+#define MATRIX_ARP_SYSEX_MIN_LENGTH 142 /* arp sysex (max byte index 141) */
+
 /* Single-program / edit-buffer voice dumps: documented length is often 275 bytes, but host stacks may deliver 273–350 bytes with identical nibbled payload before F7. */
 static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
 {
@@ -48,6 +52,9 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
   Serial.print(F(" len="));
   Serial.println(length, DEC);
 #endif
+
+  if (length < MATRIX_VOICE_SYSEX_MIN_LENGTH) /* 134 voice bytes nibbled + header + checksum */
+    return 0;
 
   switch (sysex[3])
   {
@@ -215,7 +222,6 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
 byte seqTriggerKeyNote = 255; // key pushed while Seq played
 byte aSplit; // split note A/B = C4 (3rd octave on Matrix 6 keyboard)
 static unsigned char routerSplitZoneMode;
-static bool cc64PedalHeldForSeqLatch;
 
 /* SEQ keyboard zone (split modes only). AxS (FULL_KEYBED): whole board; ARP xor SEQ enforced in ui_arp.ino. */
 static bool Router_IsPitchInSeqZone(byte pitch)
@@ -277,7 +283,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
       if (ui_seqPlay && seqTriggerKeyHeld && (pitch != seqTriggerKeyNote))
         return;
 
-      if (ui_aHold && arpRoutingEnabled)
+      if (ARP_HoldMechanismActive() && arpRoutingEnabled)
         ARP_CaptureLatchNoteOff(pitch, velocity, channel);
       else
         MatrixDevice_SendNoteOff(device, pitch, velocity, channel);
@@ -289,7 +295,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
 
         if (ui_seqPlay && seqTriggerKeyHeld && (pitch == seqTriggerKeyNote))
         {
-          if (ui_seqLatch)
+          if (SEQ_LatchMechanismActive())
           {
             seqTriggerKeyHeld = false;
             seqTriggerKeyNote = 255;
@@ -321,10 +327,9 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
       return;
 
     // holds notesOff or pass thru:
-    // if (ui_aHold) // previous version
-    if (ui_aHold && (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT) && (pitch > aSplit))
+    if (ARP_HoldMechanismActive() && (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT) && (pitch > aSplit))
       ARP_CaptureLatchNoteOff(pitch, velocity, channel);
-    else if (ui_aHold && (routerSplitZoneMode == ROUTER_SPLIT_ARP_BELOW_SPLIT) && (pitch < aSplit))
+    else if (ARP_HoldMechanismActive() && (routerSplitZoneMode == ROUTER_SPLIT_ARP_BELOW_SPLIT) && (pitch < aSplit))
       ARP_CaptureLatchNoteOff(pitch, velocity, channel);
     else                                           //   if(1)// ((arpNoteCount >= 7-1)||(arpNoteCount==0))
       MatrixDevice_SendNoteOff(device, pitch, velocity, channel); // let pass last noteOff after arpegio ***
@@ -356,7 +361,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
         {
           // play notesOff from the sequence following midi clock and gate time and pattern and speed :
           // TO DO : it' done in SEQ() of seq.ino
-          if (ui_seqLatch)
+          if (SEQ_LatchMechanismActive())
           {
             seqTriggerKeyHeld = false;
             seqTriggerKeyNote = 255;
@@ -411,7 +416,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
         {
           // play notesOff from the sequence following midi clock and gate time and pattern and speed :
           // TO DO : it' done in SEQ() of seq.ino
-          if (ui_seqLatch)
+          if (SEQ_LatchMechanismActive())
           {
             seqTriggerKeyHeld = false;
             seqTriggerKeyNote = 255;
@@ -499,8 +504,8 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
   
   // feed the chord memory array with notes :
   if (channel == MIDI_CHANNEL && learningChord == true) {
-    LEARN_CHORD( pitch, velocity, channel, currentChords, 1);
-
+    LEARN_CHORD( pitch, velocity, channel, currentChords, ON);
+    return;
   }
 
   // MIDI THRU in software : MIDI IN A -> MIDI OUT CORE
@@ -799,39 +804,12 @@ void HandleControlChange(byte channel, byte controlNumber, byte value)
         break;
       }
 
-      // manage Sustain (pedal 2) when arp is running to (de)activate arpHold (15 MARS 2021)
-      // MIDI CC 64 Damper Pedal /Sustain Pedal On/Off switch that controls sustain. (See also Sostenuto CC 66)
-      // 0 to 63 = Off, 64 to 127 = On
-      case 64:  // Sustain (pedal 2)
+      // CC 64 sustain: momentary ARP hold / SEQ latch in router (A/S split: both may apply).
+      // Does not set ui_aHold or ui_seqLatch — F1/F2 LEDs stay on Shift+F1/F2 state only.
+      case 64:
         if (channel == MIDI_CHANNEL)
         {
-          if (arpRoutingEnabled)
-          {
-            if (value > 63)
-              ui_aHold = true;
-            else if (ui_aHold)
-            {
-              ARP_ReleaseLatchedNoteOffs(true);
-              ui_aHold = false;
-            }
-          }
-          else if (ui_seqPlay && !ui_seqRec)
-          {
-            if (value > 63)
-            {
-              if (!cc64PedalHeldForSeqLatch)
-              {
-                UI_Arp_SetSeqLatch(true);
-                cc64PedalHeldForSeqLatch = true;
-              }
-            }
-            else if (cc64PedalHeldForSeqLatch)
-            {
-              UI_Arp_SetSeqLatch(false);
-              cc64PedalHeldForSeqLatch = false;
-            }
-          }
-          else
+          if (!UI_Arp_Cc64Consumed(value > 63))
           {
             if (channel == MIDI_CHANNEL + 0)
               MIDI1.sendControlChange(controlNumber, value, channel);
@@ -1401,7 +1379,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
         break;
 
       case 143:
-        if (sysex[3] == 0x09) // arp sysex
+        if (sysex[3] == 0x09 && length >= MATRIX_ARP_SYSEX_MIN_LENGTH)
         {
           Router_SetActivityLed(DOUT_ARP, 1); // arp led ON
           Router_SetActivityLed(DOUT_EDIT, 1);

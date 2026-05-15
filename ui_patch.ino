@@ -444,27 +444,16 @@ void UI_Handle_Patch(void)
     switch (SoftPanel.Button) {
       case SOFT_EDIT_F1:
         if (Shift)
-        {
-          if (ui_aHold)
-            ARP_ReleaseLatchedNoteOffs(ui_aHold);
-          ui_aHold = !ui_aHold;
-        }
+          UI_Arp_ShiftF1Hold();
         else
-        {
-          arpRoutingEnabled = !arpRoutingEnabled;
-          if (arpRoutingEnabled == 0)
-            active_arp = false;
-        }
+          UI_Arp_ToggleArpRouting();
         break;
 
       case SOFT_EDIT_F2:
         if (Shift)
-          UI_Arp_ToggleSeqLatch();
+          UI_Arp_ShiftF2Latch();
         else
-        {
-          ui_seqPlay = !ui_seqPlay;
-          seqTick = 0;
-        }
+          UI_Arp_ToggleSeqPlay();
         break;
 
       case DIN_PAGE:
