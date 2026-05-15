@@ -10,17 +10,23 @@
 
 */
 #include "arp.h"
+#include "seq.h"
+#include "define.h"
+#include "Midi.h"
 #include <uClock.h>
 #define PPQNDIV 96
+#define INTERNAL_CLOCK_PPQN_PER_QUARTER 24
+#define INTERNAL_CLOCK_LED_OFF_AFTER_TICK 5
 
-//static uint32_t loops = 0;
-static uint8_t  ticks, prev_ticks;
+static uint8_t ticks, prev_ticks;
+volatile uint8_t internalClockTickPending;
 
 //////////////////////////////////////////////////////////////////////////////////////////
 // initialisation de mClock
 //////////////////////////////////////////////////////////////////////////////////////////
 void mClockInit()
 {
+  internalClockTickPending = 0;
   // Inits the clock
   uClock.init();
   running = false;
@@ -66,34 +72,41 @@ void onClockStop()
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////
-// The callback function wich will be called by Clock each Pulse of 96PPQN clock resolution.
+// uClock PPQN callback (96 PPQN): ISR-safe — only queue a tick; ARP/SEQ/MIDI in loop().
 //////////////////////////////////////////////////////////////////////////////////////////
 void ClockOut96PPQN(uint32_t tick_)
 {
-  if (send_tick)
-  {
-    if (systmClock == INTCLK)    // if internal MIDI clock source
-    {
-      // Send MIDI_CLOCK to external gears -> core out
-      MIDI3.sendRealTime(Clock);
+  (void)tick_;
+  if (send_tick && systmClock == INTCLK)
+    internalClockTickPending = 1;
+}
 
-      // heartbeat :
-      if (ticks > 5)
-        DOUT_PinSet(DOUT_ACTIVITY2, 0); // heartbeat led
-      else
-        DOUT_PinSet(DOUT_ACTIVITY2, 1);
+////////////////////////////////////////////////////////////////////////////////////////////
+// Drain internal-clock tick queued from ClockOut96PPQN (main loop context).
+//////////////////////////////////////////////////////////////////////////////////////////
+void ServiceInternalClockFromMain(void)
+{
+  if (!internalClockTickPending)
+    return;
 
-      // increment tick count
-      ++ticks;
-      if (ticks >= 24)
-        ticks = 0;
-        
-      // arpegiate from the beginning
-      ARP_PlayFromClockTick();
-      
-      // sequence from the beginning
-      SEQ_PlayFromClockTick();
-    }
-  }
+  internalClockTickPending = 0;
 
+  if (!send_tick || systmClock != INTCLK)
+    return;
+
+  /* Send MIDI_CLOCK to external gears -> Core out */
+  MIDI3.sendRealTime(Clock);
+
+  /* Flash on each beat during a half quarter (metronome): 6 pulses x 4 = 24 ppqn */
+  if (ticks > INTERNAL_CLOCK_LED_OFF_AFTER_TICK)
+    DOUT_PinSet(DOUT_ACTIVITY2, 0); // heartbeat led
+  else
+    DOUT_PinSet(DOUT_ACTIVITY2, 1);
+
+  ++ticks; // increment tick count
+  if (ticks >= INTERNAL_CLOCK_PPQN_PER_QUARTER)
+    ticks = 0;
+
+  ARP_PlayFromClockTick(); // arpeggiate from the beginning
+  SEQ_PlayFromClockTick(); // sequence from the beginning
 }

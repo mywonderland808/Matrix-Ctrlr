@@ -64,6 +64,7 @@
 #include <SoftwareSerial.h> // included in Arduino IDE
 //#include <FlexiTimer2.h> // https://playground.arduino.cc/Main/FlexiTimer2/
 #include <uClock.h> // replace flexiTimer2 library, generate midi clock https://github.com/midilab/uClock
+#include "mclock.h"
 #include <SRIO_mxctr.h> // custom Alpes Machines library to manage serial Shift Registers In/Out (SRIO) of couple 74HC165/74HC595 (inspired by midibox.org)
 
 // project internal libraries
@@ -402,6 +403,14 @@ void setup()
   InitGroupNote();
 }
 
+static void poll_midi_and_internal_clock(void)
+{
+  /* first, read midi ! NRT : stable 2/4/2016 */
+  MIDI3.read(); // Core IN
+  MIDI1.read(); // Matrix A IN
+  ServiceInternalClockFromMain();
+}
+
 ////////////////////////////////////////////////////////////////////////////////////////////
 // LOOPS ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ //
 ////////////////////////////////////////////////////////////////////////////////////////////
@@ -413,9 +422,7 @@ void loop()
   looptime = looptime1 = micros();
 #endif
 
-  // first, read midi !
-  MIDI3.read();  // NRT : stable 2/4/2016 // Core IN
-  MIDI1.read(); // Matrix A IN
+  poll_midi_and_internal_clock(); // first pass before ADC/DIN/encoder
 
   /*
      doesnt work 20210323 --> better to use callbacks
@@ -467,6 +474,9 @@ void loop()
   Display_Tick();
   Ticker();
   ResetTmpMsg();
+
+  /* Second pass: drain MIDI queued during UI/ADC work; run uClock tick deferred from ISR. */
+  poll_midi_and_internal_clock();
 
   InitFlag = 0;
   booting = 0;
