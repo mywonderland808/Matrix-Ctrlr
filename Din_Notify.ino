@@ -8,6 +8,7 @@
 #include "ui_softkey_semantics.h"
 #include "Display.h"
 #include "seq.h"
+#include "ui_patch.h"
 
 static bool button_state[NBR_BUTTON]; // button state
 static bool old_button_state[NBR_BUTTON];
@@ -330,6 +331,11 @@ void DIN_NotifyChange(void)
             {
               ++Alt;
               if (Alt > ALT_VALUE) Alt = 0; // toggle ALT
+              if (SoftPanel.Mode == Patch)
+              {
+                UI_Patch_RefreshDisplayName();
+                UI_Display_Patch();
+              }
             }
 #if DEBUG_din
             Serial.print("Shift="); Serial.println(Shift);
