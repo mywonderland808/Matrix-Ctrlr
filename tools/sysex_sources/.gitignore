@@ -1,0 +1,9 @@
+# Optional local captures (not in upstream archives)
+hardware_capture/
+*.log
+
+# Large third-party archives
+*.7z
+
+# Optional local Alpes re-downloads (canonical copies are in banks/)
+alpes/

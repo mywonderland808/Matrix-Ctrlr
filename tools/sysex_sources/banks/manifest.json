@@ -1,0 +1,5654 @@
+{
+  "golden_source": "alpes_m1000",
+  "golden_url": "https://www.alpesmachines.net/index.php/matrix_ctrlr/resources",
+  "banks": {
+    "2": {
+      "syx_file": "bank_02.syx",
+      "source": "alpes_m1000",
+      "slots": [
+        {
+          "slot": 0,
+          "name": "OBXA-11",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 00"
+        },
+        {
+          "slot": 1,
+          "name": "OBXA-12",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 01"
+        },
+        {
+          "slot": 2,
+          "name": "OBXA-A2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 02"
+        },
+        {
+          "slot": 3,
+          "name": "OBXA-A7",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 03"
+        },
+        {
+          "slot": 4,
+          "name": "OBXA-B7",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 04"
+        },
+        {
+          "slot": 5,
+          "name": "OBXA-B8",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 05"
+        },
+        {
+          "slot": 6,
+          "name": "OBXA-C2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 06"
+        },
+        {
+          "slot": 7,
+          "name": "OBXA-C4",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 07"
+        },
+        {
+          "slot": 8,
+          "name": "OBXA-C6",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 08"
+        },
+        {
+          "slot": 9,
+          "name": "OBXA-C7",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 09"
+        },
+        {
+          "slot": 10,
+          "name": "OBXA-C8",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 10"
+        },
+        {
+          "slot": 11,
+          "name": "OBXA-D2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 11"
+        },
+        {
+          "slot": 12,
+          "name": "OBXA-D3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 12"
+        },
+        {
+          "slot": 13,
+          "name": "OBXA-D4",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 13"
+        },
+        {
+          "slot": 14,
+          "name": "OBXA-D5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 14"
+        },
+        {
+          "slot": 15,
+          "name": "OBXA-D6",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 15"
+        },
+        {
+          "slot": 16,
+          "name": "OBXA-D7",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 16"
+        },
+        {
+          "slot": 17,
+          "name": "OBXA-D8",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 17"
+        },
+        {
+          "slot": 18,
+          "name": "OBXA-9'",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 18"
+        },
+        {
+          "slot": 19,
+          "name": "OBCA-RE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 19"
+        },
+        {
+          "slot": 20,
+          "name": "OBXJMP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 20"
+        },
+        {
+          "slot": 21,
+          "name": "*'ANGEL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 21"
+        },
+        {
+          "slot": 22,
+          "name": "+ ZETA +",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 22"
+        },
+        {
+          "slot": 23,
+          "name": "1984SWP6",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 23"
+        },
+        {
+          "slot": 24,
+          "name": "WAVES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 24"
+        },
+        {
+          "slot": 25,
+          "name": "80MS DDL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 25"
+        },
+        {
+          "slot": 26,
+          "name": "SYNTH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 26"
+        },
+        {
+          "slot": 27,
+          "name": "AERIAL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 27"
+        },
+        {
+          "slot": 28,
+          "name": "ALIENSWP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 28"
+        },
+        {
+          "slot": 29,
+          "name": "AMBIANCE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 29"
+        },
+        {
+          "slot": 30,
+          "name": "ANAFTST*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 30"
+        },
+        {
+          "slot": 31,
+          "name": "ANAHARP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 31"
+        },
+        {
+          "slot": 32,
+          "name": "ANALOG B",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 32"
+        },
+        {
+          "slot": 33,
+          "name": "ANAXYLO*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 33"
+        },
+        {
+          "slot": 34,
+          "name": "ANGELS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 34"
+        },
+        {
+          "slot": 35,
+          "name": "APOLLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 35"
+        },
+        {
+          "slot": 36,
+          "name": "ARCANGEL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 36"
+        },
+        {
+          "slot": 37,
+          "name": "ARGEX-1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 37"
+        },
+        {
+          "slot": 38,
+          "name": "ARGON7",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 38"
+        },
+        {
+          "slot": 39,
+          "name": "ATYPICAL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 39"
+        },
+        {
+          "slot": 40,
+          "name": "AW WHY ?",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 40"
+        },
+        {
+          "slot": 41,
+          "name": "BENSHIMR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 41"
+        },
+        {
+          "slot": 42,
+          "name": "BEOWCOMP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 42"
+        },
+        {
+          "slot": 43,
+          "name": "BILLY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 43"
+        },
+        {
+          "slot": 44,
+          "name": "BLASZZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 44"
+        },
+        {
+          "slot": 45,
+          "name": "BLOCKOUT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 45"
+        },
+        {
+          "slot": 46,
+          "name": "BOEPTYN*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 46"
+        },
+        {
+          "slot": 47,
+          "name": "BOTTLES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 47"
+        },
+        {
+          "slot": 48,
+          "name": "BOUNCE*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 48"
+        },
+        {
+          "slot": 49,
+          "name": "BRASSVOX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 49"
+        },
+        {
+          "slot": 50,
+          "name": "BRILLANT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 50"
+        },
+        {
+          "slot": 51,
+          "name": "BROADWAY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 51"
+        },
+        {
+          "slot": 52,
+          "name": "BS ETAK*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 52"
+        },
+        {
+          "slot": 53,
+          "name": "BURNHOUS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 53"
+        },
+        {
+          "slot": 54,
+          "name": "CAMERA 1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 54"
+        },
+        {
+          "slot": 55,
+          "name": "CHIME 1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 55"
+        },
+        {
+          "slot": 56,
+          "name": "CHIME 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 56"
+        },
+        {
+          "slot": 57,
+          "name": "CHUNK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 57"
+        },
+        {
+          "slot": 58,
+          "name": "CMI HIGH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 58"
+        },
+        {
+          "slot": 59,
+          "name": "COEAUR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 59"
+        },
+        {
+          "slot": 60,
+          "name": "COLONY 9",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 60"
+        },
+        {
+          "slot": 61,
+          "name": "CRYSLAKE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 61"
+        },
+        {
+          "slot": 62,
+          "name": "CS-80",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 62"
+        },
+        {
+          "slot": 63,
+          "name": "DEACON",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 63"
+        },
+        {
+          "slot": 64,
+          "name": "DEJAVUE'",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 64"
+        },
+        {
+          "slot": 65,
+          "name": "DIDIER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 65"
+        },
+        {
+          "slot": 66,
+          "name": "DISTANCE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 66"
+        },
+        {
+          "slot": 67,
+          "name": "DMACHINE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 67"
+        },
+        {
+          "slot": 68,
+          "name": "DREAMER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 68"
+        },
+        {
+          "slot": 69,
+          "name": "DREEMER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 69"
+        },
+        {
+          "slot": 70,
+          "name": "DUCKTIME",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 70"
+        },
+        {
+          "slot": 71,
+          "name": "DUNK IT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 71"
+        },
+        {
+          "slot": 72,
+          "name": "E N O 1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 72"
+        },
+        {
+          "slot": 73,
+          "name": "ECHOSYN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 73"
+        },
+        {
+          "slot": 74,
+          "name": "ECHOTRON",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 74"
+        },
+        {
+          "slot": 75,
+          "name": "EGYPT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 75"
+        },
+        {
+          "slot": 76,
+          "name": "EP SWEP*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 76"
+        },
+        {
+          "slot": 77,
+          "name": "EPCH+BRZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 77"
+        },
+        {
+          "slot": 78,
+          "name": "EPDSTRT*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 78"
+        },
+        {
+          "slot": 79,
+          "name": "ESQ-1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 79"
+        },
+        {
+          "slot": 80,
+          "name": "ETHEREE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 80"
+        },
+        {
+          "slot": 81,
+          "name": "FAKE DDL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 81"
+        },
+        {
+          "slot": 82,
+          "name": "FIFTHS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 82"
+        },
+        {
+          "slot": 83,
+          "name": "FLOATONG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 83"
+        },
+        {
+          "slot": 84,
+          "name": "FLPFLOP*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 84"
+        },
+        {
+          "slot": 85,
+          "name": "FLY TO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 85"
+        },
+        {
+          "slot": 86,
+          "name": "FM BASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 86"
+        },
+        {
+          "slot": 87,
+          "name": "FUNDO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 87"
+        },
+        {
+          "slot": 88,
+          "name": "FUNK ART",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 88"
+        },
+        {
+          "slot": 89,
+          "name": "FUNKAY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 89"
+        },
+        {
+          "slot": 90,
+          "name": "FURYO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 90"
+        },
+        {
+          "slot": 91,
+          "name": "FWEEP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 91"
+        },
+        {
+          "slot": 92,
+          "name": "S.1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 92"
+        },
+        {
+          "slot": 93,
+          "name": "GALACTIC",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 93"
+        },
+        {
+          "slot": 94,
+          "name": "GALLOP *",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 94"
+        },
+        {
+          "slot": 95,
+          "name": "GENIVEEV",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 95"
+        },
+        {
+          "slot": 96,
+          "name": "GENVIV",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 96"
+        },
+        {
+          "slot": 97,
+          "name": "GENVIV*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 97"
+        },
+        {
+          "slot": 98,
+          "name": "GIRLSWEP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 98"
+        },
+        {
+          "slot": 99,
+          "name": "GOOD BED",
+          "source": "alpes_m1000",
+          "syx_file": "bank_02.syx",
+          "decoded_name": "BNK2: 99"
+        }
+      ]
+    },
+    "3": {
+      "syx_file": "bank_03.syx",
+      "source": "alpes_m1000",
+      "slots": [
+        {
+          "slot": 0,
+          "name": "GOODTIME",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 00"
+        },
+        {
+          "slot": 1,
+          "name": "GROTTO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 01"
+        },
+        {
+          "slot": 2,
+          "name": "HACKETT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 02"
+        },
+        {
+          "slot": 3,
+          "name": "HALO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 03"
+        },
+        {
+          "slot": 4,
+          "name": "HARMOVOX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 04"
+        },
+        {
+          "slot": 5,
+          "name": "HARPOON",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 05"
+        },
+        {
+          "slot": 6,
+          "name": "HELI-IN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 06"
+        },
+        {
+          "slot": 7,
+          "name": "HOMETOWN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 07"
+        },
+        {
+          "slot": 8,
+          "name": "INTERSTL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 08"
+        },
+        {
+          "slot": 9,
+          "name": "ITSONICE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 09"
+        },
+        {
+          "slot": 10,
+          "name": "JAZZQUIT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 10"
+        },
+        {
+          "slot": 11,
+          "name": "JM JARRE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 11"
+        },
+        {
+          "slot": 12,
+          "name": "JOHN B'S",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 12"
+        },
+        {
+          "slot": 13,
+          "name": "KCEPMAX*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 13"
+        },
+        {
+          "slot": 14,
+          "name": "KCEPSAW*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 14"
+        },
+        {
+          "slot": 15,
+          "name": "KCHSYNC*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 15"
+        },
+        {
+          "slot": 16,
+          "name": "KIRKLAND",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 16"
+        },
+        {
+          "slot": 17,
+          "name": "LDSUBHRM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 17"
+        },
+        {
+          "slot": 18,
+          "name": "LIKETHIS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 18"
+        },
+        {
+          "slot": 19,
+          "name": "LSTLAUGH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 19"
+        },
+        {
+          "slot": 20,
+          "name": "LUN'AIR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 20"
+        },
+        {
+          "slot": 21,
+          "name": "M-CHOIR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 21"
+        },
+        {
+          "slot": 22,
+          "name": "MAGICAL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 22"
+        },
+        {
+          "slot": 23,
+          "name": "MARIN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 23"
+        },
+        {
+          "slot": 24,
+          "name": "MATMODUL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 24"
+        },
+        {
+          "slot": 25,
+          "name": "MATRIX 1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 25"
+        },
+        {
+          "slot": 26,
+          "name": "MATRIX 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 26"
+        },
+        {
+          "slot": 27,
+          "name": "METABOAD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 27"
+        },
+        {
+          "slot": 28,
+          "name": "METABRD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 28"
+        },
+        {
+          "slot": 29,
+          "name": "MINDSEAR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 29"
+        },
+        {
+          "slot": 30,
+          "name": "MONSTER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 30"
+        },
+        {
+          "slot": 31,
+          "name": "MR KYRIE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 31"
+        },
+        {
+          "slot": 32,
+          "name": "MUSICBOX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 32"
+        },
+        {
+          "slot": 33,
+          "name": "NAUTILUS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 33"
+        },
+        {
+          "slot": 34,
+          "name": "NEW VOX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 34"
+        },
+        {
+          "slot": 35,
+          "name": "NEWSOUND",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 35"
+        },
+        {
+          "slot": 36,
+          "name": "NIGHTPAD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 36"
+        },
+        {
+          "slot": 37,
+          "name": "OB SWEEP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 37"
+        },
+        {
+          "slot": 38,
+          "name": "OB VOX*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 38"
+        },
+        {
+          "slot": 39,
+          "name": "OB-INTRO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 39"
+        },
+        {
+          "slot": 40,
+          "name": "OBXA-B2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 40"
+        },
+        {
+          "slot": 41,
+          "name": "OBXA-B4",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 41"
+        },
+        {
+          "slot": 42,
+          "name": "OCTAVIA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 42"
+        },
+        {
+          "slot": 43,
+          "name": "OPEN AIR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 43"
+        },
+        {
+          "slot": 44,
+          "name": "ORDINARY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 44"
+        },
+        {
+          "slot": 45,
+          "name": "P CHORD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 45"
+        },
+        {
+          "slot": 46,
+          "name": "P-PLUCK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 46"
+        },
+        {
+          "slot": 47,
+          "name": "PAD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 47"
+        },
+        {
+          "slot": 48,
+          "name": "PERC S",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 48"
+        },
+        {
+          "slot": 49,
+          "name": "PHASE 5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 49"
+        },
+        {
+          "slot": 50,
+          "name": "PHASECHO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 50"
+        },
+        {
+          "slot": 51,
+          "name": "PICKY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 51"
+        },
+        {
+          "slot": 52,
+          "name": "PIPESTR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 52"
+        },
+        {
+          "slot": 53,
+          "name": "PN/FMSWP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 53"
+        },
+        {
+          "slot": 54,
+          "name": "POLCHOIR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 54"
+        },
+        {
+          "slot": 55,
+          "name": "POWER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 55"
+        },
+        {
+          "slot": 56,
+          "name": "PROPHET1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 56"
+        },
+        {
+          "slot": 57,
+          "name": "PROPHET5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 57"
+        },
+        {
+          "slot": 58,
+          "name": "PROPHETV",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 58"
+        },
+        {
+          "slot": 59,
+          "name": "PSYLITIS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 59"
+        },
+        {
+          "slot": 60,
+          "name": "REZ*PULS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 60"
+        },
+        {
+          "slot": 61,
+          "name": "REZTFUL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 61"
+        },
+        {
+          "slot": 62,
+          "name": "SAMPLE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 62"
+        },
+        {
+          "slot": 63,
+          "name": "SATURN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 63"
+        },
+        {
+          "slot": 64,
+          "name": "SCIENCE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 64"
+        },
+        {
+          "slot": 65,
+          "name": "SCRITTI+",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 65"
+        },
+        {
+          "slot": 66,
+          "name": "SECRETS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 66"
+        },
+        {
+          "slot": 67,
+          "name": "SENSIT 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 67"
+        },
+        {
+          "slot": 68,
+          "name": "SENSITIV",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 68"
+        },
+        {
+          "slot": 69,
+          "name": "SEQUINOX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 69"
+        },
+        {
+          "slot": 70,
+          "name": "SHANKAR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 70"
+        },
+        {
+          "slot": 71,
+          "name": "SHIMMER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 71"
+        },
+        {
+          "slot": 72,
+          "name": "SHIMRING",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 72"
+        },
+        {
+          "slot": 73,
+          "name": "SHIVERS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 73"
+        },
+        {
+          "slot": 74,
+          "name": "SKRCHTN*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 74"
+        },
+        {
+          "slot": 75,
+          "name": "SKTSOKY*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 75"
+        },
+        {
+          "slot": 76,
+          "name": "SKY HIGH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 76"
+        },
+        {
+          "slot": 77,
+          "name": "SKYVOICE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 77"
+        },
+        {
+          "slot": 78,
+          "name": "SLAPBACH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 78"
+        },
+        {
+          "slot": 79,
+          "name": "SLIDSTG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 79"
+        },
+        {
+          "slot": 80,
+          "name": "SLOW CRY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 80"
+        },
+        {
+          "slot": 81,
+          "name": "SLOWATER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 81"
+        },
+        {
+          "slot": 82,
+          "name": "SMTHSQ2*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 82"
+        },
+        {
+          "slot": 83,
+          "name": "SOFT MIX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 83"
+        },
+        {
+          "slot": 84,
+          "name": "SOUNDPAD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 84"
+        },
+        {
+          "slot": 85,
+          "name": "SOUNDTR[",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 85"
+        },
+        {
+          "slot": 86,
+          "name": "SPACE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 86"
+        },
+        {
+          "slot": 87,
+          "name": "SPACE/CO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 87"
+        },
+        {
+          "slot": 88,
+          "name": "SPARKLES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 88"
+        },
+        {
+          "slot": 89,
+          "name": "SPLASH 1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 89"
+        },
+        {
+          "slot": 90,
+          "name": "STELLAR*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 90"
+        },
+        {
+          "slot": 91,
+          "name": "STUGROWL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 91"
+        },
+        {
+          "slot": 92,
+          "name": "STYX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 92"
+        },
+        {
+          "slot": 93,
+          "name": "SUBMARIN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 93"
+        },
+        {
+          "slot": 94,
+          "name": "SUNDAY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 94"
+        },
+        {
+          "slot": 95,
+          "name": "SUSSUDIO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 95"
+        },
+        {
+          "slot": 96,
+          "name": "SWEPCORD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 96"
+        },
+        {
+          "slot": 97,
+          "name": "SWRLEKO*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 97"
+        },
+        {
+          "slot": 98,
+          "name": "SYN BOX*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 98"
+        },
+        {
+          "slot": 99,
+          "name": "SYNCAGE*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_03.syx",
+          "decoded_name": "BNK3: 99"
+        }
+      ]
+    },
+    "4": {
+      "syx_file": "bank_04.syx",
+      "source": "alpes_m1000",
+      "slots": [
+        {
+          "slot": 0,
+          "name": "TOTOHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 00"
+        },
+        {
+          "slot": 1,
+          "name": "OBXA-13",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 01"
+        },
+        {
+          "slot": 2,
+          "name": "OBXA-A1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 02"
+        },
+        {
+          "slot": 3,
+          "name": "OBXA-B1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 03"
+        },
+        {
+          "slot": 4,
+          "name": "OBXA-C1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 04"
+        },
+        {
+          "slot": 5,
+          "name": "OBXA-D1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 05"
+        },
+        {
+          "slot": 6,
+          "name": "6R BRASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 06"
+        },
+        {
+          "slot": 7,
+          "name": "AGRESORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 07"
+        },
+        {
+          "slot": 8,
+          "name": "ALASKA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 08"
+        },
+        {
+          "slot": 9,
+          "name": "ANA HIT*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 09"
+        },
+        {
+          "slot": 10,
+          "name": "ANASUTL*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 10"
+        },
+        {
+          "slot": 11,
+          "name": "B'ARI/S2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 11"
+        },
+        {
+          "slot": 12,
+          "name": "B/D-ANA*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 12"
+        },
+        {
+          "slot": 13,
+          "name": "BAGPIPES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 13"
+        },
+        {
+          "slot": 14,
+          "name": "BARISAX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 14"
+        },
+        {
+          "slot": 15,
+          "name": "BASCLRNT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 15"
+        },
+        {
+          "slot": 16,
+          "name": "BASSCLAR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 16"
+        },
+        {
+          "slot": 17,
+          "name": "BASSOON",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 17"
+        },
+        {
+          "slot": 18,
+          "name": "BENDHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 18"
+        },
+        {
+          "slot": 19,
+          "name": "BIGBRA$$",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 19"
+        },
+        {
+          "slot": 20,
+          "name": "BONES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 20"
+        },
+        {
+          "slot": 21,
+          "name": "BRASRAMP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 21"
+        },
+        {
+          "slot": 22,
+          "name": "BTRASVOX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 22"
+        },
+        {
+          "slot": 23,
+          "name": "BRASSY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 23"
+        },
+        {
+          "slot": 24,
+          "name": "BRAZEN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 24"
+        },
+        {
+          "slot": 25,
+          "name": "BRECHER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 25"
+        },
+        {
+          "slot": 26,
+          "name": "BRTH FLT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 26"
+        },
+        {
+          "slot": 27,
+          "name": "BRUTUS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 27"
+        },
+        {
+          "slot": 28,
+          "name": "BRZIVIV*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 28"
+        },
+        {
+          "slot": 29,
+          "name": "BUCHANN*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 29"
+        },
+        {
+          "slot": 30,
+          "name": "BUZREED",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 30"
+        },
+        {
+          "slot": 31,
+          "name": "CHROMA-S",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 31"
+        },
+        {
+          "slot": 32,
+          "name": "CLARINET",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 32"
+        },
+        {
+          "slot": 33,
+          "name": "CRAZHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 33"
+        },
+        {
+          "slot": 34,
+          "name": "CS-80",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 34"
+        },
+        {
+          "slot": 35,
+          "name": "CUIVRE((",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 35"
+        },
+        {
+          "slot": 36,
+          "name": "DBLREED*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 36"
+        },
+        {
+          "slot": 37,
+          "name": "EASTREED",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 37"
+        },
+        {
+          "slot": 38,
+          "name": "EDGY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 38"
+        },
+        {
+          "slot": 39,
+          "name": "ENSEMBL*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 39"
+        },
+        {
+          "slot": 40,
+          "name": "EUROPE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 40"
+        },
+        {
+          "slot": 41,
+          "name": "EWF HORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 41"
+        },
+        {
+          "slot": 42,
+          "name": "EZYBRASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 42"
+        },
+        {
+          "slot": 43,
+          "name": "FACTORY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 43"
+        },
+        {
+          "slot": 44,
+          "name": "FIFTHS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 44"
+        },
+        {
+          "slot": 45,
+          "name": "LGLHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 45"
+        },
+        {
+          "slot": 46,
+          "name": "FLOOT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 46"
+        },
+        {
+          "slot": 47,
+          "name": "FLUGELHN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 47"
+        },
+        {
+          "slot": 48,
+          "name": "FLUGLE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 48"
+        },
+        {
+          "slot": 49,
+          "name": "FLUTE.",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 49"
+        },
+        {
+          "slot": 50,
+          "name": "FLUTE TR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 50"
+        },
+        {
+          "slot": 51,
+          "name": "FLUTE.",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 51"
+        },
+        {
+          "slot": 52,
+          "name": "FLUTES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 52"
+        },
+        {
+          "slot": 53,
+          "name": "FLUTEY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 53"
+        },
+        {
+          "slot": 54,
+          "name": "FLUX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 54"
+        },
+        {
+          "slot": 55,
+          "name": "FM BRAZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 55"
+        },
+        {
+          "slot": 56,
+          "name": "FM DELAY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 56"
+        },
+        {
+          "slot": 57,
+          "name": "FR.HORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 57"
+        },
+        {
+          "slot": 58,
+          "name": "FNRCHRN*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 58"
+        },
+        {
+          "slot": 59,
+          "name": "FTHWEEL*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 59"
+        },
+        {
+          "slot": 60,
+          "name": "FUE.JAPN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 60"
+        },
+        {
+          "slot": 61,
+          "name": "FUSION",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 61"
+        },
+        {
+          "slot": 62,
+          "name": "FWEEP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 62"
+        },
+        {
+          "slot": 63,
+          "name": "GABRIEL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 63"
+        },
+        {
+          "slot": 64,
+          "name": "GO BED",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 64"
+        },
+        {
+          "slot": 65,
+          "name": "GOLIATH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 65"
+        },
+        {
+          "slot": 66,
+          "name": "HORN'EM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 66"
+        },
+        {
+          "slot": 67,
+          "name": "HORN-1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 67"
+        },
+        {
+          "slot": 68,
+          "name": "HORNENS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 68"
+        },
+        {
+          "slot": 69,
+          "name": "HORNFALL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 69"
+        },
+        {
+          "slot": 70,
+          "name": "HORNSAS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 70"
+        },
+        {
+          "slot": 71,
+          "name": "HORNY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 71"
+        },
+        {
+          "slot": 72,
+          "name": "HRNSHAKE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 72"
+        },
+        {
+          "slot": 73,
+          "name": "J HAMMER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 73"
+        },
+        {
+          "slot": 74,
+          "name": "JTULLFLT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 74"
+        },
+        {
+          "slot": 75,
+          "name": "JUBILEE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 75"
+        },
+        {
+          "slot": 76,
+          "name": "KLARYNET",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 76"
+        },
+        {
+          "slot": 77,
+          "name": "KORGHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 77"
+        },
+        {
+          "slot": 78,
+          "name": "LYRICON",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 78"
+        },
+        {
+          "slot": 79,
+          "name": "MATRONE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 79"
+        },
+        {
+          "slot": 80,
+          "name": "MELFAZE*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 80"
+        },
+        {
+          "slot": 81,
+          "name": "MELOHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 81"
+        },
+        {
+          "slot": 82,
+          "name": "METHENY5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 82"
+        },
+        {
+          "slot": 83,
+          "name": "MUTETRPT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 83"
+        },
+        {
+          "slot": 84,
+          "name": "OB BRASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 84"
+        },
+        {
+          "slot": 85,
+          "name": "OB-8",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 85"
+        },
+        {
+          "slot": 86,
+          "name": "OBERHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 86"
+        },
+        {
+          "slot": 87,
+          "name": "OBOE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 87"
+        },
+        {
+          "slot": 88,
+          "name": "OCT.BRS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 88"
+        },
+        {
+          "slot": 89,
+          "name": "OCTAFLUT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 89"
+        },
+        {
+          "slot": 90,
+          "name": "OCTAHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 90"
+        },
+        {
+          "slot": 91,
+          "name": "ORIENT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 91"
+        },
+        {
+          "slot": 92,
+          "name": "PEDSWP*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 92"
+        },
+        {
+          "slot": 93,
+          "name": "PEG-BRS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 93"
+        },
+        {
+          "slot": 94,
+          "name": "PYRMFLT*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 94"
+        },
+        {
+          "slot": 95,
+          "name": "RAHOOOL*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 95"
+        },
+        {
+          "slot": 96,
+          "name": "RECORDER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 96"
+        },
+        {
+          "slot": 97,
+          "name": "RELVELHO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 97"
+        },
+        {
+          "slot": 98,
+          "name": "RICHCORD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 98"
+        },
+        {
+          "slot": 99,
+          "name": "ROMAN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_04.syx",
+          "decoded_name": "BNK4: 99"
+        }
+      ]
+    },
+    "5": {
+      "syx_file": "bank_05.syx",
+      "source": "alpes_m1000",
+      "slots": [
+        {
+          "slot": 0,
+          "name": "SEXAFOAM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 00"
+        },
+        {
+          "slot": 1,
+          "name": "SLO HRN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 01"
+        },
+        {
+          "slot": 2,
+          "name": "SOPIPES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 02"
+        },
+        {
+          "slot": 3,
+          "name": "SPATBRS*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 03"
+        },
+        {
+          "slot": 4,
+          "name": "SQUARDOU",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 04"
+        },
+        {
+          "slot": 5,
+          "name": "STAB",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 05"
+        },
+        {
+          "slot": 6,
+          "name": "STAB-BRS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 06"
+        },
+        {
+          "slot": 7,
+          "name": "STEPS 2.",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 07"
+        },
+        {
+          "slot": 8,
+          "name": "STUFLUTE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 08"
+        },
+        {
+          "slot": 9,
+          "name": "SWRLYBRD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 09"
+        },
+        {
+          "slot": 10,
+          "name": "SYN SAX*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 10"
+        },
+        {
+          "slot": 11,
+          "name": "SYNBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 11"
+        },
+        {
+          "slot": 12,
+          "name": "SYNBONE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 12"
+        },
+        {
+          "slot": 13,
+          "name": "SYNBRSS*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 13"
+        },
+        {
+          "slot": 14,
+          "name": "SYNHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 14"
+        },
+        {
+          "slot": 15,
+          "name": "TBRAZZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 15"
+        },
+        {
+          "slot": 16,
+          "name": "TENOR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 16"
+        },
+        {
+          "slot": 17,
+          "name": "TOTOAL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 17"
+        },
+        {
+          "slot": 18,
+          "name": "TOUCH+GO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 18"
+        },
+        {
+          "slot": 19,
+          "name": "TRILLFLT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 19"
+        },
+        {
+          "slot": 20,
+          "name": "TRMBONE*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 20"
+        },
+        {
+          "slot": 21,
+          "name": "TROMBONE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 21"
+        },
+        {
+          "slot": 22,
+          "name": "TRUMPETS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 22"
+        },
+        {
+          "slot": 23,
+          "name": "TRUPT-EU",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 23"
+        },
+        {
+          "slot": 24,
+          "name": "* 99 *",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 24"
+        },
+        {
+          "slot": 25,
+          "name": "TUBA 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 25"
+        },
+        {
+          "slot": 26,
+          "name": "OBXA-A8",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 26"
+        },
+        {
+          "slot": 27,
+          "name": "ELEAD*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 27"
+        },
+        {
+          "slot": 28,
+          "name": "BDTH-2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 28"
+        },
+        {
+          "slot": 29,
+          "name": "BIRDY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 29"
+        },
+        {
+          "slot": 30,
+          "name": "BRECKERL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 30"
+        },
+        {
+          "slot": 31,
+          "name": "CASTILLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 31"
+        },
+        {
+          "slot": 32,
+          "name": "CHICK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 32"
+        },
+        {
+          "slot": 33,
+          "name": "DESTROY+",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 33"
+        },
+        {
+          "slot": 34,
+          "name": "DIGRUNGE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 34"
+        },
+        {
+          "slot": 35,
+          "name": "DRAGON-3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 35"
+        },
+        {
+          "slot": 36,
+          "name": "DXINDIAN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 36"
+        },
+        {
+          "slot": 37,
+          "name": "FEEDBAK6",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 37"
+        },
+        {
+          "slot": 38,
+          "name": "FEEDBAK8",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 38"
+        },
+        {
+          "slot": 39,
+          "name": "FEEDGIT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 39"
+        },
+        {
+          "slot": 40,
+          "name": "FIFTH I%",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 40"
+        },
+        {
+          "slot": 41,
+          "name": "FIFTHLIX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 41"
+        },
+        {
+          "slot": 42,
+          "name": "GLASLEED",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 42"
+        },
+        {
+          "slot": 43,
+          "name": "GROWLBRS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 43"
+        },
+        {
+          "slot": 44,
+          "name": "H-LEAD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 44"
+        },
+        {
+          "slot": 45,
+          "name": "HILEED",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 45"
+        },
+        {
+          "slot": 46,
+          "name": "J HAMMER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 46"
+        },
+        {
+          "slot": 47,
+          "name": "JAKOLEED",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 47"
+        },
+        {
+          "slot": 48,
+          "name": "JAN LEAD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 48"
+        },
+        {
+          "slot": 49,
+          "name": "JAZZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 49"
+        },
+        {
+          "slot": 50,
+          "name": "JIMY'SRG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 50"
+        },
+        {
+          "slot": 51,
+          "name": "KC LEAD*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 51"
+        },
+        {
+          "slot": 52,
+          "name": "KIDDING?",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 52"
+        },
+        {
+          "slot": 53,
+          "name": "LEAD+PRT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 53"
+        },
+        {
+          "slot": 54,
+          "name": "LEAD-1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 54"
+        },
+        {
+          "slot": 55,
+          "name": "LEAD-3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 55"
+        },
+        {
+          "slot": 56,
+          "name": "LEED-1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 56"
+        },
+        {
+          "slot": 57,
+          "name": "LEED-2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 57"
+        },
+        {
+          "slot": 58,
+          "name": "LYLE 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 58"
+        },
+        {
+          "slot": 59,
+          "name": "LYLE 3 M",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 59"
+        },
+        {
+          "slot": 60,
+          "name": "METHENEY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 60"
+        },
+        {
+          "slot": 61,
+          "name": "METLSOLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 61"
+        },
+        {
+          "slot": 62,
+          "name": "MILESCOM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 62"
+        },
+        {
+          "slot": 63,
+          "name": "MINIMOGG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 63"
+        },
+        {
+          "slot": 64,
+          "name": "MINIMOOG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 64"
+        },
+        {
+          "slot": 65,
+          "name": "MONOSTRG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 65"
+        },
+        {
+          "slot": 66,
+          "name": "NASTY 59",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 66"
+        },
+        {
+          "slot": 67,
+          "name": "OB LEAD*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 67"
+        },
+        {
+          "slot": 68,
+          "name": "OSC SYNC",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 68"
+        },
+        {
+          "slot": 69,
+          "name": "PANFLOET",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 69"
+        },
+        {
+          "slot": 70,
+          "name": "PINKLEAD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 70"
+        },
+        {
+          "slot": 71,
+          "name": "POWRSOLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 71"
+        },
+        {
+          "slot": 72,
+          "name": "PRSSLIDE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 72"
+        },
+        {
+          "slot": 73,
+          "name": "QUINCY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 73"
+        },
+        {
+          "slot": 74,
+          "name": "RECORDER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 74"
+        },
+        {
+          "slot": 75,
+          "name": "REZLEAD*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 75"
+        },
+        {
+          "slot": 76,
+          "name": "SAWLEAD*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 76"
+        },
+        {
+          "slot": 77,
+          "name": "SITAR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 77"
+        },
+        {
+          "slot": 78,
+          "name": "SMOOTH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 78"
+        },
+        {
+          "slot": 79,
+          "name": "SMUTHSQ*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 79"
+        },
+        {
+          "slot": 80,
+          "name": "SOLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 80"
+        },
+        {
+          "slot": 81,
+          "name": "SOLODARM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 81"
+        },
+        {
+          "slot": 82,
+          "name": "SOLOPROF",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 82"
+        },
+        {
+          "slot": 83,
+          "name": "SOLOSYNC",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 83"
+        },
+        {
+          "slot": 84,
+          "name": "SOLOW*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 84"
+        },
+        {
+          "slot": 85,
+          "name": "SOPIPES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 85"
+        },
+        {
+          "slot": 86,
+          "name": "SPITLEED",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 86"
+        },
+        {
+          "slot": 87,
+          "name": "SQARELED",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 87"
+        },
+        {
+          "slot": 88,
+          "name": "STUVIB",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 88"
+        },
+        {
+          "slot": 89,
+          "name": "SUSGUIT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 89"
+        },
+        {
+          "slot": 90,
+          "name": "SNTHE 5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 90"
+        },
+        {
+          "slot": 91,
+          "name": "UKSOLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 91"
+        },
+        {
+          "slot": 92,
+          "name": "UNIBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 92"
+        },
+        {
+          "slot": 93,
+          "name": "UNIWAVE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 93"
+        },
+        {
+          "slot": 94,
+          "name": "WAKEMANS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 94"
+        },
+        {
+          "slot": 95,
+          "name": "WEIRDPRC",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 95"
+        },
+        {
+          "slot": 96,
+          "name": "WHISTLER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 96"
+        },
+        {
+          "slot": 97,
+          "name": "WINAND 1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 97"
+        },
+        {
+          "slot": 98,
+          "name": "XA'SOLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 98"
+        },
+        {
+          "slot": 99,
+          "name": "ZAW'QART",
+          "source": "alpes_m1000",
+          "syx_file": "bank_05.syx",
+          "decoded_name": "BNK5: 99"
+        }
+      ]
+    },
+    "6": {
+      "syx_file": "bank_06.syx",
+      "source": "alpes_m1000",
+      "slots": [
+        {
+          "slot": 0,
+          "name": "OBXA-10",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 00"
+        },
+        {
+          "slot": 1,
+          "name": "OBXA-14",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 01"
+        },
+        {
+          "slot": 2,
+          "name": "OBXA-A3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 02"
+        },
+        {
+          "slot": 3,
+          "name": "OBXA-B3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 03"
+        },
+        {
+          "slot": 4,
+          "name": "OBXA-B6",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 04"
+        },
+        {
+          "slot": 5,
+          "name": "OBXA-C3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 05"
+        },
+        {
+          "slot": 6,
+          "name": "OBXA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 06"
+        },
+        {
+          "slot": 7,
+          "name": "OBXA-6",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 07"
+        },
+        {
+          "slot": 8,
+          "name": "(ARCO)01",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 08"
+        },
+        {
+          "slot": 9,
+          "name": "*'CANOPY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 09"
+        },
+        {
+          "slot": 10,
+          "name": "1000STRG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 10"
+        },
+        {
+          "slot": 11,
+          "name": "TOP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 11"
+        },
+        {
+          "slot": 12,
+          "name": "2000STRG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 12"
+        },
+        {
+          "slot": 13,
+          "name": "AGITATO*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 13"
+        },
+        {
+          "slot": 14,
+          "name": "ALL LOVE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 14"
+        },
+        {
+          "slot": 15,
+          "name": "ALT84TOP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 15"
+        },
+        {
+          "slot": 16,
+          "name": "BED TRAK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 16"
+        },
+        {
+          "slot": 17,
+          "name": "BLACSEAM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 17"
+        },
+        {
+          "slot": 18,
+          "name": "BOW IT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 18"
+        },
+        {
+          "slot": 19,
+          "name": "BOW VIOL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 19"
+        },
+        {
+          "slot": 20,
+          "name": "CELLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 20"
+        },
+        {
+          "slot": 21,
+          "name": "CHAMBER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 21"
+        },
+        {
+          "slot": 22,
+          "name": "CHILLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 22"
+        },
+        {
+          "slot": 23,
+          "name": "CLASSIKA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 23"
+        },
+        {
+          "slot": 24,
+          "name": "CONCERT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 24"
+        },
+        {
+          "slot": 25,
+          "name": "DEEPCAVE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 25"
+        },
+        {
+          "slot": 26,
+          "name": "DEPTHS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 26"
+        },
+        {
+          "slot": 27,
+          "name": "DLAYSTR*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 27"
+        },
+        {
+          "slot": 28,
+          "name": "DONSTRIG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 28"
+        },
+        {
+          "slot": 29,
+          "name": "DOU'CIEL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 29"
+        },
+        {
+          "slot": 30,
+          "name": "DUNGEON",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 30"
+        },
+        {
+          "slot": 31,
+          "name": "DYNASTY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 31"
+        },
+        {
+          "slot": 32,
+          "name": "E.VIOLIN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 32"
+        },
+        {
+          "slot": 33,
+          "name": "FAMUS*OB",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 33"
+        },
+        {
+          "slot": 34,
+          "name": "FORESTS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 34"
+        },
+        {
+          "slot": 35,
+          "name": "GRANULES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 35"
+        },
+        {
+          "slot": 36,
+          "name": "GREAT'OB",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 36"
+        },
+        {
+          "slot": 37,
+          "name": "HARMONIC",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 37"
+        },
+        {
+          "slot": 38,
+          "name": "ICY-CHRD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 38"
+        },
+        {
+          "slot": 39,
+          "name": "INDNSTRG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 39"
+        },
+        {
+          "slot": 40,
+          "name": "LOWSTRNG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 40"
+        },
+        {
+          "slot": 41,
+          "name": "LOYAL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 41"
+        },
+        {
+          "slot": 42,
+          "name": "LUSHNESS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 42"
+        },
+        {
+          "slot": 43,
+          "name": "LYLE-8VA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 43"
+        },
+        {
+          "slot": 44,
+          "name": "MELLO=14",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 44"
+        },
+        {
+          "slot": 45,
+          "name": "MKSINGS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 45"
+        },
+        {
+          "slot": 46,
+          "name": "MONEY $$",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 46"
+        },
+        {
+          "slot": 47,
+          "name": "MUTEDSTR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 47"
+        },
+        {
+          "slot": 48,
+          "name": "MZSTRING",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 48"
+        },
+        {
+          "slot": 49,
+          "name": "NOBLE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 49"
+        },
+        {
+          "slot": 50,
+          "name": "NOISTGS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 50"
+        },
+        {
+          "slot": 51,
+          "name": "OB A3PD*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 51"
+        },
+        {
+          "slot": 52,
+          "name": "OB-STR1N",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 52"
+        },
+        {
+          "slot": 53,
+          "name": "OB-STRGS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 53"
+        },
+        {
+          "slot": 54,
+          "name": "OBSTRING",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 54"
+        },
+        {
+          "slot": 55,
+          "name": "OBXA-A6",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 55"
+        },
+        {
+          "slot": 56,
+          "name": "OCARINA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 56"
+        },
+        {
+          "slot": 57,
+          "name": "OCHESTRY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 57"
+        },
+        {
+          "slot": 58,
+          "name": "OPENSTRG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 58"
+        },
+        {
+          "slot": 59,
+          "name": "ORCH*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 59"
+        },
+        {
+          "slot": 60,
+          "name": "ORIENT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 60"
+        },
+        {
+          "slot": 61,
+          "name": "PITZ STR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 61"
+        },
+        {
+          "slot": 62,
+          "name": "PIZZ^+P2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 62"
+        },
+        {
+          "slot": 63,
+          "name": "PLANET P",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 63"
+        },
+        {
+          "slot": 64,
+          "name": "POLSTRG2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 64"
+        },
+        {
+          "slot": 65,
+          "name": "PROHET-5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 65"
+        },
+        {
+          "slot": 66,
+          "name": "PROPHET5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 66"
+        },
+        {
+          "slot": 67,
+          "name": "RID ZEP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 67"
+        },
+        {
+          "slot": 68,
+          "name": "ROYAL PH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 68"
+        },
+        {
+          "slot": 69,
+          "name": "RP STRG5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 69"
+        },
+        {
+          "slot": 70,
+          "name": "SECRETS'",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 70"
+        },
+        {
+          "slot": 71,
+          "name": "SHARPBOW",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 71"
+        },
+        {
+          "slot": 72,
+          "name": "SHIFT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 72"
+        },
+        {
+          "slot": 73,
+          "name": "SHRTSTRG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 73"
+        },
+        {
+          "slot": 74,
+          "name": "SINGS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 74"
+        },
+        {
+          "slot": 75,
+          "name": "SLIDSTG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 75"
+        },
+        {
+          "slot": 76,
+          "name": "SLOW BOW",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 76"
+        },
+        {
+          "slot": 77,
+          "name": "SLOW CRY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 77"
+        },
+        {
+          "slot": 78,
+          "name": "SMASH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 78"
+        },
+        {
+          "slot": 79,
+          "name": "SOLEMN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 79"
+        },
+        {
+          "slot": 80,
+          "name": "SOLEMNIS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 80"
+        },
+        {
+          "slot": 81,
+          "name": "SOLO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 81"
+        },
+        {
+          "slot": 82,
+          "name": "SOUNDTR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 82"
+        },
+        {
+          "slot": 83,
+          "name": "SOUNDTRK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 83"
+        },
+        {
+          "slot": 84,
+          "name": "SOUNDTR[",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 84"
+        },
+        {
+          "slot": 85,
+          "name": "SRTRONGS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 85"
+        },
+        {
+          "slot": 86,
+          "name": "STAND UP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 86"
+        },
+        {
+          "slot": 87,
+          "name": "STR END*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 87"
+        },
+        {
+          "slot": 88,
+          "name": "STR-8VA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 88"
+        },
+        {
+          "slot": 89,
+          "name": "STRANGER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 89"
+        },
+        {
+          "slot": 90,
+          "name": "STREENG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 90"
+        },
+        {
+          "slot": 91,
+          "name": "STREENGS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 91"
+        },
+        {
+          "slot": 92,
+          "name": "STRING 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 92"
+        },
+        {
+          "slot": 93,
+          "name": "STRING 6",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 93"
+        },
+        {
+          "slot": 94,
+          "name": "STRING 7",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 94"
+        },
+        {
+          "slot": 95,
+          "name": "STRING 8",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 95"
+        },
+        {
+          "slot": 96,
+          "name": "STRING S",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 96"
+        },
+        {
+          "slot": 97,
+          "name": "STRING'8",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 97"
+        },
+        {
+          "slot": 98,
+          "name": "STRING-1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 98"
+        },
+        {
+          "slot": 99,
+          "name": "STRINGER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_06.syx",
+          "decoded_name": "BNK6: 99"
+        }
+      ]
+    },
+    "7": {
+      "syx_file": "bank_07.syx",
+      "source": "alpes_m1000",
+      "slots": [
+        {
+          "slot": 0,
+          "name": "**A!A!**",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 00"
+        },
+        {
+          "slot": 1,
+          "name": "2600-2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 01"
+        },
+        {
+          "slot": 2,
+          "name": "AGREBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 02"
+        },
+        {
+          "slot": 3,
+          "name": "ANTEATER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 03"
+        },
+        {
+          "slot": 4,
+          "name": "ARP-2600",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 04"
+        },
+        {
+          "slot": 5,
+          "name": "ATYPBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 05"
+        },
+        {
+          "slot": 6,
+          "name": "AXXE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 06"
+        },
+        {
+          "slot": 7,
+          "name": "BARISAX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 07"
+        },
+        {
+          "slot": 8,
+          "name": "BASS PAD",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 08"
+        },
+        {
+          "slot": 9,
+          "name": "BASS SYN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 09"
+        },
+        {
+          "slot": 10,
+          "name": "BASS ZZT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 10"
+        },
+        {
+          "slot": 11,
+          "name": "BASS-11",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 11"
+        },
+        {
+          "slot": 12,
+          "name": "BASSA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 12"
+        },
+        {
+          "slot": 13,
+          "name": "BASSCLAR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 13"
+        },
+        {
+          "slot": 14,
+          "name": "TUBULAR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 14"
+        },
+        {
+          "slot": 15,
+          "name": "BASSE OA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 15"
+        },
+        {
+          "slot": 16,
+          "name": "BASSGTAR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 16"
+        },
+        {
+          "slot": 17,
+          "name": "BASSHIPO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 17"
+        },
+        {
+          "slot": 18,
+          "name": "BASSHORN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 18"
+        },
+        {
+          "slot": 19,
+          "name": "BASSVIOL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 19"
+        },
+        {
+          "slot": 20,
+          "name": "BASSVOX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 20"
+        },
+        {
+          "slot": 21,
+          "name": "BIG PIK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 21"
+        },
+        {
+          "slot": 22,
+          "name": "BIRDLAND",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 22"
+        },
+        {
+          "slot": 23,
+          "name": "BOLUBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 23"
+        },
+        {
+          "slot": 24,
+          "name": "BOTBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 24"
+        },
+        {
+          "slot": 25,
+          "name": "BOWBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 25"
+        },
+        {
+          "slot": 26,
+          "name": "BRAAS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 26"
+        },
+        {
+          "slot": 27,
+          "name": "BS/STRG*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 27"
+        },
+        {
+          "slot": 28,
+          "name": "UNI BASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 28"
+        },
+        {
+          "slot": 29,
+          "name": "CLAVBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 29"
+        },
+        {
+          "slot": 30,
+          "name": "BOUBLEBS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 30"
+        },
+        {
+          "slot": 31,
+          "name": "DUCK 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 31"
+        },
+        {
+          "slot": 32,
+          "name": "DUCKBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 32"
+        },
+        {
+          "slot": 33,
+          "name": "EARTHESS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 33"
+        },
+        {
+          "slot": 34,
+          "name": "ELC BASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 34"
+        },
+        {
+          "slot": 35,
+          "name": "ELEC BS*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 35"
+        },
+        {
+          "slot": 36,
+          "name": "FANKNBAZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 36"
+        },
+        {
+          "slot": 37,
+          "name": "FAZ BASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 37"
+        },
+        {
+          "slot": 38,
+          "name": "FLOORIT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 38"
+        },
+        {
+          "slot": 39,
+          "name": "FRET EKO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 39"
+        },
+        {
+          "slot": 40,
+          "name": "FRET NOT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 40"
+        },
+        {
+          "slot": 41,
+          "name": "FUNK BAZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 41"
+        },
+        {
+          "slot": 42,
+          "name": "HARMBAS5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 42"
+        },
+        {
+          "slot": 43,
+          "name": "HISBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 43"
+        },
+        {
+          "slot": 44,
+          "name": "HOTBODOM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 44"
+        },
+        {
+          "slot": 45,
+          "name": "JAN BASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 45"
+        },
+        {
+          "slot": 46,
+          "name": "JOCKO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 46"
+        },
+        {
+          "slot": 47,
+          "name": "JOCKO 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 47"
+        },
+        {
+          "slot": 48,
+          "name": "LEEDBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 48"
+        },
+        {
+          "slot": 49,
+          "name": "LUMPBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 49"
+        },
+        {
+          "slot": 50,
+          "name": "MINIBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 50"
+        },
+        {
+          "slot": 51,
+          "name": "MONO BS*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 51"
+        },
+        {
+          "slot": 52,
+          "name": "MOOGER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 52"
+        },
+        {
+          "slot": 53,
+          "name": "MOOOG_B",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 53"
+        },
+        {
+          "slot": 54,
+          "name": "MUFFEL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 54"
+        },
+        {
+          "slot": 55,
+          "name": "NOISBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 55"
+        },
+        {
+          "slot": 56,
+          "name": "OCTABASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 56"
+        },
+        {
+          "slot": 57,
+          "name": "ORBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 57"
+        },
+        {
+          "slot": 58,
+          "name": "OW BASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 58"
+        },
+        {
+          "slot": 59,
+          "name": "PABASS*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 59"
+        },
+        {
+          "slot": 60,
+          "name": "PLUCK-BS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 60"
+        },
+        {
+          "slot": 61,
+          "name": "POLBASS1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 61"
+        },
+        {
+          "slot": 62,
+          "name": "POLYBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 62"
+        },
+        {
+          "slot": 63,
+          "name": "PUKBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 63"
+        },
+        {
+          "slot": 64,
+          "name": "R + B",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 64"
+        },
+        {
+          "slot": 65,
+          "name": "RAGABASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 65"
+        },
+        {
+          "slot": 66,
+          "name": "VELBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 66"
+        },
+        {
+          "slot": 67,
+          "name": "RUBBER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 67"
+        },
+        {
+          "slot": 68,
+          "name": "SEQUBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 68"
+        },
+        {
+          "slot": 69,
+          "name": "VELGROWL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 69"
+        },
+        {
+          "slot": 70,
+          "name": "SINCBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 70"
+        },
+        {
+          "slot": 71,
+          "name": "WAPBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 71"
+        },
+        {
+          "slot": 72,
+          "name": "SLAP 1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 72"
+        },
+        {
+          "slot": 73,
+          "name": "SLAP 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 73"
+        },
+        {
+          "slot": 74,
+          "name": "SLIDER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 74"
+        },
+        {
+          "slot": 75,
+          "name": "SLOWBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 75"
+        },
+        {
+          "slot": 76,
+          "name": "SNTHBS1*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 76"
+        },
+        {
+          "slot": 77,
+          "name": "SOFTBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 77"
+        },
+        {
+          "slot": 78,
+          "name": "SPITBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 78"
+        },
+        {
+          "slot": 79,
+          "name": "SQUISBAZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 79"
+        },
+        {
+          "slot": 80,
+          "name": "STAND UP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 80"
+        },
+        {
+          "slot": 81,
+          "name": "STBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 81"
+        },
+        {
+          "slot": 82,
+          "name": "STR.BASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 82"
+        },
+        {
+          "slot": 83,
+          "name": "STRANGTK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 83"
+        },
+        {
+          "slot": 84,
+          "name": "STRIBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 84"
+        },
+        {
+          "slot": 85,
+          "name": "WET BAZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 85"
+        },
+        {
+          "slot": 86,
+          "name": "STRINGBZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 86"
+        },
+        {
+          "slot": 87,
+          "name": "SUGITA'",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 87"
+        },
+        {
+          "slot": 88,
+          "name": "SUPPORT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 88"
+        },
+        {
+          "slot": 89,
+          "name": "SWELLBAZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 89"
+        },
+        {
+          "slot": 90,
+          "name": "SWP.BASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 90"
+        },
+        {
+          "slot": 91,
+          "name": "SYBASS 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 91"
+        },
+        {
+          "slot": 92,
+          "name": "SYN BS2*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 92"
+        },
+        {
+          "slot": 93,
+          "name": "SYN BS3*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 93"
+        },
+        {
+          "slot": 94,
+          "name": "SYN BS4*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 94"
+        },
+        {
+          "slot": 95,
+          "name": "SYNCBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 95"
+        },
+        {
+          "slot": 96,
+          "name": "TAURUS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 96"
+        },
+        {
+          "slot": 97,
+          "name": "TENU'OB2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 97"
+        },
+        {
+          "slot": 98,
+          "name": "WIPBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 98"
+        },
+        {
+          "slot": 99,
+          "name": "TIKBASS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_07.syx",
+          "decoded_name": "BNK7: 99"
+        }
+      ]
+    },
+    "8": {
+      "syx_file": "bank_08.syx",
+      "source": "alpes_m1000",
+      "slots": [
+        {
+          "slot": 0,
+          "name": "AK-48",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 00"
+        },
+        {
+          "slot": 1,
+          "name": "APORT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 01"
+        },
+        {
+          "slot": 2,
+          "name": "BALLGAME",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 02"
+        },
+        {
+          "slot": 3,
+          "name": "BANJO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 03"
+        },
+        {
+          "slot": 4,
+          "name": "BASSDRUM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 04"
+        },
+        {
+          "slot": 5,
+          "name": "BDTH-1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 05"
+        },
+        {
+          "slot": 6,
+          "name": "BELL 1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 06"
+        },
+        {
+          "slot": 7,
+          "name": "BELLIKE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 07"
+        },
+        {
+          "slot": 8,
+          "name": "BELLS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 08"
+        },
+        {
+          "slot": 9,
+          "name": "BELLS-GS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 09"
+        },
+        {
+          "slot": 10,
+          "name": "BI-PLANE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 10"
+        },
+        {
+          "slot": 11,
+          "name": "BOTTLES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 11"
+        },
+        {
+          "slot": 12,
+          "name": "BTMEHRDR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 12"
+        },
+        {
+          "slot": 13,
+          "name": "BURST 1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 13"
+        },
+        {
+          "slot": 14,
+          "name": "CASCAD'4",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 14"
+        },
+        {
+          "slot": 15,
+          "name": "CHIMES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 15"
+        },
+        {
+          "slot": 16,
+          "name": "CHIMES*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 16"
+        },
+        {
+          "slot": 17,
+          "name": "CHOPPERZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 17"
+        },
+        {
+          "slot": 18,
+          "name": "COINOP 3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 18"
+        },
+        {
+          "slot": 19,
+          "name": "COPOLIPS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 19"
+        },
+        {
+          "slot": 20,
+          "name": "CRAZYMAN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 20"
+        },
+        {
+          "slot": 21,
+          "name": "CRICKET",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 21"
+        },
+        {
+          "slot": 22,
+          "name": "CROZTALK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 22"
+        },
+        {
+          "slot": 23,
+          "name": "DB BELL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 23"
+        },
+        {
+          "slot": 24,
+          "name": "DIDIER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 24"
+        },
+        {
+          "slot": 25,
+          "name": "DREAMING",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 25"
+        },
+        {
+          "slot": 26,
+          "name": "DRIFTER*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 26"
+        },
+        {
+          "slot": 27,
+          "name": "DRUMPOP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 27"
+        },
+        {
+          "slot": 28,
+          "name": "DUNDERZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 28"
+        },
+        {
+          "slot": 29,
+          "name": "DX-PLUCK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 29"
+        },
+        {
+          "slot": 30,
+          "name": "TURBO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 30"
+        },
+        {
+          "slot": 31,
+          "name": "FALLCHYM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 31"
+        },
+        {
+          "slot": 32,
+          "name": "FIREBALL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 32"
+        },
+        {
+          "slot": 33,
+          "name": "FLAME ON",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 33"
+        },
+        {
+          "slot": 34,
+          "name": "FLEXTONE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 34"
+        },
+        {
+          "slot": 35,
+          "name": "FMPLUKS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 35"
+        },
+        {
+          "slot": 36,
+          "name": "FURYO 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 36"
+        },
+        {
+          "slot": 37,
+          "name": "G.S.2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 37"
+        },
+        {
+          "slot": 38,
+          "name": "G.S.3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 38"
+        },
+        {
+          "slot": 39,
+          "name": "GLOCK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 39"
+        },
+        {
+          "slot": 40,
+          "name": "WINDS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 40"
+        },
+        {
+          "slot": 41,
+          "name": "HAUNTING",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 41"
+        },
+        {
+          "slot": 42,
+          "name": "HEART",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 42"
+        },
+        {
+          "slot": 43,
+          "name": "ZAP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 43"
+        },
+        {
+          "slot": 44,
+          "name": "HORRORS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 44"
+        },
+        {
+          "slot": 45,
+          "name": "HOWITZER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 45"
+        },
+        {
+          "slot": 46,
+          "name": "HVN+HELL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 46"
+        },
+        {
+          "slot": 47,
+          "name": "INDIAN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 47"
+        },
+        {
+          "slot": 48,
+          "name": "TOP-GUN*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 48"
+        },
+        {
+          "slot": 49,
+          "name": "INSIDES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 49"
+        },
+        {
+          "slot": 50,
+          "name": "JETTZ 3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 50"
+        },
+        {
+          "slot": 51,
+          "name": "JUNKANOO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 51"
+        },
+        {
+          "slot": 52,
+          "name": "WETFEET",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 52"
+        },
+        {
+          "slot": 53,
+          "name": "KINGONG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 53"
+        },
+        {
+          "slot": 54,
+          "name": "KONTAKTE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 54"
+        },
+        {
+          "slot": 55,
+          "name": "LCTRCUTE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 55"
+        },
+        {
+          "slot": 56,
+          "name": "WHIZZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 56"
+        },
+        {
+          "slot": 57,
+          "name": "LFO ART",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 57"
+        },
+        {
+          "slot": 58,
+          "name": "LFOMALET",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 58"
+        },
+        {
+          "slot": 59,
+          "name": "LIFTOFF",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 59"
+        },
+        {
+          "slot": 60,
+          "name": "LOOPBELL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 60"
+        },
+        {
+          "slot": 61,
+          "name": "LYLE 3 P",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 61"
+        },
+        {
+          "slot": 62,
+          "name": "LYLES'",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 62"
+        },
+        {
+          "slot": 63,
+          "name": "THUNDRUS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 63"
+        },
+        {
+          "slot": 64,
+          "name": "MACHINSM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 64"
+        },
+        {
+          "slot": 65,
+          "name": "MANIAC*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 65"
+        },
+        {
+          "slot": 66,
+          "name": "MARIMA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 66"
+        },
+        {
+          "slot": 67,
+          "name": "MOFO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 67"
+        },
+        {
+          "slot": 68,
+          "name": "MEMORIES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 68"
+        },
+        {
+          "slot": 69,
+          "name": "MOUNTAIN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 69"
+        },
+        {
+          "slot": 70,
+          "name": "MRIMBAH*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 70"
+        },
+        {
+          "slot": 71,
+          "name": "NASTEEZ",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 71"
+        },
+        {
+          "slot": 72,
+          "name": "WARNINGS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 72"
+        },
+        {
+          "slot": 73,
+          "name": "NOISE-DN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 73"
+        },
+        {
+          "slot": 74,
+          "name": "NOISSWEP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 74"
+        },
+        {
+          "slot": 75,
+          "name": "NOIZGATE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 75"
+        },
+        {
+          "slot": 76,
+          "name": "NTHENEWS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 76"
+        },
+        {
+          "slot": 77,
+          "name": "NUKE EM'",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 77"
+        },
+        {
+          "slot": 78,
+          "name": "OCIEAN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 78"
+        },
+        {
+          "slot": 79,
+          "name": "OCEANWAV",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 79"
+        },
+        {
+          "slot": 80,
+          "name": "OOZES 3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 80"
+        },
+        {
+          "slot": 81,
+          "name": "PHASES*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 81"
+        },
+        {
+          "slot": 82,
+          "name": "PINWHEEL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 82"
+        },
+        {
+          "slot": 83,
+          "name": "PLUCK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 83"
+        },
+        {
+          "slot": 84,
+          "name": "POLBELS2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 84"
+        },
+        {
+          "slot": 85,
+          "name": "POLNOISE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 85"
+        },
+        {
+          "slot": 86,
+          "name": "PORTAL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 86"
+        },
+        {
+          "slot": 87,
+          "name": "PSYCHYM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 87"
+        },
+        {
+          "slot": 88,
+          "name": "RAINECHO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 88"
+        },
+        {
+          "slot": 89,
+          "name": ")RAPIST(",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 89"
+        },
+        {
+          "slot": 90,
+          "name": "WATER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 90"
+        },
+        {
+          "slot": 91,
+          "name": "RUBRTOMS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 91"
+        },
+        {
+          "slot": 92,
+          "name": "SATURDAY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 92"
+        },
+        {
+          "slot": 93,
+          "name": "SCRATCH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 93"
+        },
+        {
+          "slot": 94,
+          "name": "SEQEUNCE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 94"
+        },
+        {
+          "slot": 95,
+          "name": "SGUSTING",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 95"
+        },
+        {
+          "slot": 96,
+          "name": "SHRNKRAY",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 96"
+        },
+        {
+          "slot": 97,
+          "name": "SIMONISK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 97"
+        },
+        {
+          "slot": 98,
+          "name": "SMASH*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 98"
+        },
+        {
+          "slot": 99,
+          "name": "SMPLTHIS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_08.syx",
+          "decoded_name": "BNK8: 99"
+        }
+      ]
+    },
+    "9": {
+      "syx_file": "bank_09.syx",
+      "source": "alpes_m1000",
+      "slots": [
+        {
+          "slot": 0,
+          "name": "PAPANO 4",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 00"
+        },
+        {
+          "slot": 1,
+          "name": "MIKPIANO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 01"
+        },
+        {
+          "slot": 2,
+          "name": "HONOCLAB",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 02"
+        },
+        {
+          "slot": 3,
+          "name": "MR.ROGRS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 03"
+        },
+        {
+          "slot": 4,
+          "name": "MTL PNO*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 04"
+        },
+        {
+          "slot": 5,
+          "name": "MUSETTE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 05"
+        },
+        {
+          "slot": 6,
+          "name": "MUTDCLV*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 06"
+        },
+        {
+          "slot": 7,
+          "name": "MUTRONO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 07"
+        },
+        {
+          "slot": 8,
+          "name": "NYLNPIK*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 08"
+        },
+        {
+          "slot": 9,
+          "name": "NYLNPK2*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 09"
+        },
+        {
+          "slot": 10,
+          "name": "NYLON 12",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 10"
+        },
+        {
+          "slot": 11,
+          "name": "OB8 JUMP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 11"
+        },
+        {
+          "slot": 12,
+          "name": "OBNOXVOX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 12"
+        },
+        {
+          "slot": 13,
+          "name": "OBXA-B5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 13"
+        },
+        {
+          "slot": 14,
+          "name": "ODX 7",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 14"
+        },
+        {
+          "slot": 15,
+          "name": "OORGAN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 15"
+        },
+        {
+          "slot": 16,
+          "name": "LAZ HARP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 16"
+        },
+        {
+          "slot": 17,
+          "name": "ORGAN 9",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 17"
+        },
+        {
+          "slot": 18,
+          "name": "ORGAN-1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 18"
+        },
+        {
+          "slot": 19,
+          "name": "ORGAN-1P",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 19"
+        },
+        {
+          "slot": 20,
+          "name": "ORGAN-2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 20"
+        },
+        {
+          "slot": 21,
+          "name": "ORGANISM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 21"
+        },
+        {
+          "slot": 22,
+          "name": "AKOUSTIK",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 22"
+        },
+        {
+          "slot": 23,
+          "name": "ORGNIZE*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 23"
+        },
+        {
+          "slot": 24,
+          "name": "P.ORGAN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 24"
+        },
+        {
+          "slot": 25,
+          "name": "P.ORGAN4",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 25"
+        },
+        {
+          "slot": 26,
+          "name": "P.ORGAN5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 26"
+        },
+        {
+          "slot": 27,
+          "name": "PA ANO 5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 27"
+        },
+        {
+          "slot": 28,
+          "name": "HARPO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 28"
+        },
+        {
+          "slot": 29,
+          "name": "PAPANO 7",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 29"
+        },
+        {
+          "slot": 30,
+          "name": "LULLABOX",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 30"
+        },
+        {
+          "slot": 31,
+          "name": "PERCCLAV",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 31"
+        },
+        {
+          "slot": 32,
+          "name": "PERCPNO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 32"
+        },
+        {
+          "slot": 33,
+          "name": "PIANITAR",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 33"
+        },
+        {
+          "slot": 34,
+          "name": "PIANO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 34"
+        },
+        {
+          "slot": 35,
+          "name": "PIANO BO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 35"
+        },
+        {
+          "slot": 36,
+          "name": "PIANOLA",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 36"
+        },
+        {
+          "slot": 37,
+          "name": "B-3.1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 37"
+        },
+        {
+          "slot": 38,
+          "name": "PINPIANO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 38"
+        },
+        {
+          "slot": 39,
+          "name": "PIPEORG.",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 39"
+        },
+        {
+          "slot": 40,
+          "name": "PIPEORG:",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 40"
+        },
+        {
+          "slot": 41,
+          "name": "PIPES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 41"
+        },
+        {
+          "slot": 42,
+          "name": "PIPSTRNG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 42"
+        },
+        {
+          "slot": 43,
+          "name": "PIRATES!",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 43"
+        },
+        {
+          "slot": 44,
+          "name": "PNO-ELEC",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 44"
+        },
+        {
+          "slot": 45,
+          "name": "POLPIANP",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 45"
+        },
+        {
+          "slot": 46,
+          "name": "PRELUDE1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 46"
+        },
+        {
+          "slot": 47,
+          "name": "PRESLEZ1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 47"
+        },
+        {
+          "slot": 48,
+          "name": "PROFIT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 48"
+        },
+        {
+          "slot": 49,
+          "name": "PROPH W",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 49"
+        },
+        {
+          "slot": 50,
+          "name": "PROPHET",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 50"
+        },
+        {
+          "slot": 51,
+          "name": "RESPIANO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 51"
+        },
+        {
+          "slot": 52,
+          "name": "RMIPIANO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 52"
+        },
+        {
+          "slot": 53,
+          "name": "ROADS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 53"
+        },
+        {
+          "slot": 54,
+          "name": "SAL00N 5",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 54"
+        },
+        {
+          "slot": 55,
+          "name": "SALOON 3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 55"
+        },
+        {
+          "slot": 56,
+          "name": "B-3.2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 56"
+        },
+        {
+          "slot": 57,
+          "name": "SALOON 7",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 57"
+        },
+        {
+          "slot": 58,
+          "name": "SAMPLORG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 58"
+        },
+        {
+          "slot": 59,
+          "name": "SAMSGRND",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 59"
+        },
+        {
+          "slot": 60,
+          "name": "SITAR I",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 60"
+        },
+        {
+          "slot": 61,
+          "name": "SMTHSQ2*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 61"
+        },
+        {
+          "slot": 62,
+          "name": "SPANIEL",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 62"
+        },
+        {
+          "slot": 63,
+          "name": "SPRPRTS*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 63"
+        },
+        {
+          "slot": 64,
+          "name": "B-3.3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 64"
+        },
+        {
+          "slot": 65,
+          "name": "B3+LSLIE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 65"
+        },
+        {
+          "slot": 66,
+          "name": "STRGTR2*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 66"
+        },
+        {
+          "slot": 67,
+          "name": "SYN CLAV",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 67"
+        },
+        {
+          "slot": 68,
+          "name": "BELLS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 68"
+        },
+        {
+          "slot": 69,
+          "name": "SYNLUTH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 69"
+        },
+        {
+          "slot": 70,
+          "name": "BLABINET",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 70"
+        },
+        {
+          "slot": 71,
+          "name": "SYNPIANO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 71"
+        },
+        {
+          "slot": 72,
+          "name": "CELESTE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 72"
+        },
+        {
+          "slot": 73,
+          "name": "CHIMES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 73"
+        },
+        {
+          "slot": 74,
+          "name": "TINEOUT",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 74"
+        },
+        {
+          "slot": 75,
+          "name": "TONYPIAN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 75"
+        },
+        {
+          "slot": 76,
+          "name": "TOYPIANO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 76"
+        },
+        {
+          "slot": 77,
+          "name": "TWINSTRG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 77"
+        },
+        {
+          "slot": 78,
+          "name": "CHURCH",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 78"
+        },
+        {
+          "slot": 79,
+          "name": "VIBECHOE",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 79"
+        },
+        {
+          "slot": 80,
+          "name": "VIBES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 80"
+        },
+        {
+          "slot": 81,
+          "name": "CLAV B6",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 81"
+        },
+        {
+          "slot": 82,
+          "name": "CLAVI 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 82"
+        },
+        {
+          "slot": 83,
+          "name": "WA CLAB*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 83"
+        },
+        {
+          "slot": 84,
+          "name": "CLAVINET",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 84"
+        },
+        {
+          "slot": 85,
+          "name": "WHAANO",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 85"
+        },
+        {
+          "slot": 86,
+          "name": "WHY FM",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 86"
+        },
+        {
+          "slot": 87,
+          "name": "CLICKORG",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 87"
+        },
+        {
+          "slot": 88,
+          "name": "WURLI8",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 88"
+        },
+        {
+          "slot": 89,
+          "name": "CLUBS",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 89"
+        },
+        {
+          "slot": 90,
+          "name": "WURLY 2",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 90"
+        },
+        {
+          "slot": 91,
+          "name": "WURLY 3",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 91"
+        },
+        {
+          "slot": 92,
+          "name": "X-GRAND",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 92"
+        },
+        {
+          "slot": 93,
+          "name": "XA'ORGAN",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 93"
+        },
+        {
+          "slot": 94,
+          "name": "YOUREYES",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 94"
+        },
+        {
+          "slot": 95,
+          "name": "ZITHER",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 95"
+        },
+        {
+          "slot": 96,
+          "name": "CORDINE1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 96"
+        },
+        {
+          "slot": 97,
+          "name": "D'AMMOND",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 97"
+        },
+        {
+          "slot": 98,
+          "name": "GREEZY1",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 98"
+        },
+        {
+          "slot": 99,
+          "name": "GRNDR 6*",
+          "source": "alpes_m1000",
+          "syx_file": "bank_09.syx",
+          "decoded_name": "BNK9: 99"
+        }
+      ]
+    }
+  }
+}
