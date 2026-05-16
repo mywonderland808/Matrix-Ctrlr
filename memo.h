@@ -15,6 +15,7 @@
 /////////////////////////////////////////////////////////////////////////////
 // Exported variables
 /////////////////////////////////////////////////////////////////////////////
+extern unsigned char ToneName[8];
 
 /////////////////////////////////////////////////////////////////////////////
 // global definitions
@@ -46,6 +47,7 @@ extern void Store_LastBankPatch_to_EEPROM(unsigned char device, unsigned char ba
 extern void Recall_LastBankPatch_from_EEPROM(unsigned char device);
 
 extern void PATCH_Init(unsigned char device);
+extern unsigned char ToneName_Load(unsigned char bank, unsigned char patch);
 //extern void Clear_BS(unsigned char bankstick);
 
 

@@ -22,7 +22,9 @@
 #include "define.h"
 #include "din.h"
 #include "memo.h"
+#include "factory_patch.h"
 #include "softpanel.h"
+#include "seq.h"
 #include "ui_patch.h"
 #include "seq.h"
 #include "arp.h"
@@ -475,6 +477,39 @@ void Write_Bank_To_BS(unsigned char device, unsigned char bank, unsigned char pa
 /////////////////////////////////////////////////////////////////////////////
 //
 ////////////////////////////////////////////////////////////////////////////
+static void Write_Bankstick_MetadataFromEditBuffer(unsigned char device, unsigned char bank, unsigned char patch)
+{
+  unsigned char i;
+
+  Memo_ClampBankPatch(&bank, &patch);
+
+  for (i = 0; i < 8; i++)
+    dataPage[i] = EditBuffer[device][i];
+
+#if GliGliON
+  dataPage[8] = EditBuffer[device][8];
+#else
+  dataPage[8] = 0;
+#endif
+
+  for (i = 0; i < 20; i++)
+    dataPage[i + 9] = ArpParameters[device][i];
+
+  for (i = 0; i < 32; i++)
+  {
+    dataPage[i + 29] = sequence[i][0];
+    dataPage[i + 29 + 32] = sequence[i][1];
+  }
+
+  dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
+  dataPage[127] = ROUTER_SPLIT_BANKSTICK_LAYOUT_MARKER;
+
+  if (bank < 5)
+    mem_1.writePage(patch + (bank * 100), dataPage);
+  else
+    mem_3.writePage(patch + ((bank - 5) * 100), dataPage);
+}
+
 void Write_Bank_To_BS2(unsigned char device, unsigned char bank, unsigned char patch)
 {
   if (!Memo_DeviceIndexValid(device))
@@ -489,6 +524,8 @@ void Write_Bank_To_BS2(unsigned char device, unsigned char bank, unsigned char p
     mem_0.writePage(patch + (bank * 100), dataPage );
   else
     mem_2.writePage(patch +  ((bank - 5) * 100), dataPage );
+
+  Write_Bankstick_MetadataFromEditBuffer(device, bank, patch);
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -764,62 +801,6 @@ void FORMAT_Memory(unsigned char memory)
       software_Reboot();
       break;
 
-    //    case 5:
-    //      unsigned char patchRand;
-    //
-    //      // display
-    //      lcd.setCursor(0, 0);
-    //      lcd.print(F("INITIALISEwithTOP100"));
-    //
-    //      for (unsigned int page = 0; page < 511; ++page)
-    //      {
-    //        lcd.setCursor(0, 1);
-    //        lcd.print(F("ext.EEPROM page "));
-    //        LCD_PrintBCD3(page);
-    //
-    //        patchRand = random(0, 100); // choose one among the TOP100 availbale
-    //
-    //        for (unsigned char i = 8; i < 134; i++) // tone data
-    //          dataPage[i - 8] = pgm_read_byte_near(&PatchFactory_BANK1[patchRand][i]);
-    //
-    //        dataPage[126] = dataPage[127] = 0; // remaining bytes
-    //
-    //        mem_0.writePageFast(page, dataPage );
-    //        mem_2.writePageFast(page, dataPage );
-    //
-    //        // name, arp, unison, seq
-    //        for (unsigned char i = 0; i < 8; i++)
-    //          dataPage[i] = pgm_read_byte_near(&PatchFactory_BANK1[patchRand][i]); // patchname of patchNbr[]
-    //        dataPage[8] = 0; // unison data
-    //
-    //        for (unsigned char i = 0; i < 20; i++)
-    //          dataPage[i + 9] = pgm_read_byte_near(&Default_ArpParameters[i][0]); // arp data
-    //
-    //        for (unsigned char i = 0; i < 32; i++) {
-    //          dataPage[2 * i + 0 + 29] =  pgm_read_byte_near(&Default_Sequence[3][32][0]); // seq data
-    //          dataPage[2 * i + 1 + 29] =  pgm_read_byte_near(&Default_Sequence[3][32][1]); // seq data
-    //
-    //        }
-    //        for (unsigned char i = 93; i < 128; i++)
-    //          dataPage[i] = 0; // free space of page
-    //
-    //        mem_1.writePageFast(page, dataPage );
-    //        mem_3.writePageFast(page, dataPage );
-    //      }
-    //      // last page for control with Check_ExtEEPROM_Format()
-    //      lcd.setCursor(0, 1);
-    //      lcd.print(F("ext.EEPROM page "));
-    //      LCD_PrintBCD3(511);
-    //      for (unsigned char i = 8; i < 134; i++) // tone data
-    //        dataPage[i - 8] = pgm_read_byte_near( &DefaultEditBuffer[i]);
-    //      dataPage[126] = dataPage[127] = 0; // remaining bytes
-    //      mem_0.writePageFast(511, dataPage );
-    //      mem_2.writePageFast(511, dataPage );
-    //#if DEBUG_eeprom
-    //      Serial.println(F("FORMAT_Memory(5) / 512 pages INITIALISE TOP100 finished"));
-    //#endif
-    //      break;
-
     case 3:
       // write all pages of odd eeproms
       // data
@@ -851,46 +832,18 @@ void FORMAT_Memory(unsigned char memory)
       Serial.println(F("FORMAT_Memory(3) / 512 pages INITIALISE TONE finished"));
 #endif
 
-      // write all pages of pair eeproms
-      // name, arp, unison, seq
-      for (unsigned char i = 0; i < 8; i++)
-        dataPage[i] = pgm_read_byte_near(&DefaultEditBuffer[i]); // patchname of EditBuffer[device]
-
-      dataPage[8] = 0; // unison data
-
-      for (unsigned char i = 0; i < 20; i++)
-        dataPage[i + 9] = pgm_read_byte_near(&Default_ArpParameters[i][0]); // arp data
-
-      for (unsigned char i = 0; i < 32; i++)
-      {
-        dataPage[2 * i + 0 + 29] =  pgm_read_byte_near(&Default_Sequence[3][i][0]); // seq data
-        dataPage[2 * i + 1 + 29] =  pgm_read_byte_near(&Default_Sequence[3][i][1]); // seq data
-
-      }
-
-      for (unsigned char i = 93; i < 128; i++)
-        dataPage[i] = 0; // free space of page
-
-      // display
       lcd.setCursor(0, 0);
-      lcd.print(F("INITIALISE U&ARP&SEQ"));
+      lcd.print(F("INITIALISE NAMES   "));
 
-      // write all pages of pair eeprom
-      for (unsigned int page = 0; page < 512; page++)
+      for (unsigned char bankIndex = 0; bankIndex <= uBANK_MAX; bankIndex++)
       {
         lcd.setCursor(0, 1);
-        lcd.print(F("ext.EEPROM page "));
-        LCD_PrintBCD3(page);
-#if DEBUG_eeprom
-        Serial.print(F("INITIALISE U&ARP&SEQ of "));
-        Serial.print(F("ext.EEPROM page "));
-        Serial.println(page, DEC);
-#endif
-        mem_1.writePage(page, dataPage );
-        mem_3.writePage(page, dataPage );
+        lcd.print(F("BNK "));
+        LCD_PrintBCD1(bankIndex);
+        Write_Default_Patchname(MATRIX_1000, bankIndex, bankIndex);
       }
 #if DEBUG_eeprom
-      Serial.println(F("FORMAT_Memory(3) / 512 pages INITIALISE ARP&SEQ finished"));
+      Serial.println(F("FORMAT_Memory(3) / metadata BNKx:yz per bank finished"));
 #endif
       break;
 
@@ -1095,6 +1048,9 @@ unsigned char ToneName_Load(unsigned char bank, unsigned char patch)
 
   for (i = 0; i < 8; i++)
     ToneName[i] = dataPage[i]; // name of tone
+
+  if (PatchNameBytesInvalid(ToneName))
+    DefaultPatchName_Format(bank, patch, ToneName);
 
   // compatibility
   for (i = 0; i < 8; i++) {
