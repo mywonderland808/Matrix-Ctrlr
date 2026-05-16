@@ -141,11 +141,17 @@ void UI_Display_Patch (void)
           break;
       }
       {
+        unsigned char name_bank;
+        unsigned char name_patch;
+        bool show_rom_catalog_name;
+
         // Preview only while browsing a different slot than loaded; not on boot (t was never synced).
         unsigned char patch_show_browse_preview =
             (elapsedTime < PATCH_SCROLL_PREVIEW_MS) &&
             (tBank != uBank[device] || tPatch != uPatch[device]);
         if (patch_show_browse_preview) {
+          name_bank = tBank;
+          name_patch = tPatch;
           LCD_PrintBCD1(tBank);
           LCD_PrintBCD2(tPatch);
           if (tPatch < 10)
@@ -155,6 +161,8 @@ void UI_Display_Patch (void)
           }
         }
         else {
+          name_bank = uBank[device];
+          name_patch = uPatch[device];
           LCD_PrintBCD1(uBank[device]);
           LCD_PrintBCD2(uPatch[device]);
           if (uPatch[device] < 10)
@@ -166,31 +174,30 @@ void UI_Display_Patch (void)
           tPatch = uPatch[device];
         }
 
+        show_rom_catalog_name =
+            (matrix_model != MATRIX_6) && Matrix_IsRomBank(name_bank) && (Alt != 0);
+
         lcd.setCursor(11, 0);
-        if (patch_show_browse_preview) {
-          LCD_PrintCString(F(" "));
+        LCD_PrintCString(F(" "));
+        if (show_rom_catalog_name
+            || patch_show_browse_preview
+            || !UI_Patch_RamSyncedWithDisplayedSlot()) {
+          if (ui_patch_name_disp_bank != name_bank
+              || ui_patch_name_disp_patch != name_patch) {
+            ToneName_LoadForDisplay(name_bank, name_patch);
+            ui_patch_name_disp_bank = name_bank;
+            ui_patch_name_disp_patch = name_patch;
+          }
           for (j = 0; j < 8; j++) {
             LCD_PrintChar(ToneName[j]);
           }
         }
-        else if (UI_Patch_RamSyncedWithDisplayedSlot()) {
-          LCD_PrintCString(F(" "));
+        else {
           for (j = 0; j < 8; j++) {
             unsigned char patch_char = EditBuffer[device][j];
             if (patch_char < 0x20) // cf ASCII tables
               patch_char += 0x40; // +64 (0x40) compatible with Matrix 1000 patch names
             LCD_PrintChar(patch_char);
-          }
-        }
-        else {
-          if (ui_patch_name_disp_bank != uBank[device] || ui_patch_name_disp_patch != uPatch[device]) {
-            ToneName_LoadForDisplay(uBank[device], uPatch[device]);
-            ui_patch_name_disp_bank = uBank[device];
-            ui_patch_name_disp_patch = uPatch[device];
-          }
-          LCD_PrintCString(F(" "));
-          for (j = 0; j < 8; j++) {
-            LCD_PrintChar(ToneName[j]);
           }
         }
       }
