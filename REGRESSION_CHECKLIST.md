@@ -45,6 +45,7 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 ## 8) Boot and persistence smoke
 - Power-cycle after edits and verify last used device/bank/patch and key globals are restored as expected.
 - Confirm no unintended EEPROM side effects after repeated edit/save cycles.
+- **Boot recall documentation:** If you change boot patch recall (`Boot.ino` “recall patch config”, `Device_Init`, `PATCH_Init`, or whether boot sends SysEx to the Matrix), update the comment block in `Boot.ino` to match and re-run the boot smoke items in §10 (“Boot” under local control).
 
 ## 9) Soft keys, PAGE LED, and INC/DEC
 - **LCD vs keys (hardware):** On the 20-character bottom row of text, KEY1 sits under digit **1**, KEY2 under **6**, KEY3 under **10**, KEY4 under **14**, KEY5 under **18** (1-based column from the left). Firmware: **LCD_SOFTKEY_COL1**..**LCD_SOFTKEY_COL5** in `ui_cfg.h` (0-based: 0, 5, 9, 13, 17); use the **same** columns for row-0 headers and row-1 values so text lines up under each key when refactoring menus.
@@ -103,3 +104,7 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **CC64 sustain:** With ACT on, pedal routes like hold; pedal up releases latched ARP notes. With SEQ play (not REC), pedal routes like latch; pedal up stops sequence. CC64 does **not** change F1/F2 LED blink (only Shift+F1/F2 flags do). In A/S or S/A split, both zones may respond on one pedal.
 - **Device switch:** Edit ARP/SEQ on A, switch to B and back without save — prior device's in-RAM edits persist via store-before-switch on matrix keys.
 - **Patch browse preview:** Encoder scroll / INC/DEC on Patch page 1 loads preview slot ARP/SEQ from bankstick (`tBank`/`tPatch`).
+- **Patch names (M1000):** Banks **0–1** show **BNKx: yz** when bankstick metadata is blank; **ROM banks 2–9** scroll shows bankstick by default, **ALT** toggles factory **PatchNames_ROM** catalog without writing bankstick.
+- **Full bank SysEx dump:** After receiving all 100 patches, each slot’s **8-byte name** from the dump must remain on bankstick (no end-of-bank overwrite with generic BNK names).
+- **FORMAT ext EEPROM (case 3):** Metadata pages initialize as **BNKx: yz** per bank (not one shared OBERHEIM label on every page).
+- **Edit PAGE3 STORE:** Storing to Matrix RAM bank **0–1** also updates controller bankstick for that slot (tone + metadata).

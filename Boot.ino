@@ -108,46 +108,44 @@ void Boot(void)
 
   /////////////////////// recall patch config ////////////////////////
   /*
-    pour chaque device :
-    1. charger le(s) patch dans notre tableau EditBuffer[4][134]
-    2. charger le(s) matrix_modele, passer en MIDI_EnterRemoteEditMode si besoin
-    3. envoyer le(s) editbuffer
-    puis :
-    4. find the last saved device
-    5. display the last saved device
-    6. choisir l'editBufferOrig correspondant
-    7. selectionner l'editBuffer corespondant
-    8. (update LEDs)
-    9. load ui_ARP from MatrixA
+    Boot patch recall — keep this block in sync if Device_Init, PATCH_Init, or the
+    sequence below changes (see REGRESSION_CHECKLIST.md §8, “Boot recall documentation”).
+
+    1) Read which synth type is on each MIDI port (Matrix-1000 vs Matrix-6) from EEPROM.
+
+    2) For devices A through D:
+       - Pick the UART and model for that port; Matrix-6 ports enter remote edit mode.
+       - Restore last bank/program numbers from internal EEPROM.
+       - Load that slot from the bankstick into controller RAM (EditBuffer + arp/seq).
+       - Do not push the patch to the synth on boot; use SND or the DAW when you want
+         the Matrix to match.
+
+    3) Switch to whichever device was selected last session (EEPROM_DEVICE) and repeat
+       the device/patch setup, then refresh ARP/SEQ state for that device.
+
+    4) Send all-notes-off on every Matrix port, align the patch browser with the loaded
+       slot, then bring up the soft panel and front-panel LEDs.
   */
   Serial.println(F("recall patch config"));
 
   lcd.setCursor(0, 1);
   lcd.print(F("recall patch config "));
 
-  Matrix_Modele_Init();
+  Matrix_Model_Init();
 
-  // on each device first :
   for (unsigned char d = MATRIX_DEVICE_A; d <= MATRIX_DEVICE_D; d++) {
-    // recall device configuration
     Device_Init(d);
-    // recall last patch (Ctrlr BS → RAM load only; SND or Core PC/sync pushes Matrix hardware)
     PATCH_Init(d);
   }
 
-  // then on the lastdevice saved :
+  // Last device used before power-off:
   device = EEPROM.read(EEPROM_DEVICE);
 #if DEBUG_device
   Serial.print(F("Boot() / device = ")); Serial.println(device, DEC);
 #endif
 
-  // load patch and set device of the lastdevice saved :
   Device_Init(device);
   PATCH_Init(device);
-
-  // load EditBufferOrig, (done previously above)
-  // send Unison detune value TO DO to A, B, C, D : done in patch_init() in the loop
-
   Read_Patch_From_BS(device, uBank[device], uPatch[device]);
   UI_Arp_ResetRuntime();
   ArpParameters_Load(device);
