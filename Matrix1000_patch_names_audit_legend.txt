@@ -9,6 +9,10 @@ Sources
   patchbook_ocr       — Oberheim patchbook PDF via pdftotext (OCR; can be wrong)
   patchfactory_sysex  — First 8 bytes of PatchFactory_BANKn[][] in firmware (ROM dump)
 
+Golden rebuild
+  PatchFactory banks rebuilt from Matrix-6 factory MIDI (archive obmx6_1000/matrix6.1100patches.zip)
+  with factory_patch.ino fallback for M1000-only ROM slots not present on M6 cassette.
+
 Workflow
   1. Sort/filter by match_status != all_agree
   2. Set recommended_name (max 8 chars, space-padded as on synth)
@@ -32,15 +36,5 @@ confidence
   low    — syx missing rows, pn_ocr_vs_syx, all_differ, or bank row count != 100
 
 Current totals (ROM banks 2–9, 800 rows)
-  all_agree 385 | pn_ocr_vs_syx 390 | ocr_syx_vs_pn 9 | all_differ 6 | syx_missing_row 10
+  all_agree 799 | pn_syx_vs_ocr 1
 
-PAPANO / PA ANO 5 — why it looks inconsistent (filter notes column for piano_papano)
-  Not one naming rule: factory used several 8-character labels for the same piano family:
-    PAPANO 4 / PAPANO 7     — digit suffix = variant number in the name
-    PA ANO 5                — same idea as “PAPANO 5” but spaced to fill 8 chars on the LCD
-    PAPANO5 (PatchNames)    — table compressed spaces; sysex ROM uses PA ANO 5
-  OCR “pa ano 5” is the patchbook reading of PA ANO 5 (spaces), not a different patch.
-  Trust for piano names: sysex when all_agree/ocr_syx_vs_pn; apply recommended_name to PatchNames_ROM.
-
-ocr_duplicate_slots / sysex_duplicate_slots
-  Comma-separated other global_index values with the same normalized name (expected for ROM reuse).
