@@ -626,7 +626,7 @@ void MIDI_HandleMatrixModTransmitDelay(unsigned char interface)
 
   if (encoder_send_counter > 300)   // delay about a 3rd second : 5120
   {
-    if (matrix_modele == MATRIX_6)
+    if (matrix_model == MATRIX_6)
     {
       // Matrix-6 cannot reliably consume mod-matrix SysEx edits.
       // Keep full EditBuffer resend as compatibility fallback.

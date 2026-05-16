@@ -85,8 +85,6 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
           lcd.setCursor(0, 1);
           lcd.print(F("Bank received !    "));
           elapsedTime = 0; //reset tmpMessage
-
-          Write_Default_Patchname(device, uBank[device], BankNumberDump);
         }
 
         Router_SetActivityLed(DOUT_F1, 0);
@@ -1251,11 +1249,11 @@ void HandleSysEx_MatrixA_In(byte *sysex, unsigned int length)
 
   unsigned char saved_dev   = device;
   unsigned char saved_iface = INTERFACE_SERIAL;
-  bool          saved_mod   = matrix_modele;
+  bool          saved_mod   = matrix_model;
 
   device           = MATRIX_DEVICE_A;
   INTERFACE_SERIAL = INTERFACE_SERIAL1;
-  matrix_modele    = matrix_model_A;
+  matrix_model    = matrix_model_A;
 
   router_mx_a_patch_merged = 0;
   router_sysex_rx_src      = ROUTER_SYSEX_SRC_MATRIX_A_IN;
@@ -1266,7 +1264,7 @@ void HandleSysEx_MatrixA_In(byte *sysex, unsigned int length)
   {
     device           = saved_dev;
     INTERFACE_SERIAL = saved_iface;
-    matrix_modele    = saved_mod;
+    matrix_model    = saved_mod;
   }
   router_mx_a_patch_merged = 0;
   matrix_a_len = 0; // ready for next message

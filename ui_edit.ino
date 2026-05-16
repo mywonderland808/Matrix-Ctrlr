@@ -25,7 +25,7 @@ static unsigned char curseur;
    higher banks are factory ROM. Matrix-6: use full bank range from define.h. */
 static unsigned char edit_p3_store_bank_max(void)
 {
-  if (matrix_modele == MATRIX_6)
+  if (matrix_model == MATRIX_6)
     return uBANK_MAX;
   return 1;
 }
@@ -462,6 +462,8 @@ void UI_Handle_Edit(void)
       case SOFT_EDIT_5:
         edit_p3_clamp_store_target();
         StoreEditBuffer(INTERFACE_SERIAL, banksaved, programsaved);
+        if (matrix_model != MATRIX_6 && banksaved <= 1)
+          Write_Patch_To_BS(device, banksaved, programsaved);
         saved = 1;
         SoftPanel_AckSoftKeyActivity();
         break;

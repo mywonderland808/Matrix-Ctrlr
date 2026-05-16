@@ -7,6 +7,7 @@
 #include "device.h"
 #include "define.h"
 #include "memo.h"
+#include "factory_patch.h"
 #include "ui_arp.h"
 #include <EEPROM.h>
 
@@ -78,7 +79,7 @@ static void UI_Patch_SendSelectedToMatrix(unsigned char selected_bank, unsigned 
   if (!localControl)
     return;
 
-  if (matrix_modele != MATRIX_6)
+  if (matrix_model != MATRIX_6)
     MIDI_SetBank(INTERFACE_SERIAL, selected_bank);
   MIDI_SendPatchProgram(INTERFACE_SERIAL, selected_patch);
 }
@@ -183,7 +184,7 @@ void UI_Display_Patch (void)
         }
         else {
           if (ui_patch_name_disp_bank != uBank[device] || ui_patch_name_disp_patch != uPatch[device]) {
-            ToneName_Load(uBank[device], uPatch[device]);
+            ToneName_LoadForDisplay(uBank[device], uPatch[device]);
             ui_patch_name_disp_bank = uBank[device];
             ui_patch_name_disp_patch = uPatch[device];
           }
@@ -427,7 +428,7 @@ void UI_Handle_Patch(void)
 #endif
 
     // insert tone name read here on page B.PP (T.Heckmann)
-    ToneName_Load(tBank, tPatch);
+    ToneName_LoadForDisplay(tBank, tPatch);
     elapsedTime = 0; // for temporary msg
     if (SoftPanel.EncoderValue != 0)
     {
@@ -682,7 +683,7 @@ void UI_Handle_Patch(void)
         {
           BankNumber = uBANK_MAX;
         }
-        if (matrix_modele == MATRIX_6)
+        if (matrix_model == MATRIX_6)
         { // and ask corresponding Matrix patch using a SysEx msg
           MIDI_SendPatchProgram(INTERFACE_SERIAL, ProgramNumber);
           MIDI_RequestSinglePatch(INTERFACE_SERIAL, ProgramNumber);
@@ -706,7 +707,7 @@ void UI_Handle_Patch(void)
         if (BankNumber > uBANK_MAX) {
           BankNumber = 0;
         }
-        if (matrix_modele == MATRIX_6) {
+        if (matrix_model == MATRIX_6) {
           MIDI_SendPatchProgram(INTERFACE_SERIAL, ProgramNumber);
           MIDI_RequestSinglePatch(INTERFACE_SERIAL, ProgramNumber);
         }
@@ -759,7 +760,7 @@ void UI_Handle_Patch(void)
         break;
 
       case SOFT_EDIT_ENC_CLIC: // encoder clic : load patch
-        if (matrix_modele == MATRIX_6)
+        if (matrix_model == MATRIX_6)
         { // and ask corresponding Matrix patch using a SysEx msg
           MIDI_SendPatchProgram(INTERFACE_SERIAL, ProgramNumber);
           MIDI_RequestSinglePatch(INTERFACE_SERIAL, ProgramNumber);
@@ -923,3 +924,17 @@ void UI_Handle_Patch(void)
     }
   }
 }//end of UI_Handle_Patch()
+
+void UI_Patch_RefreshDisplayName(void)
+{
+  ui_patch_name_disp_bank = 255;
+  ui_patch_name_disp_patch = 255;
+
+  if (SoftPanel.Mode != Patch)
+    return;
+
+  if (elapsedTime < PATCH_SCROLL_PREVIEW_MS)
+    ToneName_LoadForDisplay(tBank, tPatch);
+  else
+    ToneName_LoadForDisplay(uBank[device], uPatch[device]);
+}

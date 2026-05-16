@@ -33,14 +33,14 @@ extern bool matrix_model_D;
 #define MATRIX_1000 0
 
 //device var used in chaosmatrix.c and else
-extern bool matrix_modele; // indicate if matrix6 or 1000
+extern bool matrix_model; // selected device: MATRIX_6 or MATRIX_1000
 extern unsigned char device; // set the Matrix Device A, B, C or D regarding i2c output
 extern unsigned char router_device;	// define IIC port
 
 extern unsigned char device_arp; // set the Matrix Device A, B, C or D regarding i2c output
 
 // function to set the device :
-extern void Matrix_Modele_Init(void);
+extern void Matrix_Model_Init(void);
 
 extern void Device_Select(unsigned char pin);
 extern void Show_Selected_Device(unsigned char device);
