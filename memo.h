@@ -48,6 +48,15 @@ extern void Recall_LastBankPatch_from_EEPROM(unsigned char device);
 
 extern void PATCH_Init(unsigned char device);
 extern unsigned char ToneName_Load(unsigned char bank, unsigned char patch);
+
+/* Bankstick helpers (hostlink + FORMAT). */
+void PATCH_BuildDefaultMetadataPage(const unsigned char nameBytes[8]);
+void PATCH_StoreTonePage(unsigned char bank, unsigned char patch, const unsigned char toneBytes126[126]);
+void PATCH_StoreHostImportPage(unsigned char bank, unsigned char patch, const unsigned char voiceBytes134[134]);
+void PATCH_UpdatePatchNameBytes(unsigned char bank, unsigned char patch, const unsigned char nameBytes[8]);
+
+/* FORMAT Fac (optional): ROM catalog names on banks 2-9; tones unchanged. */
+void FactoryPresetNames_WriteToBankstick(void);
 //extern void Clear_BS(unsigned char bankstick);
 
 

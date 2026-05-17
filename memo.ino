@@ -22,11 +22,12 @@
 #include "define.h"
 #include "din.h"
 #include "memo.h"
+#include "hostlink.h"
+#include "lcd.h"
 #include "factory_patch.h"
 #include "softpanel.h"
 #include "seq.h"
 #include "ui_patch.h"
-#include "seq.h"
 #include "arp.h"
 
 
@@ -529,6 +530,162 @@ void Write_Bank_To_BS2(unsigned char device, unsigned char bank, unsigned char p
 }
 
 /////////////////////////////////////////////////////////////////////////////
+// Bankstick page writers (host USB import + FORMAT)
+/////////////////////////////////////////////////////////////////////////////
+void PATCH_BuildDefaultMetadataPage(const unsigned char nameBytes[8])
+{
+  unsigned char byteIndex;
+
+  for (byteIndex = 0; byteIndex < 8; byteIndex++)
+    dataPage[byteIndex] = nameBytes[byteIndex];
+
+  dataPage[8] = 0;
+
+  for (byteIndex = 0; byteIndex < 20; byteIndex++)
+    dataPage[byteIndex + 9] = pgm_read_byte_near(&Default_ArpParameters[byteIndex][0]);
+
+  for (byteIndex = 0; byteIndex < 32; byteIndex++)
+  {
+    dataPage[byteIndex + 29] = pgm_read_byte_near(&Default_Sequence[3][byteIndex][0]);
+    dataPage[byteIndex + 29 + 32] = pgm_read_byte_near(&Default_Sequence[3][byteIndex][1]);
+  }
+
+  for (byteIndex = 0; byteIndex < 34; byteIndex++)
+    dataPage[byteIndex + 29 + 32 + 32] = 0;
+
+  dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
+  dataPage[127] = ROUTER_SPLIT_BANKSTICK_LAYOUT_MARKER;
+}
+
+void PATCH_StoreTonePage(unsigned char bank, unsigned char patch, const unsigned char toneBytes126[126])
+{
+  unsigned char byteIndex;
+
+  Memo_ClampBankPatch(&bank, &patch);
+
+  for (byteIndex = 0; byteIndex < 126; byteIndex++)
+    dataPage[byteIndex] = toneBytes126[byteIndex];
+  dataPage[126] = dataPage[127] = 0;
+
+  if (bank < 5)
+    mem_0.writePage(patch + (bank * 100), dataPage);
+  else
+    mem_2.writePage(patch + ((bank - 5) * 100), dataPage);
+  HostLink_Service();
+}
+
+void PATCH_StoreHostImportPage(unsigned char bank, unsigned char patch, const unsigned char voiceBytes134[134])
+{
+  unsigned char byteIndex;
+
+  Memo_ClampBankPatch(&bank, &patch);
+
+  for (byteIndex = 8; byteIndex < 134; byteIndex++)
+    dataPage[byteIndex - 8] = voiceBytes134[byteIndex];
+  dataPage[126] = dataPage[127] = 0;
+
+  if (bank < 5)
+    mem_0.writePage(patch + (bank * 100), dataPage);
+  else
+    mem_2.writePage(patch + ((bank - 5) * 100), dataPage);
+  HostLink_Service();
+
+  PATCH_BuildDefaultMetadataPage(voiceBytes134);
+
+  if (bank < 5)
+    mem_1.writePage(patch + (bank * 100), dataPage);
+  else
+    mem_3.writePage(patch + ((bank - 5) * 100), dataPage);
+  HostLink_Service();
+}
+
+void PATCH_UpdatePatchNameBytes(unsigned char bank, unsigned char patch, const unsigned char nameBytes[8])
+{
+  unsigned char byteIndex;
+
+  Memo_ClampBankPatch(&bank, &patch);
+
+  if (bank < 5)
+    mem_1.readPage(patch + (bank * 100), dataPage);
+  else
+    mem_3.readPage(patch + ((bank - 5) * 100), dataPage);
+
+  for (byteIndex = 0; byteIndex < 8; byteIndex++)
+    dataPage[byteIndex] = nameBytes[byteIndex];
+
+  if (bank < 5)
+    mem_1.writePage(patch + (bank * 100), dataPage);
+  else
+    mem_3.writePage(patch + ((bank - 5) * 100), dataPage);
+}
+
+static void memo_lcd_progress_ext_page(unsigned int page)
+{
+  lcd.setCursor(0, 1);
+  lcd.print(F("Page "));
+  LCD_PrintBCD3(page);
+  LCD_PadRow(1, 9);
+}
+
+static void memo_lcd_progress_int_addr(unsigned int addr)
+{
+  unsigned char column;
+
+  lcd.setCursor(0, 1);
+  lcd.print(F("Addr "));
+  column = 5;
+  lcd.print(addr);
+  if (addr >= 1000)
+    column += 4;
+  else if (addr >= 100)
+    column += 3;
+  else if (addr >= 10)
+    column += 2;
+  else
+    column++;
+  LCD_PadRow(1, column);
+}
+
+/////////////////////////////////////////////////////////////////////////////
+// FORMAT Fac (optional): ROM catalog names on mem_1/mem_3; mem_0/mem_2 tones unchanged.
+/////////////////////////////////////////////////////////////////////////////
+void FactoryPresetNames_WriteToBankstick(void)
+{
+  unsigned char bank;
+  unsigned char patch;
+  unsigned char nameBytes[8];
+
+  LCD_Clear();
+  LCD_PrintRow(0, F("Init factory names  "));
+  LCD_PrintRow(1, F("Banks 0-1 then ROM  "));
+  elapsedTime = 0;
+
+  Write_Default_Patchname(MATRIX_1000, 0, 0);
+  LCD_PrintRow(1, F("Naming bank 0       "));
+  delay(200);
+
+  Write_Default_Patchname(MATRIX_1000, 1, 1);
+  LCD_PrintRow(1, F("Naming bank 1       "));
+  delay(200);
+
+  for (bank = MATRIX_ROM_BANK_FIRST; bank < MATRIX_ROM_BANK_FIRST + MATRIX_ROM_BANK_COUNT; bank++)
+  {
+    for (patch = 0; patch < 100; patch++)
+    {
+      PatchFactory_LoadDisplayName(bank, patch, nameBytes);
+      PATCH_UpdatePatchNameBytes(bank, patch, nameBytes);
+
+      LCD_PrintRowBankPatch(1, bank, patch, F("Naming B"));
+      delay(1);
+    }
+  }
+
+  LCD_PrintRow(0, F("Factory names done  "));
+  LCD_PrintRow(1, F("Tones unchanged     "));
+  elapsedTime = 0;
+}
+
+/////////////////////////////////////////////////////////////////////////////
 //
 ////////////////////////////////////////////////////////////////////////////
 void Write_Default_Patchname(unsigned char device, unsigned char bank, unsigned char bankrequest)
@@ -550,23 +707,7 @@ void Write_Default_Patchname(unsigned char device, unsigned char bank, unsigned 
     dataPage[6] = d + 48;
     dataPage[7] = u + 48;
 
-    // unison detune default
-    dataPage[8] = 0;
-
-    // default arp
-    for ( j = 0; j < 20; j++)
-      dataPage[9 + j] = pgm_read_byte_near (&Default_ArpParameters[j][0]);
-
-    //sequence default (Carpenter)
-    for ( j = 0; j < 32; j++)
-      dataPage[ j + 29] = pgm_read_byte_near (&Default_Sequence[3][j][0]);
-
-    for ( j = 0; j < 32; j++)
-      dataPage[ j + 29 + 32] = pgm_read_byte_near (&Default_Sequence[3][j][1]);
-
-    for ( j = 0; j < 34; j++)
-      dataPage[ j + 29 + 32 + 32] = 0; // additional data : 34 bytes -> chords[3][6][2] ?
-
+    PATCH_BuildDefaultMetadataPage(dataPage);
 
     if (bank < 5)
       mem_1.writePage(i + (bank * 100), dataPage );
@@ -744,6 +885,18 @@ void PATCH_Init(unsigned char device)
 
 }
 
+static const unsigned int FORMAT_REBOOT_MESSAGE_MS = 1800u;
+
+static void FORMAT_finish_with_reboot(const __FlashStringHelper *row0,
+                                      const __FlashStringHelper *row1)
+{
+  LCD_PrintRow(0, row0);
+  LCD_PrintRow(1, row1);
+  elapsedTime = 0;
+  delay(FORMAT_REBOOT_MESSAGE_MS);
+  software_Reboot();
+}
+
 /////////////////////////////////////////////////////////////////////////////
 // clear or format 24LC512, Internal eeprom
 /////////////////////////////////////////////////////////////////////////////
@@ -758,17 +911,14 @@ void FORMAT_Memory(unsigned char memory)
       for (unsigned char i = 0; i < 128; i++)
         dataPage[i] = 0xff; // data
 
-      // display
-      lcd.setCursor(0, 0);
-      lcd.print(F("CLEARING WITH 0xff   "));
+      LCD_PrintRow(0, F("Erase bankstick     "));
+      LCD_PrintRow(1, F("4 chips, 0xFF fill  "));
+      elapsedTime = 0;
 
       // write 512 blank pages on 4 eeprom 24LC512
       for (unsigned int page = 0; page < 512; page++)
       {
-
-        lcd.setCursor(0, 1);
-        lcd.print(F("ext.EEPROM page "));
-        LCD_PrintBCD3(page);
+        memo_lcd_progress_ext_page(page);
 
         mem_0.writePage(page, dataPage );
         mem_1.writePage(page, dataPage );
@@ -779,26 +929,24 @@ void FORMAT_Memory(unsigned char memory)
 #if DEBUG_eeprom
       Serial.println(F("FORMAT_Memory(1) / 512 pages extEEPROM x4 cleared"));
 #endif
-      software_Reboot();
+      FORMAT_finish_with_reboot(F("Bankstick erased    "), F("Rebooting           "));
       break;
 
     case 2:
-      // display
-      lcd.setCursor(0, 0);
-      lcd.print(F("CLEARING WITH 0xff   "));
+      LCD_PrintRow(0, F("Erase int EEPROM    "));
+      LCD_PrintRow(1, F("All addrs -> 0xFF   "));
+      elapsedTime = 0;
 
       for (unsigned int addr = 0; addr < EEPROM.length(); addr++)
       {
         EEPROM.write(addr, 0xff);
 
-        lcd.setCursor(0, 1);
-        lcd.print(F("int.EEPROM addr "));
-        lcd.print(addr);
+        memo_lcd_progress_int_addr(addr);
       }
 #if DEBUG_inteeprom
       Serial.println(F("FORMAT_Memory(2) / intEEPROM cleared"));
 #endif
-      software_Reboot();
+      FORMAT_finish_with_reboot(F("Int EEPROM erased   "), F("Rebooting           "));
       break;
 
     case 3:
@@ -810,15 +958,12 @@ void FORMAT_Memory(unsigned char memory)
       // remaining bytes
       dataPage[126] = dataPage[127] = 0;
 
-      // display
-      lcd.setCursor(0, 0);
-      lcd.print(F("INITIALISE TONE      "));
+      LCD_PrintRow(0, F("Init tones 0-9      "));
+      elapsedTime = 0;
 
       for (unsigned int page = 0; page < 512; page++)
       {
-        lcd.setCursor(0, 1);
-        lcd.print(F("ext.EEPROM page "));
-        LCD_PrintBCD3(page);
+        memo_lcd_progress_ext_page(page);
 #if DEBUG_eeprom
         Serial.print(F("INITIALISE TONE of "));
         Serial.print(F("ext.EEPROM page "));
@@ -832,34 +977,35 @@ void FORMAT_Memory(unsigned char memory)
       Serial.println(F("FORMAT_Memory(3) / 512 pages INITIALISE TONE finished"));
 #endif
 
-      lcd.setCursor(0, 0);
-      lcd.print(F("INITIALISE NAMES   "));
+      LCD_PrintRow(0, F("Init bank labels    "));
+      LCD_PrintRow(1, F("BNKx:yz per bank    "));
 
       for (unsigned char bankIndex = 0; bankIndex <= uBANK_MAX; bankIndex++)
       {
         lcd.setCursor(0, 1);
-        lcd.print(F("BNK "));
+        lcd.print(F("Bank "));
         LCD_PrintBCD1(bankIndex);
+        LCD_PadRow(1, 6);
         Write_Default_Patchname(MATRIX_1000, bankIndex, bankIndex);
       }
 #if DEBUG_eeprom
       Serial.println(F("FORMAT_Memory(3) / metadata BNKx:yz per bank finished"));
 #endif
+      LCD_PrintRow(0, F("Init banks 0 to 9   "));
+      LCD_PrintRow(1, F("Tone + metadata OK  "));
+      elapsedTime = 0;
       break;
 
     case 4: // initialise eeprom http://www.locoduino.org/spip.php?article72
-      // 1st : default system (including Zone)
-      // display
-      lcd.setCursor(0, 0);
-      lcd.print(F("Default SYSCONFIG[] "));
+      LCD_PrintRow(0, F("Init Globals+Masters"));
+      LCD_PrintRow(1, F("Sys config 0-47     "));
+      elapsedTime = 0;
 
       for (unsigned int addr = 0; addr < 48; addr++)
       {
         EEPROM.write(addr, pgm_read_byte_near(&DefaultSystemConfig[addr]));
 
-        lcd.setCursor(0, 1);
-        lcd.print(F("int.EEPROM addr "));
-        lcd.print(addr);
+        memo_lcd_progress_int_addr(addr);
 #if DEBUG_eeprom
         Serial.print(F("Default SYSCONFIG[] of "));
         Serial.print(F("int.EEPROM addr  "));
@@ -871,35 +1017,26 @@ void FORMAT_Memory(unsigned char memory)
 #endif
 
       // fill the gap
-      // display
-      lcd.setCursor(0, 0);
-      lcd.print(F("CLEARING WITH NULL   "));
+      LCD_PrintRow(1, F("Clear config gap    "));
 
       for (unsigned int addr = 48; addr < 500; addr++)
       {
         EEPROM.write(addr, 0);
 
-        lcd.setCursor(0, 1);
-        lcd.print(F("int.EEPROM addr "));
-        lcd.print(addr);
+        memo_lcd_progress_int_addr(addr);
       }
 #if DEBUG_inteeprom
       Serial.println(F("FORMAT_Memory(4) / gap[] finished"));
 #endif
 
       // 2nd : default master parameters, start at addr 500
-
-      // display
-      lcd.setCursor(0, 0);
-      lcd.print(F("Default MASTERS[]   "));
+      LCD_PrintRow(1, F("Master params       "));
 
       for (unsigned int addr = 500; addr < 672; addr++)
       {
         EEPROM.write(addr, pgm_read_byte_near(&DefaultGlobalParameters[addr - 500]));
 
-        lcd.setCursor(0, 1);
-        lcd.print(F("int.EEPROM addr "));
-        lcd.print(addr);
+        memo_lcd_progress_int_addr(addr);
 #if DEBUG_eeprom
         Serial.print(F("Default DefaultGlobalParameters[] of "));
         Serial.print(F("int.EEPROM addr  "));
@@ -912,23 +1049,22 @@ void FORMAT_Memory(unsigned char memory)
 #endif
 
       // 3rd : the rest 'til the end
-
-      // display
-      lcd.setCursor(0, 0);
-      lcd.print(F("CLEARING WITH NULL   "));
+      LCD_PrintRow(1, F("Clear EEPROM tail   "));
 
       for (unsigned int addr = 672; addr <= EEPROM.length(); addr++)
       {
         EEPROM.write(addr, 0);
 
-        lcd.setCursor(0, 1);
-        lcd.print(F("int.EEPROM addr "));
-        lcd.print(addr);
+        memo_lcd_progress_int_addr(addr);
       }
 #if DEBUG_inteeprom
       Serial.println(F("FORMAT_Memory(4) / the rest 'til the end[] finished"));
 #endif
-      software_Reboot();
+      FORMAT_finish_with_reboot(F("Globals+Masters OK  "), F("Rebooting           "));
+      break;
+
+    case 5:
+      FactoryPresetNames_WriteToBankstick();
       break;
 
     default:
