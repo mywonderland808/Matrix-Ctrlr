@@ -80,7 +80,13 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - Full audit: every **non–live-panel** `SendEditBuffer` / bank dump from soft UI behind a single helper (`SoftUiMatrixOutputAllowed`) — not required for this release; document any new call sites when adding features.
 
 ## 11) External EEPROM format and soft-serial bank/program
-- Run a **full external EEPROM format** from CFG when applicable; confirm completion. The format loop calls `writePage` per 64-byte page across all 4 × 24LC512 chips (4 × 512 KB = 2 MB total, ~32 000 pages). Each `writePage` blocks on an I2C ACK-poll; expect **several minutes** for a full format. The main loop is blocked for this entire duration: MIDI clock ticks will be missed and the display will not update until the format completes. Verify the LCD shows a progress indicator and that the device does not appear hung.
+- **CFG FORMAT (SOFT_PAGE51):** Reach **EEPROM OPERATIONS** via CFG hub → **KEY1** (hidden FORMAT). Row 1 legend: `Ext Int Bnk Fac Glob`. Every destructive action requires **Shift** held when pressing the key (otherwise row 1 shows `Shift+KEYn=format`).
+  - **Shift+KEY1 (Ext):** Erases all four bankstick EEPROMs (`0xFF`). Row 0 `Erase bankstick`, row 1 `4 chips, 0xFF fill` then `Page NNN`; then `Bankstick erased` / `Rebooting` (~1.8 s) and **software reboot**.
+  - **Shift+KEY2 (Int):** Erases internal EEPROM (`0xFF`). Row 1 `All addrs -> 0xFF`, progress `Addr n`; then `Int EEPROM erased` / `Rebooting` and reboot.
+  - **Shift+KEY3 (Bnk):** Inits tones on mem_0/mem_2, then **BNKx:yz** labels/metadata on banks **0–9** (no reboot). Phases: `Init tones 0-9`, `Init bank labels` / `BNKx:yz per bank`; ends `Init banks 0 to 9` / `Tone + metadata OK` (~1.8 s).
+  - **Shift+KEY4 (Fac):** Row 0 `Init factory names`, row 1 `Banks 0-1 then ROM`; ROM catalog names on banks **2–9** only. Ends `Factory names done` / `Tones unchanged`.
+  - **Shift+KEY5 (Glob):** Row 0 stays `Init Globals+Masters`; row 1 phases `Sys config 0-47`, `Clear config gap`, `Master params`, `Clear EEPROM tail` (with `Addr n` during writes). Ends `Globals+Masters OK` / `Rebooting` and reboot.
+- Run a **full external EEPROM format** (Shift+KEY1) when applicable; confirm completion. The format loop calls `writePage` per 64-byte page across all 4 × 24LC512 chips (4 × 512 KB = 2 MB total, ~32 000 pages). Each `writePage` blocks on an I2C ACK-poll; expect **several minutes** for a full erase. The main loop is blocked for this entire duration: MIDI clock ticks will be missed; the LCD must show page progress and must not appear hung.
 - From a DAW, send **Bank Select MSB (CC0)** + **PC** on ports **MIDI4/MIDI5** (devices C/D) and confirm the Matrix selects the intended bank/program on the correct channel offset (`MIDI_CHANNEL+2` / `+3`).
 - **Patch SysEx paths:** Request **single patch** (store-to-slot behavior) vs **edit buffer** (transient RAM merge); verify BS/library is updated only when the UX implies a save, not on a plain edit-buffer fetch.
 
@@ -103,8 +109,19 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **ARP hold / SEQ latch shortcuts:** F1 = ACT (F1 LED steady); Shift+F1 = hold (F1 blink; ACT stays on when hold off). F2 = PLAY (F2 steady); Shift+F2 = latch (F2 blink). Same on Patch page. No Arp page 3 KEY5 / LCD HLD or SEQ `togl`.
 - **CC64 sustain:** With ACT on, pedal routes like hold; pedal up releases latched ARP notes. With SEQ play (not REC), pedal routes like latch; pedal up stops sequence. CC64 does **not** change F1/F2 LED blink (only Shift+F1/F2 flags do). In A/S or S/A split, both zones may respond on one pedal.
 - **Device switch:** Edit ARP/SEQ on A, switch to B and back without save — prior device's in-RAM edits persist via store-before-switch on matrix keys.
-- **Patch browse preview:** Encoder scroll / INC/DEC on Patch page 1 loads preview slot ARP/SEQ from bankstick (`tBank`/`tPatch`).
+- **Patch browse (encoder):** On Patch page 1, encoder scroll updates row 0 only (`tBank`/`tPatch` + bankstick or ALT factory name); EditBuffer/arp/seq unchanged. After ~5 s idle, row 0 reverts to loaded `uBank`/`uPatch`. **ENC click** commits browse into RAM (`Read_Patch_From_BS`) and Matrix program select. **INC/DEC** still load immediately (same as before).
 - **Patch names (M1000):** Banks **0–1** show **BNKx: yz** when bankstick metadata is blank; **ROM banks 2–9** scroll shows bankstick by default, **ALT** toggles factory **PatchNames_ROM** catalog without writing bankstick.
 - **Full bank SysEx dump:** After receiving all 100 patches, each slot’s **8-byte name** from the dump must remain on bankstick (no end-of-bank overwrite with generic BNK names).
-- **FORMAT ext EEPROM (case 3):** Metadata pages initialize as **BNKx: yz** per bank (not one shared OBERHEIM label on every page).
+- **FORMAT Bnk (case 3):** Default tones on mem_0/mem_2; metadata pages initialize as **BNKx: yz** per bank (not one shared OBERHEIM label on every page).
 - **Edit PAGE3 STORE:** Storing to Matrix RAM bank **0–1** also updates controller bankstick for that slot (tone + metadata).
+
+## 14) Hostlink factory USB import (banks 2–9)
+- **Preconditions:** Firmware with `hostlink.ino` linked; USB @ 115200; **close serial monitor** (port exclusive); wait for `End of Boot.` after plug-in. Tool: `tools/import_patchfactory_serial.py` (helpers in `tools/serial_port.py`).
+- **Default load:** `python3 tools/import_patchfactory_serial.py --port /dev/ttyACM0` — no Shift+Bnk required. Each **VOICE** packet writes factory tone + name + default Ctrlr metadata (arp, seq, markers **0x2E** / **0x2F**). Tool default **12 s** per-patch ACK timeout (two `writePage` per patch); use `--start-bank` / `--start-patch` to resume after a timeout.
+- **BEGIN screen:** Row 0 `USB factory import`, row 1 `Waiting for host`.
+- **Full run:** 800 patches ACK; LCD row 0 `Import BN / PNN NN%` (or `Import complete 100%`), row 1 **full-width** progress bar (20 columns); no RST/SAV flash mid-run; serial first line after **END** is `OK` (not `send_start`); then `Factory import done` / `Banks 2-9 on stick` for the usual temp-message interval (~1.8 s) before patch UI returns.
+- **Cancel:** Ctrl+C or tool failure sends **CANCEL** (`0x12`); LCD `Import cancelled` / `Ready for use`, then normal panel; resume with `--start-bank` / `--start-patch`.
+- **Validation:** Packet to bank **1** during import → `ERR bank`, no bankstick change.
+- **`--tone-only`:** Updates mem_0/2 only; mem_1/3 names and metadata unchanged (re-import tones after Fac names if needed).
+- **Optional FORMAT:** Shift+Bnk / Shift+Fac — see §11; not required before first USB import.
+- **Idle after END:** Hostlink passive until next BEGIN; playing/MIDI unaffected (USB unplugged or port closed).
