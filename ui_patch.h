@@ -13,6 +13,7 @@ void UI_Display_Patch(void);
 void UI_Handle_Patch(void);
 void UI_Patch_PollScrollPreview(void);
 void UI_Patch_SyncScrollSlotsFromLoaded(void);
+void UI_Patch_CancelBrowsePreview(void);
 
 /* True when EditBuffer[device] is treated as authoritative for the shown uBank/uPatch (boot load, GET/SND merge, etc.). */
 bool UI_Patch_RamSyncedWithDisplayedSlot(void);

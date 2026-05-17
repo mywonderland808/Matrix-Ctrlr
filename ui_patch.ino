@@ -37,7 +37,6 @@ static unsigned long patch_scroll_poll_window_end_ms = 0;
 static unsigned long patch_scroll_preview_end_ms = 0;
 static unsigned char patch_scroll_poll_snap_page = 255;
 
-/* Independent of elapsedTime (ResetTmpMsg sets elapsedTime=300001 at 1.8s). */
 static bool UI_Patch_ScrollPreviewActive(void)
 {
   return (millis() < patch_scroll_preview_end_ms)
@@ -80,6 +79,15 @@ void UI_Patch_SyncScrollSlotsFromLoaded(void)
 {
   tBank = uBank[device];
   tPatch = uPatch[device];
+}
+
+void UI_Patch_CancelBrowsePreview(void)
+{
+  patch_scroll_preview_end_ms = 0;
+  patch_scroll_poll_window_end_ms = 0;
+  ui_patch_name_disp_bank = 255;
+  ui_patch_name_disp_patch = 255;
+  UI_Patch_SyncScrollSlotsFromLoaded();
 }
 
 static void UI_Patch_SendSelectedToMatrix(unsigned char selected_bank, unsigned char selected_patch)
@@ -127,7 +135,6 @@ void UI_Display_Patch (void)
       DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX].dout_pin); 		// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
 
-      //lcd.clear();
       //1st line
       lcd.setCursor(0, 0);
       lcd.print(F("PATCH  "));

@@ -954,8 +954,11 @@ void HandleProgramChange(byte channel, byte program)
   if ((channel >= MIDI_CHANNEL) && (channel <= MIDI_CHANNEL + 3) && (program < 100))
   {
     unsigned char deviceIndex = channel - MIDI_CHANNEL;
+    /* TODO: refresh matrix_model and INTERFACE_SERIAL from matrix_model_A..D for deviceIndex
+       (PC today updates device/uPatch only; M6 remote-edit and SysEx routing may be wrong). */
     device = MATRIX_DEVICE_A + deviceIndex;
     uPatch[device] = program;
+    UI_Patch_CancelBrowsePreview();
     Show_Selected_Device(device);
     unsigned char mxUart = Device_MatrixUart(device);
 
@@ -976,6 +979,7 @@ void HandleProgramChange(byte channel, byte program)
     {
       /* LOC ON: Ctrlr BS snapshot + SysEx snapshot to Matrix (legacy DAW/Library authority). */
       Read_Patch_From_BS(device, uBank[device], uPatch[device]);
+      UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
       UI_Arp_ResetRuntime();
       ArpParameters_Load(device);
       UpdateDinStates();
@@ -1451,10 +1455,10 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           unsigned char rx_device = sysex[14];
           if (rx_device > MATRIX_DEVICE_D) rx_device = MATRIX_DEVICE_A;
 
-          unsigned char rx_model_a = sysex[15] ? 1 : 0;
-          unsigned char rx_model_b = sysex[16] ? 1 : 0;
-          unsigned char rx_model_c = sysex[17] ? 1 : 0;
-          unsigned char rx_model_d = sysex[18] ? 1 : 0;
+          bool rx_model_a = Matrix_ModelFromEepromByte(sysex[15]);
+          bool rx_model_b = Matrix_ModelFromEepromByte(sysex[16]);
+          bool rx_model_c = Matrix_ModelFromEepromByte(sysex[17]);
+          bool rx_model_d = Matrix_ModelFromEepromByte(sysex[18]);
           unsigned char rx_encoder_inverted = sysex[19] ? 1 : 0;
           unsigned char rx_mthru_xcc = sysex[20] ? 1 : 0;
 
@@ -1537,10 +1541,10 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           EEPROM.update(EEPROM_LASTBANKD, uBank[MATRIX_DEVICE_D]);
           EEPROM.update(EEPROM_LASTPATCHD, uPatch[MATRIX_DEVICE_D]);
           EEPROM.update(EEPROM_DEVICE, device); // save last device used (note : don't use too much write eeprom)
-          EEPROM.update(EEPROM_MATRIX_MODELE_A, matrix_model_A);
-          EEPROM.update(EEPROM_MATRIX_MODELE_B, matrix_model_B);
-          EEPROM.update(EEPROM_MATRIX_MODELE_C, matrix_model_C);
-          EEPROM.update(EEPROM_MATRIX_MODELE_D, matrix_model_D);
+          EEPROM.update(EEPROM_MATRIX_MODEL_A, matrix_model_A);
+          EEPROM.update(EEPROM_MATRIX_MODEL_B, matrix_model_B);
+          EEPROM.update(EEPROM_MATRIX_MODEL_C, matrix_model_C);
+          EEPROM.update(EEPROM_MATRIX_MODEL_D, matrix_model_D);
           EEPROM.update(EEPROM_ENCODER_INVERTED, encoder_inverted);
           EEPROM.update(EEPROM_MTHRU_XCC, mThru_XCc);
           ZONE_Save();

@@ -33,10 +33,10 @@ const byte DefaultSystemConfig[48 ] PROGMEM = {
   0, // last bankA
   0, // last patchA
   0, // last device
-  1, // last matrix modelA
-  0, // last matrix modelB
-  1, // last matrix modelC
-  1, // last matrix modelD
+  0, // matrix model A (M1000; set M6 in CFG DEV)
+  0, // matrix model B
+  0, // matrix model C
+  0, // matrix model D
   0, // encoder inverted
   false, // mthru xcc
   0, // internal clock
@@ -1605,10 +1605,10 @@ void SendCtrlrSystemCfg(unsigned char interface)
     EEPROM.read(EEPROM_LASTBANKD),
     EEPROM.read(EEPROM_LASTPATCHD),
     EEPROM.read(EEPROM_DEVICE),
-    EEPROM.read(EEPROM_MATRIX_MODELE_A),
-    EEPROM.read(EEPROM_MATRIX_MODELE_B),
-    EEPROM.read(EEPROM_MATRIX_MODELE_C),
-    EEPROM.read(EEPROM_MATRIX_MODELE_D),
+    EEPROM.read(EEPROM_MATRIX_MODEL_A),
+    EEPROM.read(EEPROM_MATRIX_MODEL_B),
+    EEPROM.read(EEPROM_MATRIX_MODEL_C),
+    EEPROM.read(EEPROM_MATRIX_MODEL_D),
     EEPROM.read(EEPROM_ENCODER_INVERTED),
     EEPROM.read(EEPROM_MTHRU_XCC), // mThru_XCc
     0x00, // EEPROM.read(EEPROM_EXTCLOCK) -> not used

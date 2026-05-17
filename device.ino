@@ -26,8 +26,6 @@ unsigned char device_arp;
 //////////////////////////////////////////////////////////////////////////////
 void Device_Init(unsigned char device)
 {
-  Matrix_Model_Init(); // load per-port model (1000 or 6)
-  
   // set interface
   switch (device) {
     case MATRIX_DEVICE_A: INTERFACE_SERIAL = INTERFACE_SERIAL1; matrix_model = matrix_model_A; break;
@@ -56,10 +54,10 @@ void Device_Init(unsigned char device)
 ////////////////////////////////////////////////////////////////////////////
 void Matrix_Model_Init(void)
 {
-  matrix_model_A = EEPROM.read(EEPROM_MATRIX_MODELE_A);
-  matrix_model_B = EEPROM.read(EEPROM_MATRIX_MODELE_B);
-  matrix_model_C = EEPROM.read(EEPROM_MATRIX_MODELE_C);
-  matrix_model_D = EEPROM.read(EEPROM_MATRIX_MODELE_D);
+  matrix_model_A = Matrix_ModelFromEepromByte(EEPROM.read(EEPROM_MATRIX_MODEL_A));
+  matrix_model_B = Matrix_ModelFromEepromByte(EEPROM.read(EEPROM_MATRIX_MODEL_B));
+  matrix_model_C = Matrix_ModelFromEepromByte(EEPROM.read(EEPROM_MATRIX_MODEL_C));
+  matrix_model_D = Matrix_ModelFromEepromByte(EEPROM.read(EEPROM_MATRIX_MODEL_D));
 
 #if DEBUG_device
   Serial.print(F("Matrix_Model_Init() / "));
@@ -84,13 +82,12 @@ void Device_Select(unsigned char pin)  // unsigned char Device_Select(unsigned c
 
   RefreshSoftPanel = true;
 
-  ///////////////////////// commande : ///////////////////////////////////
-  // set device
+  // Device index + per-port SysEx routing model (M1000 vs M6).
   switch (pin)
   {
     case DIN_MATRIX_A: //
-      device = MATRIX_DEVICE_A; // port midi
-      matrix_model = matrix_model_A; // regle de gestion des sysex
+      device = MATRIX_DEVICE_A;
+      matrix_model = matrix_model_A;
       break;
 
     case DIN_MATRIX_B: //
@@ -126,9 +123,11 @@ void Device_Select(unsigned char pin)  // unsigned char Device_Select(unsigned c
   {
     ArpParameters_Store(previousDevice);
     Write_Patch_To_BS(previousDevice, uBank[previousDevice], uPatch[previousDevice]);
+    UI_Patch_CancelBrowsePreview();
   }
 
   ChooseEditBufferOrig(device);
+  UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
   UI_Arp_ResetRuntime();
   ArpParameters_Load(device);
 
@@ -172,10 +171,8 @@ void Device_Select(unsigned char pin)  // unsigned char Device_Select(unsigned c
     MIDI_EnterRemoteEditMode(INTERFACE_SERIAL);
 
 
-  ///////////////////////// VISUELS : ///////////////////////////////////
-  // set LED of Device area:
+  // Device A–D LEDs + live-panel DIN LED refresh.
   Show_Selected_Device(device);
-  // maj des LEDs Livepanel
   UpdateDinStates();
   // update display if in Patch, Edit, etc mode :
   if (!UI_TempMessageActive())
@@ -280,14 +277,14 @@ bool Device_MatrixIs6(unsigned char matrix_device)
   switch (matrix_device)
   {
     case MATRIX_DEVICE_A:
-      return matrix_model_A != 0;
+      return matrix_model_A == MATRIX_6;
     case MATRIX_DEVICE_B:
-      return matrix_model_B != 0;
+      return matrix_model_B == MATRIX_6;
 #if SOFTSERIAL_ENABLED
     case MATRIX_DEVICE_C:
-      return matrix_model_C != 0;
+      return matrix_model_C == MATRIX_6;
     case MATRIX_DEVICE_D:
-      return matrix_model_D != 0;
+      return matrix_model_D == MATRIX_6;
 #endif
     default:
       return false;

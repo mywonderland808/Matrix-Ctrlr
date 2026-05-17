@@ -711,10 +711,10 @@ void UI_Handle_Cfg()
     }
 #if DEBUG_device
     Serial.print(F("midi channel = ")); Serial.println(MIDI_CHANNEL, DEC);
-    Serial.print(F("MATRIX_MODELE_A = ")); Serial.println(matrix_model_A, DEC);
-    Serial.print(F("MATRIX_MODELE_B = ")); Serial.println(matrix_model_B, DEC);
-    Serial.print(F("MATRIX_MODELE_C = ")); Serial.println(matrix_model_C, DEC);
-    Serial.print(F("MATRIX_MODELE_D = ")); Serial.println(matrix_model_D, DEC);
+    Serial.print(F("MATRIX_MODEL_A = ")); Serial.println(matrix_model_A, DEC);
+    Serial.print(F("MATRIX_MODEL_B = ")); Serial.println(matrix_model_B, DEC);
+    Serial.print(F("MATRIX_MODEL_C = ")); Serial.println(matrix_model_C, DEC);
+    Serial.print(F("MATRIX_MODEL_D = ")); Serial.println(matrix_model_D, DEC);
 #endif
 
     if (SoftPanel.EncoderValue != 0) {
@@ -1008,25 +1008,25 @@ void UI_Handle_Cfg()
 
       case SOFT_EDIT_1:
         matrix_model_A = !matrix_model_A;
-        EEPROM.update(EEPROM_MATRIX_MODELE_A, matrix_model_A);
+        EEPROM.update(EEPROM_MATRIX_MODEL_A, matrix_model_A);
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_2:
         matrix_model_B = !matrix_model_B;
-        EEPROM.update(EEPROM_MATRIX_MODELE_B, matrix_model_B);
+        EEPROM.update(EEPROM_MATRIX_MODEL_B, matrix_model_B);
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3:
         matrix_model_C = !matrix_model_C;
-        EEPROM.update(EEPROM_MATRIX_MODELE_C, matrix_model_C);
+        EEPROM.update(EEPROM_MATRIX_MODEL_C, matrix_model_C);
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4:
         matrix_model_D = !matrix_model_D;
-        EEPROM.update(EEPROM_MATRIX_MODELE_D, matrix_model_D);
+        EEPROM.update(EEPROM_MATRIX_MODEL_D, matrix_model_D);
         SoftPanel_AckSoftKeyActivity();
         break;
 

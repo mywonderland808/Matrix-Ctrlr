@@ -32,6 +32,13 @@ extern bool matrix_model_D;
 #define MATRIX_6    1		// 1 if Matrix6/6R , 0 if Matrix 1000
 #define MATRIX_1000 0
 
+/* Per-port type in int EEPROM @0x05–0x08: 0 = M1000, 1 = M6. Factory/FORMAT default is M1000;
+   only byte value 1 selects M6 (erased 0xFF and any other value read as M1000). Set M6 in CFG DEV. */
+static inline bool Matrix_ModelFromEepromByte(unsigned char storedValue)
+{
+  return (storedValue == (unsigned char)MATRIX_6) ? MATRIX_6 : MATRIX_1000;
+}
+
 //device var used in chaosmatrix.c and else
 extern bool matrix_model; // selected device: MATRIX_6 or MATRIX_1000
 extern unsigned char device; // set the Matrix Device A, B, C or D regarding i2c output
