@@ -78,11 +78,16 @@
 #define SOFT_EDIT_INC  DIN_INC
 #define SOFT_EDIT_DEC  DIN_DEC
 
-/* KEY1..KEY5 soft row (same pins as submenu shortcuts): DIN 9,8,12,13,14 */
+/* KEY1..KEY5 soft row (panel silkscreen); same DIN pins as Edit submenu shortcuts below. */
+#define DIN_KEY1  DIN_OSCILLATORS /* DIN 9 */
+#define DIN_KEY2  DIN_FILTER      /* DIN 8 — Edit mode calls this "Filter", panel says KEY2 */
+#define DIN_KEY3  DIN_ENVELOPES   /* DIN 12 */
+#define DIN_KEY4  DIN_KEYBOARD    /* DIN 13 */
+#define DIN_KEY5  DIN_MATRIX      /* DIN 14 */
 #define DIN_IsSoftKeyRowPin(p) \
-  ((unsigned char)(p) == (unsigned char)DIN_OSCILLATORS || (unsigned char)(p) == (unsigned char)DIN_FILTER \
-   || (unsigned char)(p) == (unsigned char)DIN_ENVELOPES || (unsigned char)(p) == (unsigned char)DIN_KEYBOARD \
-   || (unsigned char)(p) == (unsigned char)DIN_MATRIX)
+  ((unsigned char)(p) == (unsigned char)DIN_KEY1 || (unsigned char)(p) == (unsigned char)DIN_KEY2 \
+   || (unsigned char)(p) == (unsigned char)DIN_KEY3 || (unsigned char)(p) == (unsigned char)DIN_KEY4 \
+   || (unsigned char)(p) == (unsigned char)DIN_KEY5)
 
 // DOUT DEFINES : 
 #define DOUT_LFO1_WAVESELECT 26 // dout pin
@@ -135,6 +140,9 @@
 
 void UpdateDinStates(void);
 void ReadDigital_BootStabilize(void);
+bool DIN_TestModeKeysHeld(void);
+bool DIN_TestModeExitKeysHeld(void);
+void TestMode(void);
 
 typedef struct {
 //  const  char description[18];
