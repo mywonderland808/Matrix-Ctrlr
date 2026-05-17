@@ -17,6 +17,8 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - Send Program Change on channels `MIDI_CHANNEL` through `MIDI_CHANNEL + 3`, verify each targets only device A/B/C/D respectively.
 - Send Program Change on `MIDI_CHANNEL + 4`, verify it is ignored safely (no wrong device change, no corruption).
 - Verify display updates show the expected selected device and patch.
+- On **Patch page 1**, incoming PC on a device channel clears encoder browse preview and row 0 shows the new program (no stuck `tBank`/`tPatch` name).
+- **Known gap (TODO in `router.ino`):** PC updates `device` / `uPatch[]` but does not yet refresh `matrix_model` / `INTERFACE_SERIAL` for that port (M6 remote-edit path may be wrong until fixed).
 
 ## 3) CC 94 UnisonDetune safety
 - Send CC 94 for each valid device channel (`MIDI_CHANNEL`..`MIDI_CHANNEL+3`) and verify detune value is applied to the matching device only.
@@ -45,7 +47,10 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 ## 8) Boot and persistence smoke
 - Power-cycle after edits and verify last used device/bank/patch and key globals are restored as expected.
 - Confirm no unintended EEPROM side effects after repeated edit/save cycles.
-- **Boot recall documentation:** If you change boot patch recall (`Boot.ino` “recall patch config”, `Device_Init`, `PATCH_Init`, or whether boot sends SysEx to the Matrix), update the comment block in `Boot.ino` to match and re-run the boot smoke items in §10 (“Boot” under local control).
+- **Boot recall documentation:** If you change boot patch recall (`Boot.ino` “recall patch config”, `Device_Init`, `PATCH_RecallSlot`, or whether boot sends SysEx to the Matrix), update the comment block in `Boot.ino` to match and re-run the boot smoke items in §10 (“Boot” under local control).
+- **Boot UI settle (~3 s):** After power-on, row 1 stays PATCH soft keys (no stuck live-panel bar graph); pot moves do not paint bars or send live MIDI until `BOOT_UI_READY_MS` expires. LED chase at boot leaves all LEDs off. **Test mode:** DCO2 Pulse + F1 during boot → `KEY2+3+4` reboots (row 1 hint); no live-panel MIDI to Matrix.
+- **Boot lazy patch:** Cold boot recalls bank/patch for A–D from int EEPROM but reads bankstick only for last-used device (`PATCH_RecallSlot` + one `Read_Patch_From_BS` for `EEPROM_DEVICE`); other ports load on **Device_Select**. Switching A→B clears encoder browse preview (no stale `t` row). **No** auto ext bankstick FORMAT on boot (use CFG **Shift+Bnk** or USB hostlink). Virgin int EEPROM may still run **Shift+Glob** auto-init once (`FORMAT_Memory(4)`); that is separate from ext bankstick policy.
+- **Port model (CFG DEV):** `EEPROM_MATRIX_MODEL_A`–`D` @ **0x05**–**0x08**: **0** = Matrix-1000, **1** = Matrix-6 only. Factory **Shift+Glob** defaults all ports to M1000; erased **0xFF** reads as M1000. Set M6 manually per port in CFG DEV.
 
 ## 9) Soft keys, PAGE LED, and INC/DEC
 - **LCD vs keys (hardware):** On the 20-character bottom row of text, KEY1 sits under digit **1**, KEY2 under **6**, KEY3 under **10**, KEY4 under **14**, KEY5 under **18** (1-based column from the left). Firmware: **LCD_SOFTKEY_COL1**..**LCD_SOFTKEY_COL5** in `ui_cfg.h` (0-based: 0, 5, 9, 13, 17); use the **same** columns for row-0 headers and row-1 values so text lines up under each key when refactoring menus.
@@ -109,7 +114,7 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **ARP hold / SEQ latch shortcuts:** F1 = ACT (F1 LED steady); Shift+F1 = hold (F1 blink; ACT stays on when hold off). F2 = PLAY (F2 steady); Shift+F2 = latch (F2 blink). Same on Patch page. No Arp page 3 KEY5 / LCD HLD or SEQ `togl`.
 - **CC64 sustain:** With ACT on, pedal routes like hold; pedal up releases latched ARP notes. With SEQ play (not REC), pedal routes like latch; pedal up stops sequence. CC64 does **not** change F1/F2 LED blink (only Shift+F1/F2 flags do). In A/S or S/A split, both zones may respond on one pedal.
 - **Device switch:** Edit ARP/SEQ on A, switch to B and back without save — prior device's in-RAM edits persist via store-before-switch on matrix keys.
-- **Patch browse (encoder):** On Patch page 1, encoder scroll updates row 0 only (`tBank`/`tPatch` + bankstick or ALT factory name); EditBuffer/arp/seq unchanged. After ~5 s idle, row 0 reverts to loaded `uBank`/`uPatch`. **ENC click** commits browse into RAM (`Read_Patch_From_BS`) and Matrix program select. **INC/DEC** still load immediately (same as before).
+- **Patch browse (encoder):** On Patch page 1, encoder scroll updates row 0 only (`tBank`/`tPatch` + bankstick or ALT factory name); EditBuffer/arp/seq unchanged. After ~5 s idle, row 0 reverts to loaded `uBank`/`uPatch`. **ENC click** commits browse into RAM (`Read_Patch_From_BS`) and Matrix program select. **INC/DEC** still load immediately (same as before). **Device switch** (MATRIX A–D) or **MIDI Program Change** (§2) must clear browse timers and sync row 0 to the loaded slot.
 - **Patch names (M1000):** Banks **0–1** show **BNKx: yz** when bankstick metadata is blank; **ROM banks 2–9** scroll shows bankstick by default, **ALT** toggles factory **PatchNames_ROM** catalog without writing bankstick.
 - **Full bank SysEx dump:** After receiving all 100 patches, each slot’s **8-byte name** from the dump must remain on bankstick (no end-of-bank overwrite with generic BNK names).
 - **FORMAT Bnk (case 3):** Default tones on mem_0/mem_2; metadata pages initialize as **BNKx: yz** per bank (not one shared OBERHEIM label on every page).
