@@ -1768,9 +1768,6 @@ void MIDI_Rcv_Diagnostics(unsigned char interface, byte order1, byte order2)
   else if (order1 == 0x01 && order2 == 0x03) // format INIT
   {
     FORMAT_Memory(3);
-    lcd.setCursor(0, 1);
-    lcd.print(F(" Patch 000-999 ready "));
-    elapsedTime = 0;
   }
   else if (order1 == 0x01 && order2 == 0x04)  // format SYS
   {
@@ -1779,10 +1776,6 @@ void MIDI_Rcv_Diagnostics(unsigned char interface, byte order1, byte order2)
   else if (order1 == 0x01 && order2 == 0x01)  // format EXT with 0xff
   {
     FORMAT_Memory(1);
-    lcd.setCursor(0, 1);
-    lcd.print(F("FORMAT ext.EEPROM w/0"));
-    elapsedTime = 0;
-
   }
   else if (order1 == 0x01 && order2 == 0x02)  // format INT with 0xff
   {

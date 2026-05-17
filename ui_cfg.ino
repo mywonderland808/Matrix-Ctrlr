@@ -454,9 +454,9 @@ void UI_Display_Cfg()
       if (SoftPanel.IsNewPage)
         LCD_Clear();
       lcd.setCursor(0, 0);
-      lcd.print(F("FORMAT EEPROM       "));
+      lcd.print(F("EEPROM OPERATIONS   "));
       lcd.setCursor(0, 1);
-      lcd.print(F("Ext Int Init Sys    "));
+      lcd.print(F("Ext Int Bnk Fac Glob"));
       break;
   }
 }
@@ -1068,9 +1068,6 @@ void UI_Handle_Cfg()
         if (!cfg_require_shift_for_format(F(" Shift+KEY1=format  ")))
           break;
         FORMAT_Memory(1);
-        lcd.setCursor(0, 1);
-        lcd.print(F("Ext.EEPROM formatted "));
-        elapsedTime = 0;
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -1078,9 +1075,6 @@ void UI_Handle_Cfg()
         if (!cfg_require_shift_for_format(F(" Shift+KEY2=format  ")))
           break;
         FORMAT_Memory(2);
-        lcd.setCursor(0, 1);
-        lcd.print(F("Int.EEPROM formatted "));
-        elapsedTime = 0;
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -1088,19 +1082,20 @@ void UI_Handle_Cfg()
         if (!cfg_require_shift_for_format(F(" Shift+KEY3=format  ")))
           break;
         FORMAT_Memory(3);
-        lcd.setCursor(0, 1);
-        lcd.print(F(" Patch 000-999 ready "));
-        elapsedTime = 0;
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4:
         if (!cfg_require_shift_for_format(F(" Shift+KEY4=format  ")))
           break;
+        FORMAT_Memory(5);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_5:
+        if (!cfg_require_shift_for_format(F(" Shift+KEY5=format  ")))
+          break;
         FORMAT_Memory(4);
-        lcd.setCursor(0, 1);
-        lcd.print(F(" Sys & Masters ready "));
-        elapsedTime = 0;
         SoftPanel_AckSoftKeyActivity();
         break;
 

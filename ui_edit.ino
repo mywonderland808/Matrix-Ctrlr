@@ -326,25 +326,16 @@ void UI_Handle_Edit(void)
 
       case SOFT_EDIT_2:
         FORMAT_Memory(1);
-        LCD_Clear();
-        lcd.print(F("all 24LC512 cleared  "));
-        elapsedTime = 0;
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3:
         FORMAT_Memory(2);
-        LCD_Clear();
-        lcd.print(F("intern EEPROM cleared"));
-        elapsedTime = 0;
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4:
         FORMAT_Memory(3);
-        LCD_Clear();
-        lcd.print(F("4x24LC512 initiliased"));
-        elapsedTime = 0;
         SoftPanel_AckSoftKeyActivity();
         break;
 
