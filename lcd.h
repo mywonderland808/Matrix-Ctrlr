@@ -17,7 +17,10 @@
 #define LCD_POTVALPOSITION              64 // 0x40 second row, first column
 #define LCD_SECONDROWSTARTPOSITION      64
 #define LCD_POTVALDESCRIPTIONPOSITION   4 // second row, 5th column
+#define LCD_COLUMNS                     20u
 #define LCD_BARGRAPHPOSITION            4
+#define LCD_BARGRAPH_SEGMENT_COUNT_LIVE 16u
+#define LCD_BARGRAPH_SEGMENT_COUNT_FULL LCD_COLUMNS
 #define LCD_POTDESCRIPTIONPOSITION      4 // top row 4th column
 
 
@@ -32,7 +35,13 @@ extern void LCD_DisplayParamValue(unsigned char value, unsigned char valtype); /
 extern void LCD_DisplayParamValueDescription( char *str); // live panel value descr
 
 extern void LCD_DisplayPatchSelect(void);
-extern void LCD_DisplayBarGraph (unsigned char bartype, unsigned char value);
+extern void LCD_PrintRow(unsigned char row, const __FlashStringHelper *text);
+extern void LCD_PadRow(unsigned char row, unsigned char column);
+extern void LCD_PrintRowBankPatch(unsigned char row, unsigned char bank, unsigned char patch,
+                                  const __FlashStringHelper *labelPrefix);
+extern void LCD_DisplayBarGraph(unsigned char bartype, unsigned char value,
+                                unsigned char startColumn = LCD_BARGRAPHPOSITION,
+                                unsigned char segmentCount = LCD_BARGRAPH_SEGMENT_COUNT_LIVE);
 
 extern void LCD_DisplayEditModePrompt(void);
 extern void LCD_Display7BitSigned(unsigned char value);

@@ -388,28 +388,85 @@ void LCD_DisplayParamDescription(const char *data)
 #endif
 }
 
+static unsigned char lcd_bar_segment_index(unsigned char column, unsigned char segmentCount)
+{
+  if (segmentCount <= 1)
+    return 0;
+  return (unsigned char)((unsigned int)column * 15u / (unsigned int)(segmentCount - 1));
+}
+
+static unsigned char lcd_bar_fractional_column(unsigned char solidBars, unsigned char startColumn,
+                                               unsigned char segmentCount)
+{
+  return startColumn
+         + (unsigned char)((unsigned int)solidBars * (unsigned int)(segmentCount - 1) / 15u);
+}
+
+void LCD_PrintRow(unsigned char row, const __FlashStringHelper *text)
+{
+  lcd.setCursor(0, row);
+  lcd.print(text);
+}
+
+void LCD_PadRow(unsigned char row, unsigned char column)
+{
+  lcd.setCursor(column, row);
+  while (column < LCD_COLUMNS)
+  {
+    lcd.print(' ');
+    column++;
+  }
+}
+
+void LCD_PrintRowBankPatch(unsigned char row, unsigned char bank, unsigned char patch,
+                           const __FlashStringHelper *labelPrefix)
+{
+  unsigned char column;
+
+  lcd.setCursor(0, row);
+  lcd.print(labelPrefix);
+  LCD_PrintBCD1(bank);
+  lcd.print(F(" / P"));
+  column = 13;
+  if (patch < 10)
+    lcd.print(patch);
+  else
+  {
+    lcd.print(patch / 10);
+    lcd.print(patch % 10);
+    column += 2;
+  }
+  if (patch < 10)
+    column++;
+  LCD_PadRow(row, column);
+}
+
 /////////////////////////////////////////////////////////////////////////////
 //  Displays a bargraph on the lower row
 /////////////////////////////////////////////////////////////////////////////
-void LCD_DisplayBarGraph (unsigned char bartype, unsigned char value)
+void LCD_DisplayBarGraph(unsigned char bartype, unsigned char value, unsigned char startColumn,
+                         unsigned char segmentCount)
 {
   // N.B. DO NOT TOUCH THIS ANYMORE, IT WORKS PERFECTLY!!! v6.3
 
   unsigned char solid_bars = 0;
   unsigned char tiny_bars = 0;
   unsigned char i;
+  unsigned char segmentIndex;
 
-  lcd.setCursor(LCD_BARGRAPHPOSITION + LCD_Offset, 1);
+  lcd.setCursor(startColumn + LCD_Offset, 1);
 
   switch (bartype) {
 
     case UNSIGNED6: // 0/63
       solid_bars = (value >> 2); // get max 16 bars from value of 0-63
       tiny_bars =  ((value << 1) & 7 ) >> 1; // formule Julien arduino
-      for ( i = 0; i < 16; i++)
-        lcd.write (byte(pgm_read_byte_near( &barmap_linear[solid_bars][i])));
-      lcd.setCursor(LCD_BARGRAPHPOSITION + solid_bars + LCD_Offset, 1);
-      //          LCD_PrintChar(barmap_fractional[tiny_bars]);
+      for (i = 0; i < segmentCount; i++)
+      {
+        segmentIndex = lcd_bar_segment_index(i, segmentCount);
+        lcd.write(byte(pgm_read_byte_near(&barmap_linear[solid_bars][segmentIndex])));
+      }
+      lcd.setCursor(lcd_bar_fractional_column(solid_bars, startColumn, segmentCount) + LCD_Offset, 1);
       if (tiny_bars == 0)
         lcd.write(45);
       else if (tiny_bars == 6)
@@ -420,16 +477,22 @@ void LCD_DisplayBarGraph (unsigned char bartype, unsigned char value)
 
     case SIGNED7: // -63/+63
       solid_bars = value >> 3;
-      for ( i = 0; i < 16; i++)
-        lcd.write(byte( pgm_read_byte_near( &barmap_signed[solid_bars][i])));
+      for (i = 0; i < segmentCount; i++)
+      {
+        segmentIndex = lcd_bar_segment_index(i, segmentCount);
+        lcd.write(byte(pgm_read_byte_near(&barmap_signed[solid_bars][segmentIndex])));
+      }
       break;
 
     case UNSIGNED7: // 0/127
       solid_bars = value >> 3;
       tiny_bars =  (((value) & 7 ) + 1 ) >> 1; // Julien Arduino formula that works :)
-      for ( i = 0; i < 16; i++)
-        lcd.write(byte(pgm_read_byte_near( &barmap_linear[solid_bars][i])));
-      lcd.setCursor(LCD_BARGRAPHPOSITION + solid_bars + LCD_Offset , 1);
+      for (i = 0; i < segmentCount; i++)
+      {
+        segmentIndex = lcd_bar_segment_index(i, segmentCount);
+        lcd.write(byte(pgm_read_byte_near(&barmap_linear[solid_bars][segmentIndex])));
+      }
+      lcd.setCursor(lcd_bar_fractional_column(solid_bars, startColumn, segmentCount) + LCD_Offset, 1);
       if (tiny_bars == 0)
         lcd.write(45);
       else if (tiny_bars == 6)
@@ -440,14 +503,20 @@ void LCD_DisplayBarGraph (unsigned char bartype, unsigned char value)
 
     case SIGNED6: // there's only one of these, the detune -32/+31
       solid_bars = value >> 3; // cannot do better :(
-      for ( i = 0; i < 16; i++)
-        lcd.write(byte(pgm_read_byte_near( &barmap_signed[solid_bars][i])));
+      for (i = 0; i < segmentCount; i++)
+      {
+        segmentIndex = lcd_bar_segment_index(i, segmentCount);
+        lcd.write(byte(pgm_read_byte_near(&barmap_signed[solid_bars][segmentIndex])));
+      }
       break;
 
     case MIXBALANCE: // balance DCO1 / DCO2
       solid_bars = ((value * 2) >> 3);
-      for ( i = 0; i < 16; i++)
-        lcd.write(byte(pgm_read_byte_near( &barmap_mix[solid_bars][i])));
+      for (i = 0; i < segmentCount; i++)
+      {
+        segmentIndex = lcd_bar_segment_index(i, segmentCount);
+        lcd.write(byte(pgm_read_byte_near(&barmap_mix[solid_bars][segmentIndex])));
+      }
       break;
   }
 
@@ -458,7 +527,6 @@ void LCD_DisplayBarGraph (unsigned char bartype, unsigned char value)
   Serial.print(F("solid bars = ")); Serial.print(solid_bars, DEC); Serial.print(F(" tiny_bars = ")); Serial.println(tiny_bars, DEC);
 #endif
 }
-
 
 /////////////////////////////////////////////////////////////////////////////
 //  requires 3 spaces, set cursor before using
