@@ -236,7 +236,7 @@ static bool Router_IsPitchInSeqZone(byte pitch)
 ///////////////////////////////////////////////////////////
 void HandleNoteOff(byte channel, byte pitch, byte velocity)
 {
-  if (inTest && booting)
+  if (inTest)
   {
     Serial.println(F("Note Off"));
 
@@ -479,9 +479,8 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
 ///////////////////////////////////////////////////////////
 void HandleNoteOn(byte channel, byte pitch, byte velocity)
 {
-  if (inTest && booting)
+  if (inTest)
   {
-    // test mode
     Serial.println(F("Note On"));
 
     // display

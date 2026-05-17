@@ -266,7 +266,7 @@ void LivePanel_BlinkLFOs(void)
   static unsigned char lfo1_blinkcounter;
   static unsigned char lfo2_blinkcounter;
 
-  if (inTest && booting)
+  if (inTest)
     return;
 
   unsigned char previous_layer = LED_GetWriteLayer();
@@ -308,7 +308,7 @@ void LivePanel_BlinkLEDs(void)
   static bool dco2_noise_blink;
   static bool sync_blink_state;
 
-  if (inTest && booting)
+  if (inTest)
     return;
 
   unsigned char previous_layer = LED_GetWriteLayer();
