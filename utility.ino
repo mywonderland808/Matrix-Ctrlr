@@ -88,8 +88,57 @@ void LED_ClearLayer(unsigned char layer)
 /* Push resolved layer state to the LED shift register. cli/sei (avr/interrupt.h) mask
    interrupts for this loop: Timer/MIDI/DIN ISRs also write led_*_layer[] and must not
    interleave with a partial commit or led_committed_state would diverge from hardware. */
+void LED_HardwarePinWrite(unsigned char ledPin, unsigned char on)
+{
+  if (ledPin >= NBR_LED)
+    return;
+
+  const unsigned char ledState = on ? 1 : 0;
+  LED_InitLayersIfNeeded();
+  cli();
+  SR.Led_Pin_Write(ledPin, ledState);
+  led_committed_state[ledPin] = ledState;
+  sei();
+}
+
+void LED_ForceAllOff(void)
+{
+  LED_ClearLayer(LED_LAYER_TOGGLE);
+  LED_ClearLayer(LED_LAYER_SELECTION);
+  LED_ClearLayer(LED_LAYER_ACTIVITY);
+  LED_InitLayersIfNeeded();
+  cli();
+  for (unsigned char pin = 0; pin < NBR_LED; ++pin)
+  {
+    SR.Led_Pin_Write(pin, 0);
+    led_committed_state[pin] = 0;
+  }
+  sei();
+}
+
 void LED_Commit(void)
 {
+  /* TestMode drives SR directly; layered commit would clear hardware feedback. */
+  if (inTest)
+    return;
+
+  /* Patch/mode layers may be primed during Boot; keep hardware dark until settle ends. */
+  if (UI_BootUiSettleActive())
+  {
+    LED_InitLayersIfNeeded();
+    cli();
+    for (unsigned char pin = 0; pin < NBR_LED; ++pin)
+    {
+      if (led_committed_state[pin] != 0)
+      {
+        SR.Led_Pin_Write(pin, 0);
+        led_committed_state[pin] = 0;
+      }
+    }
+    sei();
+    return;
+  }
+
   LED_InitLayersIfNeeded();
   cli();
   for (unsigned char pin = 0; pin < NBR_LED; ++pin)

@@ -24,6 +24,8 @@
 void LED_SetWriteLayer(unsigned char layer);
 unsigned char LED_GetWriteLayer(void);
 void LED_ClearLayer(unsigned char layer);
+void LED_ForceAllOff(void);
+void LED_HardwarePinWrite(unsigned char ledPin, unsigned char on);
 void LED_Commit(void);
 
 #define FILTER_ENV_MODE_BUGGED      0	// ignores env1 sustain pot
