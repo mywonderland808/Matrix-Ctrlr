@@ -20,6 +20,14 @@ unsigned int Previous_Analog_Mapped[NBR_POT] = {0};
 
 unsigned int filter_ratio; // = 1 to 9 value, filtering digital noise from PSU by Exponential Moving Average (EMA) technic
 
+static void AIN_TestModeShowPot(unsigned char potIndex, unsigned char mappedValue)
+{
+  lcd.setCursor(0, 1);
+  lcd.print(F(" "));
+  lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(PotDescription[potIndex]))));
+  LCD_PrintBCD3(mappedValue);
+}
+
 ///////////////////////////////////////////////////////////
 // lecture des potards - scanner
 ///////////////////////////////////////////////////////////
@@ -63,22 +71,24 @@ void AIN_NotifyChange()
     if (Analog_Debug[i] == LOW) {
       if (abs(Previous_Analog[i] - Analog[i]) > AnalogThreshold) { //ensure value changed more than our threshold
         Analog_Mapped[i] = (Analog[i] >> 3); //  ==> Analog_Mapped[i] = map(Analog[i], 0, 1022, 0, 127);
+
+        if (inTest)
+        {
+#if DEBUG_adc
+          Serial.print(F("ain_pin : ")); Serial.print(i);
+          Serial.print(F(" / ain_pin_value : ")); Serial.println(Analog_Mapped[i]);
+#endif
+          AIN_TestModeShowPot((unsigned char)i, (unsigned char)Analog_Mapped[i]);
+          Previous_Analog[i] = Analog[i];
+          Previous_Analog_Mapped[i] = Analog_Mapped[i];
+          continue;
+        }
+
         if (booting)
         {
+          Previous_Analog[i] = Analog[i];
           Previous_Analog_Mapped[i] = Analog_Mapped[i];
-          if (inTest)
-          {
-            // test mode
-#if DEBUG_adc
-            Serial.print(F("ain_pin : ")); Serial.print(i);
-            Serial.print(F(" / ain_pin_value : ")); Serial.println(Analog_Mapped[i]);
-#endif
-            // display
-            lcd.setCursor(0, 1);
-            lcd.print(F(" "));
-            lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(PotDescription[i]))));
-            LCD_PrintBCD3(Analog_Mapped[i]);
-          }
+          continue;
         }
 
         if (Analog_Mapped[i] != Previous_Analog_Mapped[i]) {

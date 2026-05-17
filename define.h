@@ -455,12 +455,16 @@ extern unsigned long bootUiReadyMs;
 #define BOOT_UI_READY_INACTIVE 0UL
 
 extern bool booting;
+extern bool inTest; /* F1+F2 boot hardware test; keeps booting=1 for DIN/ADC test routing */
 
 #define ELAPSED_TEMP_MESSAGE_RESET_CEILING_MS 30000UL
 #define ELAPSED_TEMP_MESSAGE_EXPIRED_MS 300001UL
 
 static inline bool UI_BootUiSettleActive(void)
 {
+  /* TestMode keeps booting=1 for DIN/ADC routing; do not apply post-boot settle guards. */
+  if (inTest)
+    return false;
   if (booting)
     return true;
   if (bootUiReadyMs == BOOT_UI_READY_INACTIVE)

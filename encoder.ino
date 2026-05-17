@@ -13,6 +13,7 @@
 #include "softpanel.h"
 #include <Encoder.h>
 #include "define.h"
+#include "lcd.h"
 
 //#define ENCODER_DO_NOT_USE_INTERRUPTS
 Encoder mainEncoder(2, 3); // encoder pin A and C. B to ground
@@ -22,6 +23,12 @@ long position  = -999; // track the encoder
 
 bool encoderClic;
 bool previousEncoderClic;
+
+static void Encoder_TestModeShowRow1(const __FlashStringHelper *label)
+{
+  lcd.setCursor(0, 1);
+  lcd.print(label);
+}
 
 /////////////////////////////////////////////////////////
 // ENCODER MANAGEMENT
@@ -78,10 +85,19 @@ void encoder() // Woohoo!!!! it works :)
     }
 
     if (incrementer != 0) { // we only send +1 or 1 value, null is useless
-      // NB : using Shift button we could set a new value to encSmoothING_ENCODER to increment faster
-      SoftPanel_Handler (-1, incrementer); // no pin
-      //   last_encoder = encoder;
-      app_flags.Display_ENC_Req = 1; // update display
+      if (inTest)
+      {
+        /* Panel label: CW = +. incrementer sign follows encoder_inverted (EEPROM), not shaft direction. */
+        const bool turnedClockwise =
+            encoder_inverted ? (incrementer < 0) : (incrementer > 0);
+        Encoder_TestModeShowRow1(turnedClockwise ? F("ENC +               ") : F("ENC -               "));
+      }
+      else
+      {
+        // NB : using Shift button we could set a new value to encSmoothING_ENCODER to increment faster
+        SoftPanel_Handler(-1, incrementer); // no pin
+        app_flags.Display_ENC_Req = 1; // update display
+      }
     }
     position = newPos; // update position
 
@@ -115,7 +131,12 @@ void Encoder_Clic() // OK it works 15/12/2016
   if (encoderClic != previousEncoderClic) // state has changed
   {
     if (encoderClic) // do something when we push only
-      SoftPanel_Handler(SOFT_EDIT_ENC_CLIC, 0);
+    {
+      if (inTest)
+        Encoder_TestModeShowRow1(F("ENC *               "));
+      else
+        SoftPanel_Handler(SOFT_EDIT_ENC_CLIC, 0);
+    }
   }
   previousEncoderClic = encoderClic;
 }

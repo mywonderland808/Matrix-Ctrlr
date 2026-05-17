@@ -26,6 +26,51 @@ void ReadDigital_BootStabilize(void)
   butt = 0;
 }
 
+bool DIN_TestModeKeysHeld(void)
+{
+  return button_state[DIN_F1] && button_state[DIN_F2];
+}
+
+bool DIN_TestModeExitKeysHeld(void)
+{
+  return button_state[DIN_KEY2] && button_state[DIN_KEY3] && button_state[DIN_KEY4];
+}
+
+/* INC/DEC use MIDI activity LEDs in test mode (ConfigMap maps both to DOUT_LED31). */
+static unsigned char DIN_TestModeLedPin(unsigned char dinPin)
+{
+  switch (dinPin)
+  {
+    case DIN_INC:
+      return DOUT_ACTIVITY2;
+    case DIN_DEC:
+      return DOUT_ACTIVITY;
+    case DIN_PAGE:
+      return DOUT_PAGE;
+    default:
+    {
+      unsigned char ledPin = DIN_ConfigMap[dinPin].dout_pin;
+      return (ledPin < NBR_LED) ? ledPin : DOUT_NULLPIN;
+    }
+  }
+}
+
+static void DIN_TestModeSetButtonLed(unsigned char dinPin, unsigned char on)
+{
+  unsigned char ledPin = DIN_TestModeLedPin(dinPin);
+  if (ledPin < NBR_LED)
+    LED_HardwarePinWrite(ledPin, on);
+}
+
+static void DIN_TestModeShowButtonLcd(unsigned char dinPin, unsigned char pressed)
+{
+  lcd.setCursor(0, 1);
+  lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(DinDescription[dinPin]))));
+  lcd.print(F(" "));
+  lcd.print(pressed ? F("*") : F("."));
+  lcd.print(F("   "));
+}
+
 static byte din_pin;
 static byte din_pin_value;
 
@@ -51,8 +96,8 @@ void ReadDigital(void)
   {
     button_state[butt] = firstRead;
 
-    // enter test mode if DCO2 Pulse & F1 pressed
-    if (booting && button_state[19] == true && button_state[1] == true)
+    // Enter test mode if F1 + F2 held during boot (before first loop clears booting).
+    if (booting && !inTest && DIN_TestModeKeysHeld())
     {
       TestMode();
     }
@@ -105,150 +150,14 @@ void DIN_NotifyChange(void)
     Serial.println(din_pin_value);
 #endif
 
-    if (booting)
+    if (inTest)
     {
-      // test mode
 #if DEBUG_din
       Serial.print(F("din : ")); Serial.print(din_pin); Serial.print(F(" "));
-      if (din_pin_value)
-        Serial.print(F("*"));
-      else
-        Serial.print(F("."));
-      Serial.println();
+      Serial.println(din_pin_value ? F("*") : F("."));
 #endif
-      // display
-      lcd.setCursor(0, 1);
-      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(DinDescription[din_pin]))));
-      lcd.print(F(" "));
-      if (din_pin_value)
-        lcd.print(F("*"));
-      else
-        lcd.print(F("."));
-      lcd.print(F("   "));
-
-      // led
-      switch (din_pin)
-      {
-        case DIN_DCO1_CLICK:
-          DOUT_PinSet(DOUT_DCO1_CLICK, din_pin_value);
-          break;
-
-        case DIN_DCO1_WAVE:
-          DOUT_PinSet(DOUT_DCO1_WAVE, din_pin_value);
-          break;
-
-        case DIN_DCO1_PULSE:
-          DOUT_PinSet(DOUT_DCO1_PULSE, din_pin_value);
-          break;
-
-        case DIN_DCO2_CLICK:
-          DOUT_PinSet(DOUT_DCO2_CLICK, din_pin_value);
-          break;
-
-        case DIN_DCO2_WAVE:
-          DOUT_PinSet(DOUT_DCO2_WAVE, din_pin_value);
-          break;
-
-        case DIN_DCO2_PULSE:
-        case DIN_SW9 :
-          DOUT_PinSet(DOUT_DCO2_PULSE, din_pin_value);
-          break;
-
-        case DIN_DCO_SYNC:
-          DOUT_PinSet(DOUT_OSC_SYNC, din_pin_value);
-          break;
-
-        case DIN_LFO1_WAVESELECT:
-          DOUT_PinSet(DOUT_LFO1_WAVESELECT, din_pin_value);
-          break;
-
-        case DIN_LFO2_WAVESELECT:
-          DOUT_PinSet(DOUT_LFO2_WAVESELECT, din_pin_value);
-          break;
-
-        case DIN_OSCILLATORS:
-          DOUT_PinSet(DOUT_DCO, din_pin_value);
-          break;
-
-        case DIN_FILTER:
-          DOUT_PinSet(DOUT_FILTER, din_pin_value);
-          break;
-
-        case DIN_ENVELOPES:
-          DOUT_PinSet(DOUT_ENV, din_pin_value);
-          break;
-
-        case DIN_KEYBOARD:
-          DOUT_PinSet(DOUT_KBD, din_pin_value);
-          break;
-
-        case DIN_MATRIX:
-          DOUT_PinSet(DOUT_MATRIXMOD, din_pin_value);
-          break;
-
-        case DIN_PAGE:
-          // PAGE LED is owned by softpanel page-policy rendering.
-          break;
-
-        case DIN_PATCH:
-          DOUT_PinSet(DOUT_PATCH_SELECT, din_pin_value);
-          break;
-
-        case DIN_EDIT:
-          DOUT_PinSet(DOUT_EDIT, din_pin_value);
-          break;
-
-        case DIN_ARP:
-          DOUT_PinSet(DOUT_ARP, din_pin_value);
-          break;
-
-        case DIN_CFG:
-          DOUT_PinSet(DOUT_CFG, din_pin_value);
-          break;
-
-        case DIN_ALT:
-          DOUT_PinSet(DOUT_ALT, din_pin_value);
-          break;
-
-        case DIN_SHIFT:
-          DOUT_PinSet(DOUT_SHIFT, din_pin_value);
-          break;
-
-        case DIN_F1:
-          DOUT_PinSet(DOUT_F1, din_pin_value);
-          break;
-
-        case DIN_F2:
-          DOUT_PinSet(DOUT_F2, din_pin_value);
-          break;
-
-        case DIN_MATRIX_A:
-          DOUT_PinSet(DOUT_MATRIX_A, din_pin_value);
-          break;
-
-        case DIN_MATRIX_B:
-          DOUT_PinSet(DOUT_MATRIX_B, din_pin_value);
-          break;
-
-        case DIN_MATRIX_C:
-          DOUT_PinSet(DOUT_MATRIX_C, din_pin_value);
-          break;
-
-        case DIN_MATRIX_D:
-          DOUT_PinSet(DOUT_MATRIX_D, din_pin_value);
-          break;
-
-        case DIN_INC:
-          DOUT_PinSet(DOUT_ACTIVITY2, din_pin_value);
-          break;
-
-        case DIN_DEC:
-          DOUT_PinSet(DOUT_ACTIVITY, din_pin_value);
-          break;
-
-        default:
-          break;
-      }
+      DIN_TestModeShowButtonLcd(din_pin, din_pin_value);
+      DIN_TestModeSetButtonLed(din_pin, din_pin_value);
     }
     else
     {
@@ -404,7 +313,7 @@ void DIN_NotifyChange(void)
 }
 
 ////////////////////////////////////////////////////////
-// Test Mode on boot to test the hardware
+// Hardware test loop (F1+F2 at boot): DIN/ADC/encoder feedback only.
 ////////////////////////////////////////////////////////
 void TestMode(void)
 {
@@ -412,8 +321,7 @@ void TestMode(void)
   booting = 1;
   bootUiReadyMs = BOOT_UI_READY_INACTIVE;
 
-  for (unsigned char i = 0; i < NBR_LED; ++i)
-    SR.Led_Pin_Write(i, 0);
+  LED_ForceAllOff();
 
   Serial.println(F("TestMode()"));
 
@@ -424,13 +332,15 @@ void TestMode(void)
 
   delay(255);
 
-  for (;;) // endless loop to mimic loop()
+  for (;;)
   {
     ReadDigital();
     ReadAnalog();
     AIN_NotifyChange();
+    encoder();
+    Encoder_Clic();
 
-    if (button_state[8] && button_state[12] && button_state[13])
+    if (DIN_TestModeExitKeysHeld())
     {
       inTest = false;
       software_Reboot();

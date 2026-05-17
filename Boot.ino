@@ -7,7 +7,6 @@
 #include "define.h"
 #include "din.h"
 
-
 ///////////////////////////////////////////////////////////
 // Boot sequence
 ///////////////////////////////////////////////////////////
@@ -18,6 +17,10 @@ void Boot(void)
   delay(200);
   Serial.print(F("Matrix Ctrlr v")); Serial.println(firmware);
   Serial.println(F("Boot() "));
+
+  ReadDigital_BootStabilize();
+  if (DIN_TestModeKeysHeld())
+    TestMode();
 
   for (unsigned char i = 0; i < NBR_LED; ++i)
   {
