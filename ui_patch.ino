@@ -13,7 +13,7 @@
 
 unsigned char uBank[4];
 unsigned char uPatch[4];
-unsigned char tBank; // temporary - when scrolling w/ encoder
+unsigned char tBank; // browse cursor (encoder scroll); committed to u on ENC click
 unsigned char tPatch;
 unsigned char ProgramNumberReq;
 unsigned char BankNumberReq;
@@ -29,12 +29,20 @@ static void UI_Patch_MirrorPatchNavToCore(unsigned char bank, unsigned char patc
     MIDI_SendPatchNumber(INTERFACE_SERIAL3, bank, patch);
 }
 
-// Patch page 1: show preview slot + tone name while browsing; revert after idle (Display_Tick poll).
+// Patch page 1: encoder scroll updates row 0 only (tBank/tPatch + name); ENC click loads slot into RAM/Matrix.
 #define PATCH_SCROLL_PREVIEW_MS 5000UL
 #define PATCH_SCROLL_POLL_TAIL_MS 1000UL
 #define PATCH_SCROLL_POLL_INTERVAL_MS 50UL
 static unsigned long patch_scroll_poll_window_end_ms = 0;
+static unsigned long patch_scroll_preview_end_ms = 0;
 static unsigned char patch_scroll_poll_snap_page = 255;
+
+/* Independent of elapsedTime (ResetTmpMsg sets elapsedTime=300001 at 1.8s). */
+static bool UI_Patch_ScrollPreviewActive(void)
+{
+  return (millis() < patch_scroll_preview_end_ms)
+      && (tBank != uBank[device] || tPatch != uPatch[device]);
+}
 
 static unsigned char ui_patch_slot_sync_valid[4];
 static unsigned char ui_patch_slot_sync_bank[4];
@@ -95,6 +103,7 @@ void UI_Display_Patch (void)
   {
     patch_scroll_poll_snap_page = SoftPanel.Page;
     patch_scroll_poll_window_end_ms = 0;
+    patch_scroll_preview_end_ms = 0;
   }
 
   switch (SoftPanel.Page) {
@@ -146,9 +155,7 @@ void UI_Display_Patch (void)
         bool show_rom_catalog_name;
 
         // Preview only while browsing a different slot than loaded; not on boot (t was never synced).
-        unsigned char patch_show_browse_preview =
-            (elapsedTime < PATCH_SCROLL_PREVIEW_MS) &&
-            (tBank != uBank[device] || tPatch != uPatch[device]);
+        bool patch_show_browse_preview = UI_Patch_ScrollPreviewActive();
         if (patch_show_browse_preview) {
           name_bank = tBank;
           name_patch = tPatch;
@@ -348,11 +355,23 @@ void UI_Display_Patch (void)
 
 void UI_Patch_PollScrollPreview(void)
 {
+  static bool was_scroll_preview_active;
+
   if (SoftPanel.Mode != Patch || SoftPanel.Page != SOFT_PAGE1)
   {
     patch_scroll_poll_window_end_ms = 0;
+    patch_scroll_preview_end_ms = 0;
+    was_scroll_preview_active = false;
     return;
   }
+  bool scroll_preview_active = UI_Patch_ScrollPreviewActive();
+  if (was_scroll_preview_active && !scroll_preview_active)
+  {
+    ui_patch_name_disp_bank = 255;
+    ui_patch_name_disp_patch = 255;
+  }
+  was_scroll_preview_active = scroll_preview_active;
+
   unsigned long now = millis();
   if (now >= patch_scroll_poll_window_end_ms)
     return;
@@ -434,18 +453,16 @@ void UI_Handle_Patch(void)
     Serial.print(F("uPatch = ")); Serial.println(uPatch[device]);
 #endif
 
-    // insert tone name read here on page B.PP (T.Heckmann)
-    ToneName_LoadForDisplay(tBank, tPatch);
     elapsedTime = 0; // for temporary msg
     if (SoftPanel.EncoderValue != 0)
     {
       unsigned long t = millis();
+      patch_scroll_preview_end_ms = t + PATCH_SCROLL_PREVIEW_MS;
       patch_scroll_poll_window_end_ms = t + PATCH_SCROLL_PREVIEW_MS + PATCH_SCROLL_POLL_TAIL_MS;
-      Read_Patch_From_BS(device, tBank, tPatch);
-      UI_Arp_ResetRuntime();
-      ArpParameters_Load(device);
+      ui_patch_name_disp_bank = 255;
+      ui_patch_name_disp_patch = 255;
     }
-    UI_Display_Patch(); // to update patch name on display
+    UI_Display_Patch(); // row 0: browse slot + name; no EditBuffer load until ENC click
 
 
     // functions available on page 1 :
@@ -554,6 +571,8 @@ void UI_Handle_Patch(void)
         }
         tBank = uBank[device];
         tPatch = uPatch[device];
+        patch_scroll_preview_end_ms = 0;
+        patch_scroll_poll_window_end_ms = 0;
 
         UI_Patch_SendSelectedToMatrix(uBank[device], uPatch[device]);
         UI_Patch_InvalidateRamSlotSync(device);
@@ -577,6 +596,8 @@ void UI_Handle_Patch(void)
         }
         tBank = uBank[device];
         tPatch = uPatch[device];
+        patch_scroll_preview_end_ms = 0;
+        patch_scroll_poll_window_end_ms = 0;
         UI_Patch_SendSelectedToMatrix(uBank[device], uPatch[device]);
         UI_Patch_InvalidateRamSlotSync(device);
         Read_Patch_From_BS(device, tBank, tPatch);
@@ -591,7 +612,7 @@ void UI_Handle_Patch(void)
         // nope
         break;
 
-      case SOFT_EDIT_ENC_CLIC: // encoder click : select patch on Matrix
+      case SOFT_EDIT_ENC_CLIC: // encoder click: load browsed slot into RAM + Matrix program
 #if DEBUG_encoder
         Serial.println(F("SOFT_EDIT_ENC_CLIC load patch"));
 #endif
@@ -606,17 +627,21 @@ void UI_Handle_Patch(void)
             tBank = uBank[device];
             tPatch = uPatch[device];
           }
+          patch_scroll_preview_end_ms = 0;
+          patch_scroll_poll_window_end_ms = 0;
           UI_Patch_SendSelectedToMatrix(uBank[device], uPatch[device]);
           if (uBank[device] != ub_prev || uPatch[device] != up_prev)
             UI_Patch_InvalidateRamSlotSync(device);
         }
-        Read_Patch_From_BS(device, tBank, tPatch);
+        Read_Patch_From_BS(device, uBank[device], uPatch[device]);
         UI_Arp_ResetRuntime();
         ArpParameters_Load(device);
-        UI_Display_Patch(); // refresh selected slot
-        // send Bank et Patch number & EditBuffer[device] to Core  Midi out :
+        UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
+        ui_patch_name_disp_bank = 255;
+        ui_patch_name_disp_patch = 255;
+        UI_Display_Patch();
         UI_Patch_MirrorPatchNavToCore(uBank[device], uPatch[device]);
-
+        SoftPanel_AckSoftKeyActivity();
         break;
     }
 
@@ -940,7 +965,7 @@ void UI_Patch_RefreshDisplayName(void)
   if (SoftPanel.Mode != Patch)
     return;
 
-  if (elapsedTime < PATCH_SCROLL_PREVIEW_MS)
+  if (UI_Patch_ScrollPreviewActive())
     ToneName_LoadForDisplay(tBank, tPatch);
   else
     ToneName_LoadForDisplay(uBank[device], uPatch[device]);
