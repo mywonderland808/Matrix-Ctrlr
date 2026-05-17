@@ -5,6 +5,7 @@
 #include "pots.h"
 #include "din.h"
 #include "lcd.h"
+#include "define.h"
 
 // https://zestedesavoir.com/tutoriels/374/gestion-de-la-memoire-sur-arduino/
 // http://www.nongnu.org/avr-libc/user-manual/pgmspace.html PROGMEM + pgm_read_byte_near(& )
@@ -448,6 +449,8 @@ void LCD_DisplayBarGraph(unsigned char bartype, unsigned char value, unsigned ch
                          unsigned char segmentCount)
 {
   // N.B. DO NOT TOUCH THIS ANYMORE, IT WORKS PERFECTLY!!! v6.3
+  if (UI_BootUiSettleActive())
+    return;
 
   unsigned char solid_bars = 0;
   unsigned char tiny_bars = 0;

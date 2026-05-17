@@ -1,5 +1,6 @@
 #include "lcd.h"
 #include "pots.h"
+#include "define.h"
 #include "hostlink.h"
 
 ///////////////////////////////////////////////////////////
@@ -84,22 +85,23 @@ void AIN_NotifyChange()
           ain_pin = i;
           ain_pin_value = Analog_Mapped[i];
 
-          if (booting)
-            return;
-          else
+          if (UI_BootUiSettleActive())
           {
-            RefreshSoftPanel = 1;
+            Previous_Analog[i] = Analog[i];
+            Previous_Analog_Mapped[i] = Analog_Mapped[i];
+            continue;
+          }
+
+          RefreshSoftPanel = 1;
 
 #if DEBUG_adc
-            // print something like : A0-### value
-            Serial.print(F("AIN_NotifyChange()")); Serial.print(F("ain_pin = ")); Serial.print(ain_pin); Serial.print(F(", ain_pin_value = ")); Serial.println(ain_pin_value);
+          Serial.print(F("AIN_NotifyChange()")); Serial.print(F("ain_pin = ")); Serial.print(ain_pin); Serial.print(F(", ain_pin_value = ")); Serial.println(ain_pin_value);
 #endif
 
-            if (ain_pin == 11)
-              LivePanel_HandleAin(ain_pin, 127 - ain_pin_value); // le bouton DCO MIX tourne dans le mauvais sens
-            else
-              LivePanel_HandleAin(ain_pin, ain_pin_value); 
-          }
+          if (ain_pin == 11)
+            LivePanel_HandleAin(ain_pin, 127 - ain_pin_value); // DCO MIX pot wired reversed
+          else
+            LivePanel_HandleAin(ain_pin, ain_pin_value);
         }
         Previous_Analog[i] = Analog[i]; //reset current value
         Previous_Analog_Mapped[i] = Analog_Mapped[i];

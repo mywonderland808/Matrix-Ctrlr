@@ -457,6 +457,9 @@ void LivePanel_HandleAin(unsigned char pin , unsigned char pin_value)
   unsigned char param = 0;
   unsigned char value = 0;
 
+  if (UI_BootUiSettleActive())
+    return;
+
   param = getparam(pin);
   value = getvalue(pin, pin_value);
 
@@ -682,7 +685,9 @@ void update_EditBuffer(unsigned char device, unsigned char param, unsigned char 
 /////////////////////////////////////////////////////////////////////////////
 void LivePanel_DisplayAin( char param, byte value)
 {
-  
+  if (UI_BootUiSettleActive())
+    return;
+
   unsigned char ain_val;
   unsigned char valtype = PotConfigMap[last_ain_pin + Alt * 32].valtype;
 

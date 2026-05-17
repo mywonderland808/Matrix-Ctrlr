@@ -78,6 +78,7 @@
 #include "ui_patch.h"
 #include "memo.h"
 #include "define.h"
+#include "din.h"
 //#include "math.h"
 #include "softpanel.h"
 #include "oner.h"
@@ -177,6 +178,7 @@ byte AnalogThreshold = 3; //potentiometers threshold (6 = OK)
 
 bool InitFlag = 0;
 bool booting = 1;
+unsigned long bootUiReadyMs = BOOT_UI_READY_INACTIVE;
 
 bool running;
 bool send_start;
@@ -305,7 +307,7 @@ void ResetTmpMsg() // used for temporary message of pot movements
   if (hostlink_import_active || HostLink_ResultMessageActive())
     return;
 
-  if (elapsedTime > interval && elapsedTime < 30000)
+  if (elapsedTime > interval && elapsedTime < ELAPSED_TEMP_MESSAGE_RESET_CEILING_MS)
   {
     // return to previous screen
     SoftPanel.Mode = SoftPanel.LastMode;
@@ -313,7 +315,7 @@ void ResetTmpMsg() // used for temporary message of pot movements
     SoftPanel.IsNewPage = 1;
     SoftPanel_DisplayHandler();
 
-    elapsedTime = 300001; // ugly, but it works
+    elapsedTime = ELAPSED_TEMP_MESSAGE_EXPIRED_MS;
   }
 }
 
@@ -322,6 +324,7 @@ void ResetTmpMsg() // used for temporary message of pot movements
 ////////////////////////////////////////////////////////////////////////////////////////////
 void setup()
 {
+  bootUiReadyMs = BOOT_UI_READY_INACTIVE;
   delay(1000); // let arduino wake up ;)
 
   // set up the ADC :
@@ -370,7 +373,7 @@ void setup()
   // Initialize SR in and out
   SR.Initialize();
   if (DIGITAL_INPUTS_ACTIVE)
-    ReadDigital(); //READING DIGITAL INPUTS//
+    ReadDigital_BootStabilize();
 
   // init midi ports
   MIDI1.begin(MIDI_CHANNEL_OMNI);
@@ -485,9 +488,12 @@ void loop()
   HostLink_Service();
 
   InitFlag = 0;
-  booting = 0;
+  if (booting)
+  {
+    booting = 0;
+    SoftPanel_DisplayHandler();
+  }
 
-  
 #if DEBUG_looptime
   looptime1 = micros();
   Serial.print (F("looptime (usec) : "));

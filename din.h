@@ -134,6 +134,7 @@
 #define BUTGRP_TRIG 5
 
 void UpdateDinStates(void);
+void ReadDigital_BootStabilize(void);
 
 typedef struct {
 //  const  char description[18];

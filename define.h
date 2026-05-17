@@ -98,10 +98,11 @@
 #define EEPROM_LASTPATCHA         0x03
 #define EEPROM_DEVICE           0x04
 
-#define EEPROM_MATRIX_MODELE_A       0x05
-#define EEPROM_MATRIX_MODELE_B       0x06
-#define EEPROM_MATRIX_MODELE_C       0x07
-#define EEPROM_MATRIX_MODELE_D       0x08
+/* Per-port synth type (0 = M1000, 1 = M6); fixed int EEPROM / system SysEx byte offsets. */
+#define EEPROM_MATRIX_MODEL_A       0x05
+#define EEPROM_MATRIX_MODEL_B       0x06
+#define EEPROM_MATRIX_MODEL_C       0x07
+#define EEPROM_MATRIX_MODEL_D       0x08
 #define EEPROM_ENCODER_INVERTED 0x09
 #define EEPROM_MTHRU_XCC 10
 #define EEPROM_EXTCLOCK 11
@@ -448,5 +449,28 @@ extern unsigned char coreMirrorFlags;
 #define POT_LFO2_SPEED 31
 #define POT_LFO2_DEPTH 29
 
+extern unsigned long bootUiReadyMs;
+#define BOOT_UI_READY_MS 3000u
+/* bootUiReadyMs == INACTIVE: post-boot settle uses booting only; millis() compare skipped. */
+#define BOOT_UI_READY_INACTIVE 0UL
+
+extern bool booting;
+
+#define ELAPSED_TEMP_MESSAGE_RESET_CEILING_MS 30000UL
+#define ELAPSED_TEMP_MESSAGE_EXPIRED_MS 300001UL
+
+static inline bool UI_BootUiSettleActive(void)
+{
+  if (booting)
+    return true;
+  if (bootUiReadyMs == BOOT_UI_READY_INACTIVE)
+    return false;
+  return millis() < bootUiReadyMs;
+}
+
+static inline void UI_BootUiArmSettleTimer(void)
+{
+  bootUiReadyMs = millis() + BOOT_UI_READY_MS;
+}
 
 #endif

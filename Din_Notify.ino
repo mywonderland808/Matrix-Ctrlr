@@ -14,6 +14,18 @@ static bool button_state[NBR_BUTTON]; // button state
 static bool old_button_state[NBR_BUTTON];
 static unsigned char butt;
 
+void ReadDigital_BootStabilize(void)
+{
+  SR.Button_LatchInputs();
+  for (unsigned char pinIndex = 0; pinIndex < NBR_BUTTON; ++pinIndex)
+  {
+    unsigned char latched = SR.Button_Pin_FromLatched(pinIndex);
+    button_state[pinIndex] = latched;
+    old_button_state[pinIndex] = latched;
+  }
+  butt = 0;
+}
+
 static byte din_pin;
 static byte din_pin_value;
 
@@ -397,30 +409,28 @@ void DIN_NotifyChange(void)
 void TestMode(void)
 {
   inTest = true;
+  booting = 1;
+  bootUiReadyMs = BOOT_UI_READY_INACTIVE;
 
   for (unsigned char i = 0; i < NBR_LED; ++i)
-  {
-    SR.Led_Pin_Write(i, 0); // turn off all LEDs
-  }
+    SR.Led_Pin_Write(i, 0);
 
   Serial.println(F("TestMode()"));
 
   LCD_Clear();
   lcd.print(F(" --- TEST MODE ---  "));
+  lcd.setCursor(0, 1);
+  lcd.print(F("KEY2+3+4 = reboot   "));
 
   delay(255);
 
   for (;;) // endless loop to mimic loop()
   {
-    // read buttons
     ReadDigital();
-
-    // read potentiometers
     ReadAnalog();
     AIN_NotifyChange();
 
-    // quit test mode by pressing KEY2 & KEY3 & KEY4 while booting
-    if (booting && button_state[8] == true && button_state[12] == true && button_state[13] == true)
+    if (button_state[8] && button_state[12] && button_state[13])
     {
       inTest = false;
       software_Reboot();
