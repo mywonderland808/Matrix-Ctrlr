@@ -3,6 +3,7 @@
 #include "pots.h"
 #include "lcd.h"
 #include "define.h"
+#include "hostlink.h"
 
 // for delayed pot midi transmit
 unsigned int transmit_counter;
@@ -552,7 +553,8 @@ unsigned char getvalue(unsigned char pin, unsigned char valu)
     default :
       break;
   }
-  Serial.println(valu, DEC);
+  if (!hostlink_import_active)
+    Serial.println(valu, DEC);
   return value;
 }
 

@@ -14,6 +14,7 @@
 #include "define.h"
 #include "Midi.h"
 #include <uClock.h>
+#include "hostlink.h"
 #define PPQNDIV 96
 #define INTERNAL_CLOCK_PPQN_PER_QUARTER 24
 #define INTERNAL_CLOCK_LED_OFF_AFTER_TICK 5
@@ -52,7 +53,8 @@ void onClockStart()
 {
   MIDI3.sendRealTime(Start);
   send_start = false;
-  Serial.println("send_start");
+  if (!hostlink_import_active)
+    Serial.println(F("send_start"));
   ticks = 0;
 
   // Next tick comes immediately...
@@ -68,7 +70,21 @@ void onClockStop()
   //MIDI3.sendRealTime(Stop);
   send_stop = false;
   prev_ticks = ticks ;
-  Serial.println("send_stop");
+  if (!hostlink_import_active)
+    Serial.println(F("send_stop"));
+}
+
+void mClock_SuspendForHostImport(void)
+{
+  uClock.stop();
+  send_tick = false;
+}
+
+void mClock_ResumeAfterHostImport(void)
+{
+  send_tick = true;
+  uClock.setTempo(bpm);
+  uClock.start();
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////

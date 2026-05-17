@@ -5,6 +5,7 @@
 #include "livepanel.h"
 #include "ui_arp.h"
 #include "ui_patch.h"
+#include "hostlink.h"
 
 app_flags_t app_flags;
 
@@ -25,6 +26,12 @@ void Display_FW(void) {
 // the live panel should only display on the lcd when we're in patch mode.
 /////////////////////////////////////////////////////////////////////////////
 void Display_Tick(void) {
+
+  if (hostlink_import_active || HostLink_ResultMessageActive())
+  {
+    LED_Commit();
+    return;
+  }
 
   // display encoder movements
   if (app_flags.Display_ENC_Req)

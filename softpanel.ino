@@ -8,6 +8,7 @@
 #include "EEPROM.h"
 #include "ui_softkey_semantics.h"
 #include "ui_cfg.h"
+#include "hostlink.h"
 
 extern bool RefreshSoftPanel;
 
@@ -119,6 +120,9 @@ static void apply_softkey_arm_leds(void)
 
 void SoftPanel_DisplayHandler()
 {
+  if (hostlink_import_active || HostLink_ResultMessageActive())
+    return;
+
   const unsigned char transitioned_mode_or_page =
       (unsigned char)(SoftPanel.Mode != SoftPanel.LastMode || SoftPanel.LastPage != SoftPanel.Page);
 

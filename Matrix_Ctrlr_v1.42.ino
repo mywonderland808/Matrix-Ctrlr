@@ -81,6 +81,7 @@
 //#include "math.h"
 #include "softpanel.h"
 #include "oner.h"
+#include "hostlink.h"
 
 #define firmware "1.42 "
 
@@ -301,6 +302,9 @@ bool UI_TempMessageActive(void)
 
 void ResetTmpMsg() // used for temporary message of pot movements
 {
+  if (hostlink_import_active || HostLink_ResultMessageActive())
+    return;
+
   if (elapsedTime > interval && elapsedTime < 30000)
   {
     // return to previous screen
@@ -423,6 +427,7 @@ void loop()
 #endif
 
   poll_midi_and_internal_clock(); // first pass before ADC/DIN/encoder
+  HostLink_Service();
 
   /*
      doesnt work 20210323 --> better to use callbacks
@@ -477,6 +482,7 @@ void loop()
 
   /* Second pass: drain MIDI queued during UI/ADC work; run uClock tick deferred from ISR. */
   poll_midi_and_internal_clock();
+  HostLink_Service();
 
   InitFlag = 0;
   booting = 0;

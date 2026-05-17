@@ -1,5 +1,6 @@
 #include "lcd.h"
 #include "pots.h"
+#include "hostlink.h"
 
 ///////////////////////////////////////////////////////////
 // Globales variables
@@ -53,6 +54,9 @@ void ReadAnalog()
 ///////////////////////////////////////////////////////////
 void AIN_NotifyChange()
 {
+  if (hostlink_import_active)
+    return;
+
   //  if (timer_analog > AnalogSamplingPeriod) { // inutile
   for (int i = 0; i < NBR_POT; i++) {
     if (Analog_Debug[i] == LOW) {
