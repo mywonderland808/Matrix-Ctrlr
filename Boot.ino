@@ -5,6 +5,7 @@
 #include "ui_patch.h"
 #include "ui_arp.h"
 #include "define.h"
+#include "din.h"
 
 
 ///////////////////////////////////////////////////////////
@@ -20,9 +21,9 @@ void Boot(void)
 
   for (unsigned char i = 0; i < NBR_LED; ++i)
   {
-    SR.Led_Pin_Write(i, 0); // turn off all LEDs
-    SR.Led_Pin_Write(i, 1); // allume d'abord toutes les LEDS
+    SR.Led_Pin_Write(i, 1);
     delay(10);
+    SR.Led_Pin_Write(i, 0);
   }
 
   // show firmware version on display
@@ -70,14 +71,12 @@ void Boot(void)
   delayMicroseconds (50);
   for (unsigned char k = 0; k < 128; k++)
     ReadAnalog();
-  for (unsigned char k = 0; k < 32; k++)
-    ReadDigital();
+  ReadDigital_BootStabilize();
 
-  // check 24LC512 as blank or formatted before previously
-  if (Check_ExtEEPROM_Format(0) || Check_ExtEEPROM_Format(2))
-    FORMAT_Memory(3);
+  // Ext bankstick auto-FORMAT disabled on boot (case 3 wipes mem_0/mem_2 after hostlink).
+  // Use CFG Shift+Bnk or USB hostlink import instead.
 
-  // recall base midi channel and thru lib functionnality
+  // recall base MIDI channel and thru library settings
   MIDI_Init();
 
   if (MIDITHRU_OFF_BOOT)
@@ -108,20 +107,18 @@ void Boot(void)
 
   /////////////////////// recall patch config ////////////////////////
   /*
-    Boot patch recall — keep this block in sync if Device_Init, PATCH_Init, or the
+    Boot patch recall — keep this block in sync if Device_Init, PATCH_RecallSlot, or the
     sequence below changes (see REGRESSION_CHECKLIST.md §8, “Boot recall documentation”).
 
     1) Read which synth type is on each MIDI port (Matrix-1000 vs Matrix-6) from EEPROM.
 
     2) For devices A through D:
        - Pick the UART and model for that port; Matrix-6 ports enter remote edit mode.
-       - Restore last bank/program numbers from internal EEPROM.
-       - Load that slot from the bankstick into controller RAM (EditBuffer + arp/seq).
-       - Do not push the patch to the synth on boot; use SND or the DAW when you want
-         the Matrix to match.
+       - Restore last bank/program numbers from internal EEPROM only (no bankstick read).
 
-    3) Switch to whichever device was selected last session (EEPROM_DEVICE) and repeat
-       the device/patch setup, then refresh ARP/SEQ state for that device.
+    3) Select last session device (EEPROM_DEVICE); read that slot from bankstick into
+       EditBuffer + arp/seq. Other ports load from bankstick on Device_Select only.
+       Do not push the patch to the synth on boot; use SND or the DAW when needed.
 
     4) Send all-notes-off on every Matrix port, align the patch browser with the loaded
        slot, then bring up the soft panel and front-panel LEDs.
@@ -133,22 +130,26 @@ void Boot(void)
 
   Matrix_Model_Init();
 
+  unsigned char bootDevice = EEPROM.read(EEPROM_DEVICE);
+  if (!Memo_DeviceIndexValid(bootDevice))
+    bootDevice = MATRIX_DEVICE_A;
+
   for (unsigned char d = MATRIX_DEVICE_A; d <= MATRIX_DEVICE_D; d++) {
     Device_Init(d);
-    PATCH_Init(d);
+    PATCH_RecallSlot(d);
+    if (d != bootDevice)
+      UI_Patch_InvalidateRamSlotSync(d);
   }
 
-  // Last device used before power-off:
-  device = EEPROM.read(EEPROM_DEVICE);
+  device = bootDevice;
 #if DEBUG_device
   Serial.print(F("Boot() / device = ")); Serial.println(device, DEC);
 #endif
 
   Device_Init(device);
-  PATCH_Init(device);
   Read_Patch_From_BS(device, uBank[device], uPatch[device]);
+  UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
   UI_Arp_ResetRuntime();
-  ArpParameters_Load(device);
   ARP_ResetChordStack();
   initChords();
   delay(200);
@@ -177,11 +178,13 @@ void Boot(void)
   // Match browse cursor to loaded patch (tBank/tPatch are otherwise 0 at cold boot → garbage "preview").
   UI_Patch_SyncScrollSlotsFromLoaded();
 
-  // load softpanel (default display)
+  LCD_Clear();
   SoftPanel_Init();
   UpdateDinStates();
 
-  // ready to start :)
+  UI_BootUiArmSettleTimer();
+  elapsedTime = ELAPSED_TEMP_MESSAGE_EXPIRED_MS;
+
   send_start = send_tick = true;
 
   Serial.println(F("End of Boot.")); Serial.println();

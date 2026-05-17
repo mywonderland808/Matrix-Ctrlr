@@ -835,54 +835,13 @@ void Recall_LastBankPatch_from_EEPROM(unsigned char device)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-// load on boot into Ctrlr RAM (no unsolicited Matrix SysEx dump)
+// Restore uBank/uPatch from internal EEPROM only (no bankstick I2C read).
 /////////////////////////////////////////////////////////////////////////////
-void PATCH_Init(unsigned char device)
+void PATCH_RecallSlot(unsigned char device)
 {
-
-#if DEBUG_eeprom
-  Serial.println(F("PATCH_Init() "));
-#endif
-  switch (device)
-  {
-    case MATRIX_DEVICE_A:
-      // send correct EditBuffer to Matrix A:
-      Recall_LastBankPatch_from_EEPROM(MATRIX_DEVICE_A); // recall last ubank upatch used in previous session
-      Read_Patch_From_BS(MATRIX_DEVICE_A, uBank[MATRIX_DEVICE_A], uPatch[MATRIX_DEVICE_A]); // read EditBuffer[device] coresponding
-      UI_Patch_MarkRamSyncedWithDisplayedSlot(MATRIX_DEVICE_A);
-      //CopyEditBufferOrigToEditBuffer(MATRIX_DEVICE_A);
-      /* No SendEditBuffer to Matrix UART: bootstrap loads Ctrlr RAM only; SND / Core PC paths sync hardware. */
-      break;
-
-    case MATRIX_DEVICE_B:
-      // Matrix in B:
-      Recall_LastBankPatch_from_EEPROM(MATRIX_DEVICE_B); // recall last ubank upatch used in previous session
-      Read_Patch_From_BS(MATRIX_DEVICE_B, uBank[MATRIX_DEVICE_B], uPatch[MATRIX_DEVICE_B]); // read EditBuffer[device] coresponding
-      UI_Patch_MarkRamSyncedWithDisplayedSlot(MATRIX_DEVICE_B);
-      //CopyEditBufferOrigToEditBuffer(MATRIX_DEVICE_B);
-      break;
-
-    case MATRIX_DEVICE_C:
-      // Matrix in C:
-      Recall_LastBankPatch_from_EEPROM(MATRIX_DEVICE_C); // recall last ubank upatch used in previous session
-      Read_Patch_From_BS(MATRIX_DEVICE_C, uBank[MATRIX_DEVICE_C], uPatch[MATRIX_DEVICE_C]); // read EditBuffer[device] coresponding
-      UI_Patch_MarkRamSyncedWithDisplayedSlot(MATRIX_DEVICE_C);
-      //CopyEditBufferOrigToEditBuffer(MATRIX_DEVICE_C);
-      break;
-
-    case MATRIX_DEVICE_D:
-      // Matrix in D:
-      Recall_LastBankPatch_from_EEPROM(MATRIX_DEVICE_D); // recall last ubank upatch used in previous session
-      Read_Patch_From_BS(MATRIX_DEVICE_D, uBank[MATRIX_DEVICE_D], uPatch[MATRIX_DEVICE_D]); // read EditBuffer[device] coresponding
-      UI_Patch_MarkRamSyncedWithDisplayedSlot(MATRIX_DEVICE_D);
-      //CopyEditBufferOrigToEditBuffer(MATRIX_DEVICE_D);
-      break;
-    default: break;
-  }
-
-  //app_flags.Display_DIN_Req = 1;
-
-
+  if (!Memo_DeviceIndexValid(device))
+    return;
+  Recall_LastBankPatch_from_EEPROM(device);
 }
 
 static const unsigned int FORMAT_REBOOT_MESSAGE_MS = 1800u;

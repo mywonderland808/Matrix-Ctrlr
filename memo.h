@@ -46,7 +46,7 @@ extern void Write_Bank_To_BS(unsigned char device, unsigned char bank, unsigned 
 extern void Store_LastBankPatch_to_EEPROM(unsigned char device, unsigned char bank, unsigned char patch);
 extern void Recall_LastBankPatch_from_EEPROM(unsigned char device);
 
-extern void PATCH_Init(unsigned char device);
+extern void PATCH_RecallSlot(unsigned char device);
 extern unsigned char ToneName_Load(unsigned char bank, unsigned char patch);
 
 /* Bankstick helpers (hostlink + FORMAT). */
