@@ -54,6 +54,7 @@ extern void Matrix_Model_Init(void);
 extern void Device_Select(unsigned char pin);
 extern void Show_Selected_Device(unsigned char device);
 extern void Device_Init(unsigned char device);
+extern void Device_ApplyPortContext(unsigned char matrix_device);
 extern void Router(unsigned char evnt0, unsigned char evnt1, unsigned char evnt2);
 extern void Router_Arp(unsigned char evnt0, unsigned char evnt1, unsigned char evnt2);
 

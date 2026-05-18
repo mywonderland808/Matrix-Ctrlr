@@ -21,25 +21,49 @@ unsigned char device; // matrix hardware var : define Matrix1000 connected to i2
 unsigned char router_device;	// define IIC port
 unsigned char device_arp;
 
+/* Global device + UART + matrix_model for one port (no bankstick save / LED). */
+void Device_ApplyPortContext(unsigned char matrix_device)
+{
+  device = matrix_device;
+  switch (matrix_device)
+  {
+    case MATRIX_DEVICE_A:
+      INTERFACE_SERIAL = INTERFACE_SERIAL1;
+      matrix_model = matrix_model_A;
+      break;
+
+    case MATRIX_DEVICE_B:
+      INTERFACE_SERIAL = INTERFACE_SERIAL2;
+      matrix_model = matrix_model_B;
+      break;
+
+#if SOFTSERIAL_ENABLED
+    case MATRIX_DEVICE_C:
+      INTERFACE_SERIAL = INTERFACE_SERIAL4;
+      matrix_model = matrix_model_C;
+      break;
+
+    case MATRIX_DEVICE_D:
+      INTERFACE_SERIAL = INTERFACE_SERIAL5;
+      matrix_model = matrix_model_D;
+      break;
+#endif
+
+    default:
+      break;
+  }
+}
+
 //////////////////////////////////////////////////////////////////////////////
 // initiate devices on boot (last device used days before)
 //////////////////////////////////////////////////////////////////////////////
-void Device_Init(unsigned char device)
+void Device_Init(unsigned char deviceIndex)
 {
-  // set interface
-  switch (device) {
-    case MATRIX_DEVICE_A: INTERFACE_SERIAL = INTERFACE_SERIAL1; matrix_model = matrix_model_A; break;
-    case MATRIX_DEVICE_B: INTERFACE_SERIAL = INTERFACE_SERIAL2; matrix_model = matrix_model_B; break;
-#if SOFTSERIAL_ENABLED
-    case MATRIX_DEVICE_C: INTERFACE_SERIAL = INTERFACE_SERIAL4; matrix_model = matrix_model_C; break;
-    case MATRIX_DEVICE_D: INTERFACE_SERIAL = INTERFACE_SERIAL5; matrix_model = matrix_model_D; break;
-#endif
-    default: break;
-  }
-  
+  Device_ApplyPortContext(deviceIndex);
+
   if (matrix_model == MATRIX_6)
     MIDI_EnterRemoteEditMode(INTERFACE_SERIAL);
-    
+
   Show_Selected_Device(device);
 
 #if DEBUG_device
@@ -82,32 +106,26 @@ void Device_Select(unsigned char pin)  // unsigned char Device_Select(unsigned c
 
   RefreshSoftPanel = true;
 
-  // Device index + per-port SysEx routing model (M1000 vs M6).
   switch (pin)
   {
-    case DIN_MATRIX_A: //
-      device = MATRIX_DEVICE_A;
-      matrix_model = matrix_model_A;
+    case DIN_MATRIX_A:
+      Device_ApplyPortContext(MATRIX_DEVICE_A);
       break;
 
-    case DIN_MATRIX_B: //
-      device = MATRIX_DEVICE_B;
-      matrix_model = matrix_model_B;
+    case DIN_MATRIX_B:
+      Device_ApplyPortContext(MATRIX_DEVICE_B);
       break;
 
-    case DIN_MATRIX_C: //
-      device = MATRIX_DEVICE_C;
-      matrix_model = matrix_model_C;
+    case DIN_MATRIX_C:
+      Device_ApplyPortContext(MATRIX_DEVICE_C);
       break;
 
-    case DIN_MATRIX_D: //
-      device = MATRIX_DEVICE_D;
-      matrix_model = matrix_model_D;
+    case DIN_MATRIX_D:
+      Device_ApplyPortContext(MATRIX_DEVICE_D);
       break;
 
     default:
       break;
-
   }
 
 #if DEBUG_device

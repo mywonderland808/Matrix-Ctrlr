@@ -954,9 +954,7 @@ void HandleProgramChange(byte channel, byte program)
   if ((channel >= MIDI_CHANNEL) && (channel <= MIDI_CHANNEL + 3) && (program < 100))
   {
     unsigned char deviceIndex = channel - MIDI_CHANNEL;
-    /* TODO: refresh matrix_model and INTERFACE_SERIAL from matrix_model_A..D for deviceIndex
-       (PC today updates device/uPatch only; M6 remote-edit and SysEx routing may be wrong). */
-    device = MATRIX_DEVICE_A + deviceIndex;
+    Device_ApplyPortContext(MATRIX_DEVICE_A + deviceIndex);
     uPatch[device] = program;
     UI_Patch_CancelBrowsePreview();
     Show_Selected_Device(device);
