@@ -156,7 +156,8 @@ void DIN_NotifyChange(void)
       Serial.print(F("din : ")); Serial.print(din_pin); Serial.print(F(" "));
       Serial.println(din_pin_value ? F("*") : F("."));
 #endif
-      DIN_TestModeShowButtonLcd(din_pin, din_pin_value);
+      if (testModeInteractive)
+        DIN_TestModeShowButtonLcd(din_pin, din_pin_value);
       DIN_TestModeSetButtonLed(din_pin, din_pin_value);
     }
     else
@@ -318,6 +319,7 @@ void DIN_NotifyChange(void)
 void TestMode(void)
 {
   inTest = true;
+  testModeInteractive = false;
   booting = 1;
   bootUiReadyMs = BOOT_UI_READY_INACTIVE;
 
@@ -325,12 +327,41 @@ void TestMode(void)
 
   Serial.println(F("TestMode()"));
 
+  /* TestMode runs before Boot loads filter_ratio; EMA blend 0 freezes all pot reads. */
+  ADC_LoadFilterRatioFromEeprom();
+
   LCD_Clear();
+  /* Row 0: exit hint (fixed). Row 1: start prompt, then live feedback. */
+  lcd.print(F("1. KEY1 ->TESTMODE  "));
+  lcd.setCursor(0, 1);
+  lcd.print(F("2. KEY2+3+4 ->REBOOT"));
+
+  while (DIN_TestModeKeysHeld())
+  {
+    ReadDigital();
+    ReadAnalog();
+  }
+
+  while (!button_state[DIN_KEY1])
+  {
+    ReadDigital();
+    ReadAnalog();
+  }
+
+  while (button_state[DIN_KEY1])
+  {
+    ReadDigital();
+    ReadAnalog();
+  }
+
+  ADC_PrimePotScan();
+  ADC_SyncPotBaselines();
+
+  testModeInteractive = true;
+  lcd.setCursor(0, 0);
   lcd.print(F(" --- TEST MODE ---  "));
   lcd.setCursor(0, 1);
-  lcd.print(F("KEY2+3+4 = reboot   "));
-
-  delay(255);
+  lcd.print(F("                    "));
 
   for (;;)
   {
@@ -343,6 +374,7 @@ void TestMode(void)
     if (DIN_TestModeExitKeysHeld())
     {
       inTest = false;
+      testModeInteractive = false;
       software_Reboot();
     }
   }

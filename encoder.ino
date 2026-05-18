@@ -85,7 +85,7 @@ void encoder() // Woohoo!!!! it works :)
     }
 
     if (incrementer != 0) { // we only send +1 or 1 value, null is useless
-      if (inTest)
+      if (inTest && testModeInteractive)
       {
         /* Panel label: CW = +. incrementer sign follows encoder_inverted (EEPROM), not shaft direction. */
         const bool turnedClockwise =
@@ -132,7 +132,7 @@ void Encoder_Clic() // OK it works 15/12/2016
   {
     if (encoderClic) // do something when we push only
     {
-      if (inTest)
+      if (inTest && testModeInteractive)
         Encoder_TestModeShowRow1(F("ENC *               "));
       else
         SoftPanel_Handler(SOFT_EDIT_ENC_CLIC, 0);

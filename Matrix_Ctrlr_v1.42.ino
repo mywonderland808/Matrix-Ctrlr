@@ -160,6 +160,7 @@ byte dout_pin_value;
 byte Shift;
 byte Alt;
 bool inTest;
+bool testModeInteractive;
 bool RefreshSoftPanel = 0;
 bool encoder_inverted = true;
 bool mThru_XCc = false; // used for sysex/CC translator, translate if true, don't translate if false, stored in internal eeprom and recalled in boot()
