@@ -50,11 +50,7 @@ void Boot(void)
   lcd.print(F("recall system config"));
 
   // stabilise analog inputs, but first check for a working JTR value
-  filter_ratio = EEPROM.read(EEPROM_FILTER_RATIO);
-  if (filter_ratio == 0 || filter_ratio > 9) {
-    filter_ratio = 1;
-    EEPROM.update(EEPROM_FILTER_RATIO, filter_ratio);
-  }
+  ADC_LoadFilterRatioFromEeprom();
 
   // recall interface behaviour:
   encoder_inverted = EEPROM.read(EEPROM_ENCODER_INVERTED);  // read encoder config

@@ -456,6 +456,11 @@ extern unsigned long bootUiReadyMs;
 
 extern bool booting;
 extern bool inTest; /* F1+F2 boot hardware test; keeps booting=1 for DIN/ADC test routing */
+extern bool testModeInteractive; /* true after user presses KEY1 to leave the start banner */
+
+void ADC_LoadFilterRatioFromEeprom(void);
+void ADC_PrimePotScan(void);
+void ADC_SyncPotBaselines(void);
 
 #define ELAPSED_TEMP_MESSAGE_RESET_CEILING_MS 30000UL
 #define ELAPSED_TEMP_MESSAGE_EXPIRED_MS 300001UL

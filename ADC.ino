@@ -2,6 +2,7 @@
 #include "pots.h"
 #include "define.h"
 #include "hostlink.h"
+#include <EEPROM.h>
 
 ///////////////////////////////////////////////////////////
 // Globales variables
@@ -26,6 +27,34 @@ static void AIN_TestModeShowPot(unsigned char potIndex, unsigned char mappedValu
   lcd.print(F(" "));
   lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(PotDescription[potIndex]))));
   LCD_PrintBCD3(mappedValue);
+}
+
+void ADC_LoadFilterRatioFromEeprom(void)
+{
+  filter_ratio = EEPROM.read(EEPROM_FILTER_RATIO);
+  if (filter_ratio == 0 || filter_ratio > 9)
+  {
+    filter_ratio = 1;
+    EEPROM.update(EEPROM_FILTER_RATIO, filter_ratio);
+  }
+}
+
+void ADC_SyncPotBaselines(void)
+{
+  for (int potIndex = 0; potIndex < NBR_POT; potIndex++)
+  {
+    if (Analog_Debug[potIndex] == LOW)
+    {
+      Previous_Analog[potIndex] = Analog[potIndex];
+      Previous_Analog_Mapped[potIndex] = (unsigned char)(Analog[potIndex] >> 3);
+    }
+  }
+}
+
+void ADC_PrimePotScan(void)
+{
+  for (unsigned char pass = 0; pass < 8; pass++)
+    ReadAnalog();
 }
 
 ///////////////////////////////////////////////////////////
@@ -74,6 +103,17 @@ void AIN_NotifyChange()
 
         if (inTest)
         {
+          if (!testModeInteractive)
+          {
+            Previous_Analog[i] = Analog[i];
+            Previous_Analog_Mapped[i] = Analog_Mapped[i];
+            continue;
+          }
+          if (Analog_Mapped[i] == Previous_Analog_Mapped[i])
+          {
+            Previous_Analog[i] = Analog[i];
+            continue;
+          }
 #if DEBUG_adc
           Serial.print(F("ain_pin : ")); Serial.print(i);
           Serial.print(F(" / ain_pin_value : ")); Serial.println(Analog_Mapped[i]);
