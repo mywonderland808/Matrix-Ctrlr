@@ -91,14 +91,11 @@ unsigned char SoftPanel_EncoderArmPinAllowed(unsigned char din_pin)
     case Cfg:
       if (SoftPanel.Page == SOFT_PAGE3)
         return (unsigned char)(din_pin == DIN_OSCILLATORS);
-      if (SoftPanel.Page == SOFT_PAGE11)
-        return (unsigned char)(din_pin != DIN_MATRIX);
-      if (SoftPanel.Page == SOFT_PAGE12)
+      if (SoftPanel.Page == SOFT_PAGE11 || SoftPanel.Page == SOFT_PAGE12
+          || SoftPanel.Page == SOFT_PAGE13 || SoftPanel.Page == SOFT_PAGE14)
         return (unsigned char)(din_pin != DIN_MATRIX);
       if (SoftPanel.Page == SOFT_PAGE2)
         return (unsigned char)(din_pin == DIN_OSCILLATORS);
-      if (SoftPanel.Page == SOFT_PAGE21)
-        return (unsigned char)(din_pin == DIN_OSCILLATORS || din_pin == DIN_FILTER || din_pin == DIN_ENVELOPES || din_pin == DIN_KEYBOARD);
       if (SoftPanel.Page == SOFT_PAGE22)
         return 1;
       if (SoftPanel.Page == SOFT_PAGE4)

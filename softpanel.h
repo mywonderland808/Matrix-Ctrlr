@@ -10,7 +10,8 @@
 
 #define SOFT_PAGE11 11
 #define SOFT_PAGE12 12
-#define SOFT_PAGE21 21
+#define SOFT_PAGE13 13
+#define SOFT_PAGE14 14
 #define SOFT_PAGE22 22
 #define SOFT_PAGE23 23
 #define SOFT_PAGE24 24

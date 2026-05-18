@@ -426,10 +426,13 @@ static unsigned char cfg_plain_page_advances(void)
   switch (SoftPanel.Page)
   {
     case SOFT_PAGE1:    /* hub -> advanced / hidden index */
-    case SOFT_PAGE11:   /* VIB -> page 12 */
-    case SOFT_PAGE2:    /* MID routing hub -> CLK / split */
-    case SOFT_PAGE24:   /* CLK / split -> pedal & lever CC# */
-    case SOFT_PAGE21:   /* global CC# -> keyboard zones */
+    case SOFT_PAGE11:   /* MST vibrato 1 -> 2 */
+    case SOFT_PAGE12:   /* MST vibrato 2 -> MIDI row */
+    case SOFT_PAGE13:   /* MST MIDI -> pedals */
+    case SOFT_PAGE2:    /* GLB hub -> CLK / zones */
+    case SOFT_PAGE24:   /* CLK -> keyboard zones */
+    case SOFT_PAGE22:   /* zones -> MISC (AdF/Enc) */
+    case SOFT_PAGE3:    /* MISC -> CONFIGURE hub */
     case SOFT_PAGE51:   /* FORMAT -> return to hub secrets */
       return 1;
     default:
@@ -442,10 +445,12 @@ static unsigned char cfg_shift_page_can_go_back(void)
 {
   switch (SoftPanel.Page)
   {
-    case SOFT_PAGE12:   /* -> VIB p1 */
-    case SOFT_PAGE24:   /* back to MID CH/LOC/… hub */
-    case SOFT_PAGE21:   /* back to CLK / split */
-    case SOFT_PAGE22:   /* back to CC# page */
+    case SOFT_PAGE12:   /* -> MST vibrato 1 */
+    case SOFT_PAGE13:   /* -> MST vibrato 2 */
+    case SOFT_PAGE14:   /* -> MST Ch/Om/Ctl/Pch */
+    case SOFT_PAGE24:   /* back to GLB CH/LOC/… hub */
+    case SOFT_PAGE22:   /* back to CLK / split */
+    case SOFT_PAGE3:    /* back to keyboard zones */
     case SOFT_PAGE50:   /* system / format entry; KEY1 -> SOFT_PAGE51 */
       return 1;
     default:
