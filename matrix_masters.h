@@ -17,7 +17,7 @@
 
 #define MATRIX_MASTERS_CAPTURE_TIMEOUT_MS 3000u
 
-/* Byte indices in matrixMastersRam[] (M1000 master map; CFG UI until MST pages land). */
+/* Byte indices in matrixMastersRam[] (M1000 master map; CFG MST pages 11–14 in ui_cfg.ino). */
 #define MATRIX_MASTER_IDX_VIB_SPEED         1
 #define MATRIX_MASTER_IDX_VIB_SPEED_MOD_SRC 2
 #define MATRIX_MASTER_IDX_VIB_SPEED_MOD_AMT 3
@@ -26,7 +26,9 @@
 #define MATRIX_MASTER_IDX_VIB_AMP_MOD_SRC   6
 #define MATRIX_MASTER_IDX_VIB_AMP_MOD_AMT   7
 #define MATRIX_MASTER_IDX_MIDI_CHANNEL      11
+#define MATRIX_MASTER_IDX_MIDI_OMNI         12
 #define MATRIX_MASTER_IDX_MIDI_CONTROLLERS  13
+#define MATRIX_MASTER_IDX_MIDI_PATCH_CHG    14
 #define MATRIX_MASTER_IDX_PEDAL1_CC         17
 #define MATRIX_MASTER_IDX_PEDAL2_CC         18
 #define MATRIX_MASTER_IDX_LEVER2_CC         19
@@ -49,7 +51,18 @@ bool MatrixMasters_IsValid(void);
 bool MatrixMasters_CanAccessMenu(void);
 
 void MatrixMasters_ImportFromPackedSysex(const byte *packedSysex);
+void MatrixMasters_OnImported(void);
 void MatrixMasters_SendToInterface(unsigned char interface);
 void MatrixMasters_SendFactoryDefaultsToInterface(unsigned char interface);
+
+bool MatrixMasters_TryEnterFromCfgHub(void);
+void MatrixMasters_RequestCaptureOnPortA(void);
+void MatrixMasters_HandleDawRequest(void);
+void MatrixMasters_PollCapture(void);
+/* Persist RAM and push SysEx to port A; optional row-1 status (encoder edits stay quiet). */
+void MatrixMasters_CommitEdits(bool showPortAStatus);
+void MatrixMasters_SendToPortA(void);
+void MatrixMasters_SyncToAllMatrix1000Ports(void);
+void MatrixMasters_ApplyTemplateToPortA(void);
 
 #endif

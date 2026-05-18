@@ -3,11 +3,14 @@
 #include <EEPROM.h>
 #include "lcd.h"
 #include "device.h"
+#include "Midi.h"
 
 unsigned char matrixMastersRam[MATRIX_MASTERS_SIZE];
 bool matrixMastersValid;
 bool matrixMastersCapturePending;
 bool matrixMastersDawProxyPending;
+
+static unsigned long matrixMastersCaptureStartedMs;
 
 // factory DefaultMasterParameters [ ] captured from Matrix 1000 using serial debug :
 // 0,40,0,0,0,0,1,63,0,0,63,0,1,1,1,1,0,4,64,1,2,0,0,27,0,0,0,1,5,0,0,1,0,0,0,0,255,255,...
@@ -86,14 +89,18 @@ static unsigned char MatrixMasters_ReadByte(const unsigned char *source, bool fr
   return source[index];
 }
 
-static void MatrixMasters_SendSysex(const unsigned char *source, bool fromProgmem, unsigned char interface)
+static void MatrixMasters_SendSysex(const unsigned char *source, bool fromProgmem, unsigned char interface,
+                                    bool showStatusMessage)
 {
   unsigned char checksum = 0;
   byte sysex[MATRIX_MASTERS_SYSEX_SIZE];
 
-  lcd.setCursor(0, 1);
-  lcd.print(F("Dumping Master ...  "));
-  elapsedTime = 0;
+  if (showStatusMessage)
+  {
+    lcd.setCursor(0, 1);
+    lcd.print(F("Dumping Master ...  "));
+    elapsedTime = 0;
+  }
 
   sysex[0] = 0xf0;
   sysex[1] = MATRIX_MASTERS_SYSEX_MFG;
@@ -206,10 +213,127 @@ void MatrixMasters_SendToInterface(unsigned char interface)
   Serial.print(F("interface = "));
   Serial.println(interface, HEX);
 #endif
-  MatrixMasters_SendSysex(matrixMastersRam, false, interface);
+  MatrixMasters_SendSysex(matrixMastersRam, false, interface, true);
 }
 
 void MatrixMasters_SendFactoryDefaultsToInterface(unsigned char interface)
 {
-  MatrixMasters_SendSysex(defaultMatrixMasters, true, interface);
+  MatrixMasters_SendSysex(defaultMatrixMasters, true, interface, true);
+}
+
+void MatrixMasters_OnImported(void)
+{
+  matrixMastersCapturePending = false;
+
+  if (matrixMastersDawProxyPending)
+  {
+    matrixMastersDawProxyPending = false;
+    MatrixMasters_SendToInterface(INTERFACE_SERIAL3);
+  }
+}
+
+bool MatrixMasters_TryEnterFromCfgHub(void)
+{
+  if (!MatrixMasters_CanAccessMenu())
+  {
+    lcd.setCursor(0, 1);
+    lcd.print(F("No M1000 on port A "));
+    elapsedTime = 0;
+    return false;
+  }
+
+  if (!matrixMastersValid)
+    MatrixMasters_RequestCaptureOnPortA();
+
+  return true;
+}
+
+void MatrixMasters_RequestCaptureOnPortA(void)
+{
+  if (!MatrixMasters_CanAccessMenu())
+    return;
+
+  matrixMastersCapturePending = true;
+  matrixMastersCaptureStartedMs = millis();
+  lcd.setCursor(0, 1);
+  lcd.print(F("Reading masters...  "));
+  elapsedTime = 0;
+  MIDI_RequestMastersParameters(INTERFACE_SERIAL1);
+}
+
+void MatrixMasters_HandleDawRequest(void)
+{
+  if (!MatrixMasters_CanAccessMenu())
+    return;
+
+  matrixMastersDawProxyPending = true;
+  MatrixMasters_RequestCaptureOnPortA();
+}
+
+void MatrixMasters_PollCapture(void)
+{
+  if (!matrixMastersCapturePending)
+    return;
+
+  if (matrixMastersValid)
+  {
+    matrixMastersCapturePending = false;
+    return;
+  }
+
+  if ((millis() - matrixMastersCaptureStartedMs) > MATRIX_MASTERS_CAPTURE_TIMEOUT_MS)
+  {
+    matrixMastersCapturePending = false;
+    matrixMastersDawProxyPending = false;
+    lcd.setCursor(0, 1);
+    lcd.print(F("No Masters received"));
+    elapsedTime = 0;
+  }
+}
+
+void MatrixMasters_CommitEdits(bool showPortAStatus)
+{
+  MatrixMasters_StoreToEeprom();
+  MatrixMasters_SendSysex(matrixMastersRam, false, INTERFACE_SERIAL1, false);
+  if (showPortAStatus)
+  {
+    lcd.setCursor(0, 1);
+    lcd.print(F("Masters -> port A   "));
+    elapsedTime = 0;
+  }
+}
+
+void MatrixMasters_SendToPortA(void)
+{
+  MatrixMasters_SendToInterface(INTERFACE_SERIAL1);
+}
+
+static void MatrixMasters_SendToMatrixDevice(unsigned char matrixDevice, bool showStatusMessage)
+{
+  if (!Device_MatrixIs6(matrixDevice))
+    MatrixMasters_SendSysex(matrixMastersRam, false, Device_MatrixUart(matrixDevice), showStatusMessage);
+}
+
+void MatrixMasters_SyncToAllMatrix1000Ports(void)
+{
+  MatrixMasters_SendToMatrixDevice(MATRIX_DEVICE_A, true);
+  MatrixMasters_SendToMatrixDevice(MATRIX_DEVICE_B, false);
+#if SOFTSERIAL_ENABLED
+  MatrixMasters_SendToMatrixDevice(MATRIX_DEVICE_C, false);
+  MatrixMasters_SendToMatrixDevice(MATRIX_DEVICE_D, false);
+#endif
+  lcd.setCursor(0, 1);
+  lcd.print(F("Masters -> all 1K  "));
+  elapsedTime = 0;
+}
+
+void MatrixMasters_ApplyTemplateToPortA(void)
+{
+  MatrixMasters_InitFromDefaults();
+  MatrixMasters_StoreToEeprom();
+  matrixMastersValid = false;
+  MatrixMasters_SendSysex(defaultMatrixMasters, true, INTERFACE_SERIAL1, false);
+  lcd.setCursor(0, 1);
+  lcd.print(F("Masters -> port A   "));
+  elapsedTime = 0;
 }
