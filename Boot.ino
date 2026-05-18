@@ -37,9 +37,8 @@ void Boot(void)
   lcd.print(F("--- Boot  System ---"));
 
   /////////////////////// check formatting ////////////////////////
-
-  // check internal eeprom formated previously
-  if ( Check_IntEEPROM_Format())
+  /* Virgin int EEPROM only; configured units are not auto-wiped (IntEepromNeedsFactoryInit). */
+  if (IntEepromNeedsFactoryInit())
     FORMAT_Memory(4);
 
   MatrixMasters_BootInit();

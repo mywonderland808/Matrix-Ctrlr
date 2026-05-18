@@ -1037,21 +1037,57 @@ void FORMAT_Memory(unsigned char memory)
 }
 
 //////////////////////////////////////////////////////////////////
-// Check internal eeproms has been formatted
+// Check internal eeproms has been formatted (legacy tail sentinel)
 ///////////////////////////////////////////////////////////////////
 unsigned char Check_IntEEPROM_Format(void)
 {
-  // 'magic numbers' are equal to zero if formatted previously : 4 last internal eeprom bytes are supposed to be null
-  if ((EEPROM.read(EEPROM.length() - 1 ) != 0) && (EEPROM.read(EEPROM.length() - 2) != 0) && (EEPROM.read(EEPROM.length() - 3) != 0))
+  if ((EEPROM.read(EEPROM.length() - 1) != 0)
+      && (EEPROM.read(EEPROM.length() - 2) != 0)
+      && (EEPROM.read(EEPROM.length() - 3) != 0))
   {
+#if DEBUG_inteeprom
     Serial.println(F("Check_IntEEPROM_Format()/ missmatch !"));
+#endif
     return 1;
   }
-  else
-  {
-    Serial.println(F("Check_IntEEPROM_Format()/ match !"));
+#if DEBUG_inteeprom
+  Serial.println(F("Check_IntEEPROM_Format()/ match !"));
+#endif
+  return 0;
+}
+
+static unsigned char intEepromLegacyTailIsZero(void)
+{
+  return (EEPROM.read(EEPROM.length() - 1) == 0
+          && EEPROM.read(EEPROM.length() - 2) == 0
+          && EEPROM.read(EEPROM.length() - 3) == 0);
+}
+
+/* Boot auto-Glob only when EEPROM is clearly virgin; ambiguous content is left alone. */
+unsigned char IntEepromNeedsFactoryInit(void)
+{
+  unsigned char coreMirrorMarker = EEPROM.read(EEPROM_CORE_MIRROR_MARKER);
+  unsigned char midiChannel = EEPROM.read(EEPROM_MIDI_CHANNEL);
+
+  if (coreMirrorMarker == CORE_MIRROR_EEPROM_MARKER)
     return 0;
-  }
+
+  if (midiChannel >= 1 && midiChannel <= 16)
+    return 0;
+
+  if (intEepromLegacyTailIsZero())
+    return 0;
+
+  /* Erased AVR EEPROM (0xFF) or legacy FORMAT_Memory tail + zero markers. */
+  if (coreMirrorMarker == 0xFF && midiChannel == 0xFF)
+    return 1;
+
+  if (Check_IntEEPROM_Format()
+      && coreMirrorMarker == 0x00
+      && midiChannel == 0x00)
+    return 1;
+
+  return 0;
 }
 
 //////////////////////////////////////////////////////////////////

@@ -57,6 +57,10 @@ void PATCH_UpdatePatchNameBytes(unsigned char bank, unsigned char patch, const u
 
 /* FORMAT Fac (optional): ROM catalog names on banks 2-9; tones unchanged. */
 void FactoryPresetNames_WriteToBankstick(void);
+
+/* True only for erased / never-initialized int EEPROM (safe for boot FORMAT_Memory(4)). */
+unsigned char IntEepromNeedsFactoryInit(void);
+unsigned char Check_IntEEPROM_Format(void);
 //extern void Clear_BS(unsigned char bankstick);
 
 
