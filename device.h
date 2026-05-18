@@ -2,6 +2,8 @@
 #define device_h
 
 // declare the Oberheim matrix hardware :
+/* Port A (MATRIX_DEVICE_A / Serial1): M1000 masters capture, MST CFG edits, DUMP Mst template/sync.
+   B/C/D are patch UARTs only for masters; fan-out uses DUMP Mst or per-port CFG DEV model. */
 #define MATRIX_DEVICE_A 0 //0x0a // matrix connected to Serial1 
 #define MATRIX_DEVICE_B 1 //0x0b // matrix connected to Serial2
 #define MATRIX_DEVICE_C 2 //0x0c // matrix connected to Serial4
