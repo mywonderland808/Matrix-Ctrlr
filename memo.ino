@@ -906,6 +906,7 @@ void FORMAT_Memory(unsigned char memory)
 #if DEBUG_inteeprom
       Serial.println(F("FORMAT_Memory(2) / intEEPROM cleared"));
 #endif
+      MatrixMasters_Invalidate();
       FORMAT_finish_with_reboot(F("Int EEPROM erased   "), F("Rebooting           "));
       break;
 
@@ -1007,6 +1008,9 @@ void FORMAT_Memory(unsigned char memory)
 #if DEBUG_inteeprom
       Serial.println(F("FORMAT_Memory(4) / defaultMatrixMasters[] finished"));
 #endif
+
+      MatrixMasters_LoadFromEeprom();
+      MatrixMasters_Invalidate();
 
       // 3rd : the rest 'til the end
       LCD_PrintRow(1, F("Clear EEPROM tail   "));

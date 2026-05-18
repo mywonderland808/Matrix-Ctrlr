@@ -1300,9 +1300,8 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
         // MIDI_RequestMastersParameters
         if (sysex[3] == 0x04 && sysex[4] == 0x03)
         {
-          /* DAW master request: echoes RAM snapshot on Core OUT.
-             Phase 2: gate M6 on port A, MIDI_RequestMastersParameters on A, proxy 351. */
-          MatrixMasters_SendToInterface(INTERFACE_SERIAL3);
+          if (router_sysex_rx_src == ROUTER_SYSEX_SRC_CORE_IN)
+            MatrixMasters_HandleDawRequest();
         }
 
         // MIDI_RequestEditBuffer
@@ -1331,6 +1330,8 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           Router_SetActivityLed(DOUT_CFG, 1);
           //SR.Led_Pin_Write(DOUT_MATRIXMOD, 1);
           MatrixMasters_ImportFromPackedSysex(sysex);
+          if (matrixMastersCapturePending || matrixMastersDawProxyPending)
+            MatrixMasters_OnImported();
 
 #if DEBUG_sysexhandler
           Serial.println(F("Master Parameters[ ] = { "));

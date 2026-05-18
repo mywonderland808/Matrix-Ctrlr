@@ -78,6 +78,7 @@
 #include "ui_patch.h"
 #include "memo.h"
 #include "define.h"
+#include "matrix_masters.h"
 #include "din.h"
 //#include "math.h"
 #include "softpanel.h"
@@ -431,6 +432,7 @@ void loop()
 #endif
 
   poll_midi_and_internal_clock(); // first pass before ADC/DIN/encoder
+  MatrixMasters_PollCapture();
   HostLink_Service();
 
   /*
@@ -486,6 +488,7 @@ void loop()
 
   /* Second pass: drain MIDI queued during UI/ADC work; run uClock tick deferred from ISR. */
   poll_midi_and_internal_clock();
+  MatrixMasters_PollCapture();
   HostLink_Service();
 
   InitFlag = 0;

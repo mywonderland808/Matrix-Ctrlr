@@ -87,14 +87,7 @@ void Boot(void)
     MIDI1.turnThruOff(); // disable MIDI Thru on Matrix A
   }
   delay(300);
-  /* Phase 2: drop boot master SysEx fan-out; capture on demand from port A. */
-  MatrixMasters_SendToInterface(INTERFACE_SERIAL3);
-
-  // M1000 masters to Matrix UARTs (RAM snapshot; no EEPROM re-read on send)
-  MatrixMasters_SendToInterface(INTERFACE_SERIAL1);
-  MatrixMasters_SendToInterface(INTERFACE_SERIAL2);
-  MatrixMasters_SendToInterface(INTERFACE_SERIAL4);
-  MatrixMasters_SendToInterface(INTERFACE_SERIAL5);
+  /* M1000 masters: EEPROM @500 loaded in MatrixMasters_BootInit(); no SysEx OUT at boot. */
 
   // finally turn off LEDs
   for (unsigned char i = 0; i < NBR_LED; ++i)
