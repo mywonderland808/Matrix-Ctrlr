@@ -100,6 +100,95 @@ static void UI_Patch_SendSelectedToMatrix(unsigned char selected_bank, unsigned 
   MIDI_SendPatchProgram(INTERFACE_SERIAL, selected_patch);
 }
 
+/* Row 0 only: bank/patch + name; row 1 untouched (temp messages stay visible). */
+static void UI_Patch_RedrawPage1Row0(void)
+{
+  unsigned char nameIndex;
+
+  if (SoftPanel.Mode != Patch || SoftPanel.Page != SOFT_PAGE1)
+    return;
+
+  lcd.setCursor(0, 0);
+  lcd.print(F("PATCH  "));
+  switch (device) {
+    case MATRIX_DEVICE_A:
+      lcd.print(F("A"));
+      break;
+    case MATRIX_DEVICE_B:
+      lcd.print(F("B"));
+      break;
+#if SOFTSERIAL_ENABLED
+    case MATRIX_DEVICE_C:
+      lcd.print(F("C"));
+      break;
+    case MATRIX_DEVICE_D:
+      lcd.print(F("D"));
+      break;
+#endif
+    default:
+      break;
+  }
+
+  {
+    unsigned char name_bank;
+    unsigned char name_patch;
+    bool show_rom_catalog_name;
+    /* Preview only while browsing a different slot than loaded; not on boot (t was never synced). */
+    bool patch_show_browse_preview = UI_Patch_ScrollPreviewActive();
+
+    if (patch_show_browse_preview) {
+      name_bank = tBank;
+      name_patch = tPatch;
+      LCD_PrintBCD1(tBank);
+      LCD_PrintBCD2(tPatch);
+      if (tPatch < 10)
+      {
+        lcd.setCursor(9, 0);
+        LCD_PrintCString(F("0"));
+      }
+    }
+    else {
+      name_bank = uBank[device];
+      name_patch = uPatch[device];
+      LCD_PrintBCD1(uBank[device]);
+      LCD_PrintBCD2(uPatch[device]);
+      if (uPatch[device] < 10)
+      {
+        lcd.setCursor(9, 0);
+        LCD_PrintCString(F("0"));
+      }
+      tBank = uBank[device];
+      tPatch = uPatch[device];
+    }
+
+    show_rom_catalog_name =
+        (matrix_model != MATRIX_6) && Matrix_IsRomBank(name_bank) && (Alt != 0);
+
+    lcd.setCursor(11, 0);
+    LCD_PrintCString(F(" "));
+    if (show_rom_catalog_name
+        || patch_show_browse_preview
+        || !UI_Patch_RamSyncedWithDisplayedSlot()) {
+      if (ui_patch_name_disp_bank != name_bank
+          || ui_patch_name_disp_patch != name_patch) {
+        ToneName_LoadForDisplay(name_bank, name_patch);
+        ui_patch_name_disp_bank = name_bank;
+        ui_patch_name_disp_patch = name_patch;
+      }
+      for (nameIndex = 0; nameIndex < 8; nameIndex++)
+        LCD_PrintChar(ToneName[nameIndex]);
+    }
+    else {
+      for (nameIndex = 0; nameIndex < 8; nameIndex++) {
+        unsigned char patch_char = EditBuffer[device][nameIndex];
+        if (patch_char < 0x20) /* Matrix 1000 patch name encoding */
+          patch_char += 0x40;
+        LCD_PrintChar(patch_char);
+      }
+    }
+  }
+}
+
 /////////////////////////////////////////////////////////////////////////////
 //  Display patch pages, page 1 for bank and program changes,
 //  page 2 for MIDI channel setup, edit buffer init and patch compare//
@@ -124,8 +213,6 @@ void UI_Display_Patch (void)
       GET Init Org Edt SAV
     */
     case SOFT_PAGE1:
-      unsigned char j;
-
       DOUT_PinSet1(DIN_ConfigMap[DIN_PATCH].dout_pin);		// on
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin); 		// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin); // off
@@ -135,88 +222,8 @@ void UI_Display_Patch (void)
       DOUT_PinSet0(DIN_ConfigMap[DIN_MATRIX].dout_pin); 		// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_CFG].dout_pin);     // off
 
-      //1st line
-      lcd.setCursor(0, 0);
-      lcd.print(F("PATCH  "));
-      switch (device) {
-        case MATRIX_DEVICE_A:
-          lcd.print(F("A"));
-          break;
-        case MATRIX_DEVICE_B:
-          lcd.print(F("B"));
-          break;
-#if SOFTSERIAL_ENABLED
-        case MATRIX_DEVICE_C:
-          lcd.print(F("C"));
-          break;
-        case MATRIX_DEVICE_D:
-          lcd.print(F("D"));
-          break;
-#endif
-        default:
-          break;
-      }
-      {
-        unsigned char name_bank;
-        unsigned char name_patch;
-        bool show_rom_catalog_name;
+      UI_Patch_RedrawPage1Row0();
 
-        // Preview only while browsing a different slot than loaded; not on boot (t was never synced).
-        bool patch_show_browse_preview = UI_Patch_ScrollPreviewActive();
-        if (patch_show_browse_preview) {
-          name_bank = tBank;
-          name_patch = tPatch;
-          LCD_PrintBCD1(tBank);
-          LCD_PrintBCD2(tPatch);
-          if (tPatch < 10)
-          {
-            lcd.setCursor(9, 0);
-            LCD_PrintCString(F("0"));
-          }
-        }
-        else {
-          name_bank = uBank[device];
-          name_patch = uPatch[device];
-          LCD_PrintBCD1(uBank[device]);
-          LCD_PrintBCD2(uPatch[device]);
-          if (uPatch[device] < 10)
-          {
-            lcd.setCursor(9, 0);
-            LCD_PrintCString(F("0"));
-          }
-          tBank = uBank[device];
-          tPatch = uPatch[device];
-        }
-
-        show_rom_catalog_name =
-            (matrix_model != MATRIX_6) && Matrix_IsRomBank(name_bank) && (Alt != 0);
-
-        lcd.setCursor(11, 0);
-        LCD_PrintCString(F(" "));
-        if (show_rom_catalog_name
-            || patch_show_browse_preview
-            || !UI_Patch_RamSyncedWithDisplayedSlot()) {
-          if (ui_patch_name_disp_bank != name_bank
-              || ui_patch_name_disp_patch != name_patch) {
-            ToneName_LoadForDisplay(name_bank, name_patch);
-            ui_patch_name_disp_bank = name_bank;
-            ui_patch_name_disp_patch = name_patch;
-          }
-          for (j = 0; j < 8; j++) {
-            LCD_PrintChar(ToneName[j]);
-          }
-        }
-        else {
-          for (j = 0; j < 8; j++) {
-            unsigned char patch_char = EditBuffer[device][j];
-            if (patch_char < 0x20) // cf ASCII tables
-              patch_char += 0x40; // +64 (0x40) compatible with Matrix 1000 patch names
-            LCD_PrintChar(patch_char);
-          }
-        }
-      }
-
-      // 2nd line
       lcd.setCursor(0, 1);
       lcd.print(F("GET SND SBUF RST SAV"));
 
@@ -283,6 +290,9 @@ void UI_Display_Patch (void)
       *  *     o    *  *
     */
     case SOFT_PAGE3:
+    {
+      unsigned char j;
+
       DOUT_PinSet1(DIN_ConfigMap[DIN_PATCH].dout_pin);		// on
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin); 		// off
       DOUT_PinSet0(DIN_ConfigMap[DIN_OSCILLATORS].dout_pin); // off
@@ -334,6 +344,7 @@ void UI_Display_Patch (void)
       lcd.setCursor(18, 1);
       lcd.write((byte)7); //LCD_PrintChar(CHAR_UP);
       break;
+    }
 
     /*
       PATCH PAGE 4
@@ -376,6 +387,7 @@ void UI_Patch_PollScrollPreview(void)
   {
     ui_patch_name_disp_bank = 255;
     ui_patch_name_disp_patch = 255;
+    UI_Patch_RedrawPage1Row0();
   }
   was_scroll_preview_active = scroll_preview_active;
 
@@ -386,8 +398,14 @@ void UI_Patch_PollScrollPreview(void)
   if ((unsigned long)(now - last_poll_ms) < PATCH_SCROLL_POLL_INTERVAL_MS)
     return;
   last_poll_ms = now;
+
+  if (!scroll_preview_active)
+    return;
+
   if (!UI_TempMessageActive())
     SoftPanel_DisplayHandler();
+  else
+    UI_Patch_RedrawPage1Row0();
 }
 
 /////////////////////////////////////////////////////////////////////////////
