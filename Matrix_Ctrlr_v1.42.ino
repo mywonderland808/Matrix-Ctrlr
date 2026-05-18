@@ -402,6 +402,7 @@ void setup()
   mClockInit();
 
   Wire.begin(); // activate i2c bus !
+  Wire.setWireTimeout(WIRE_TIMEOUT_US, true);
   //begin EEPROM with I2C Address :
   mem_0.begin(0, 1); //addr 0 (DEC) type 1 (defined as 24LC512)
   mem_1.begin(1, 1); //addr 1 (DEC) type 1 (defined as 24LC512)

@@ -450,8 +450,11 @@ extern unsigned char coreMirrorFlags;
 #define POT_LFO2_SPEED 31
 #define POT_LFO2_DEPTH 29
 
+/* Wire.setWireTimeout: microseconds; resetOnTimeout true (Arduino AVR Wire). */
+#define WIRE_TIMEOUT_US 50000u
+
 extern unsigned long bootUiReadyMs;
-#define BOOT_UI_READY_MS 3000u
+#define BOOT_UI_READY_MS 1500u
 /* bootUiReadyMs == INACTIVE: post-boot settle uses booting only; millis() compare skipped. */
 #define BOOT_UI_READY_INACTIVE 0UL
 
