@@ -20,6 +20,7 @@
 #include "chaosmatrix.h"
 #include "device.h"
 #include "define.h"
+#include "matrix_masters.h"
 #include "din.h"
 #include "memo.h"
 #include "hostlink.h"
@@ -991,20 +992,20 @@ void FORMAT_Memory(unsigned char memory)
       // 2nd : default master parameters, start at addr 500
       LCD_PrintRow(1, F("Master params       "));
 
-      for (unsigned int addr = 500; addr < 672; addr++)
+      for (unsigned int byteIndex = 0; byteIndex < MATRIX_MASTERS_SIZE; byteIndex++)
       {
-        EEPROM.write(addr, pgm_read_byte_near(&DefaultGlobalParameters[addr - 500]));
+        EEPROM.write(EEPROM_MATRIX_MASTERS + byteIndex,
+                     pgm_read_byte_near(&defaultMatrixMasters[byteIndex]));
 
-        memo_lcd_progress_int_addr(addr);
+        memo_lcd_progress_int_addr(EEPROM_MATRIX_MASTERS + byteIndex);
 #if DEBUG_eeprom
-        Serial.print(F("Default DefaultGlobalParameters[] of "));
-        Serial.print(F("int.EEPROM addr  "));
-        Serial.println(addr, DEC);
+        Serial.print(F("defaultMatrixMasters[] -> int EEPROM "));
+        Serial.println(EEPROM_MATRIX_MASTERS + byteIndex, DEC);
 #endif
       }
 
 #if DEBUG_inteeprom
-      Serial.println(F("FORMAT_Memory(4) / DefaultGlobalParameters[] finished"));
+      Serial.println(F("FORMAT_Memory(4) / defaultMatrixMasters[] finished"));
 #endif
 
       // 3rd : the rest 'til the end
@@ -1091,42 +1092,6 @@ unsigned char Check_ExtEEPROM_Format(unsigned char eeprom)
 }
 
 
-
-/*
-   additional features 1.07. problem seen by M.Dieckmann 28 06 2018 :
-   GlobalParameters not updated and saved while edited
-*/
-///////////////////////////////////////////////////////////////////////////////
-// store GlobalParameters into internal EEPROM
-// #define EEPROM_GLOBALPARAMETERS 500 // 172 bytes ! start address 500 , end adress 671 included
-/////////////////////////////////////////////////////////////////////////////////
-void STORE_GlobalParameters(void)
-{
-  for (unsigned char i = 0; i < GLOBALPARAMETERS_SIZE; ++i)
-  {
-    EEPROM.update(EEPROM_GLOBALPARAMETERS + i, GlobalParameters[i]);
-  }
-
-#if DEBUG_inteeprom
-  Serial.println(F("STORE_GlobalParameters()"));
-#endif
-}
-
-/////////////////////////////////////////////////////////////////////////////////
-// read GlobalParameters from internal EEPROM
-// #define EEPROM_GLOBALPARAMETERS 500 // 172 bytes ! start address 500 , end adress 671 included
-/////////////////////////////////////////////////////////////////////////////////
-void READ_GlobalParameters(void)
-{
-  for (unsigned char i = 0; i < GLOBALPARAMETERS_SIZE; ++i)
-  {
-    GlobalParameters[i]  = EEPROM.read(EEPROM_GLOBALPARAMETERS + i);
-  }
-
-#if DEBUG_inteeprom
-  Serial.println(F("READ_GlobalParameters()"));
-#endif
-}
 
 ///////////////////////////////////////////////////////////////////////////
 // This function loads the tone name (8 characters) from EEPROM && print it on the integrated display

@@ -8,6 +8,7 @@
 #include "ui_matrix.h"
 #include "device.h"
 #include "define.h"
+#include "matrix_masters.h"
 #include "ui_cfg.h"
 #include "ui_filter.h"
 #include "oner.h"
@@ -134,14 +135,14 @@ void UI_Cfg_FlushOnExitCfg(unsigned char page)
       EEPROM.update(EEPROM_SYS_CLK, systmClock);
       break;
     case SOFT_PAGE21:
-      STORE_GlobalParameters();
+      MatrixMasters_StoreToEeprom();
       break;
     case SOFT_PAGE22:
       ZONE_Save();
       break;
     case SOFT_PAGE11:
     case SOFT_PAGE12:
-      STORE_GlobalParameters();
+      MatrixMasters_StoreToEeprom();
       break;
     default:
       break;
@@ -160,7 +161,7 @@ void UI_Cfg_FlushOnExitCfg(unsigned char page)
 //     XCC = mThru_XCc: inbound CC → voice SysEx translator + RAM (EEPROM_MTHRU_XCC). Row1 * = on.
 //   SOFT_PAGE24: CLK = systmClock source (EEPROM_SYS_CLK): INT, Mid (MIDI F8), s24, Trg, mTg; Sys if EEPROM == SYSCLK (define.h; not advanced by KEY1 wrap).
 //     ZOn = zActive: keyboard zone split/routing (EEPROM_Z_ACTIVE). Row1 Y/N.
-//   SOFT_PAGE21: P1/P2 pedal CC# (GlobalParameters[17],[18]); L1/L2 lever CC# ([19],[20]); MCT = GP[13] Matrix MIDI controllers on/off.
+//   SOFT_PAGE21: P1/P2 pedal CC# (matrixMastersRam[MATRIX_MASTER_IDX_PEDAL1_CC],[18]); L1/L2 lever CC# ([19],[20]); MCT = GP[13] Matrix MIDI controllers on/off.
 //   SOFT_PAGE22: Zone A–D (ui_Zone, column 19). Lo/Hi keys (ZONE[][Z_LOW], Z_HIGH); rC/tC receive/transmit MIDI channel; Tr = Z_TRANSPOSE (LCD shows ±5 around middle; oner.h).
 //   SOFT_PAGE3 (MISC): AdF = ADC blend filter_ratio 1..9 (EEPROM_FILTER_RATIO); Enc = encoder invert NOR/INV (EEPROM_ENCODER_INVERTED).
 ///////////////////////////////////////////////////////////////////////////
@@ -209,21 +210,21 @@ void UI_Display_Cfg()
         lcd.print(F("SPD MOD AMNT WAV GBL"));
       }
       lcd.setCursor(1, 1);
-      LCD_PrintBCD2(GlobalParameters[1]);
+      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED]);
       lcd.setCursor(4, 1);
-      //LCD_PrintBCD2(GlobalParameters[2]);
-      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Speed_By[GlobalParameters[2]]))));
+      //LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_SRC]);
+      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Speed_By[matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_SRC]]))));
       lcd.setCursor(9, 1);
-      LCD_PrintBCD2(GlobalParameters[3]);
+      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_AMT]);
       lcd.setCursor(13, 1);
-      //LCD_PrintBCD2(GlobalParameters[4]);
-      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Waves_Name[GlobalParameters[4]]))));
+      //LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_WAVEFORM]);
+      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Waves_Name[matrixMastersRam[MATRIX_MASTER_IDX_VIB_WAVEFORM]]))));
       lcd.setCursor(17, 1);
       lcd.print(F("Get"));
       break;
 
     case SOFT_PAGE12:
-      /* Second VIB row: amplitude path; BND column = GlobalParameters[164] (range clamp 0–24 in handler). */
+      /* Second VIB row: amplitude path; BND column = matrixMastersRam[MATRIX_MASTER_IDX_BEND_RANGE] (range clamp 0–24 in handler). */
       cfg_leds_patch_edit_cfg_on_only();
       /* Keypanel not cleared here so VIB armed-column LEDs from the handler stay visible. */
 
@@ -233,14 +234,14 @@ void UI_Display_Cfg()
         lcd.print(F("AMP MOD AMNT BND GBL"));
       }
       lcd.setCursor(1, 1);
-      LCD_PrintBCD2(GlobalParameters[5]);
+      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP]);
       lcd.setCursor(4, 1);
-      // LCD_PrintBCD2(GlobalParameters[6]);
-      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Amp_By[GlobalParameters[6]]))));
+      // LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_SRC]);
+      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Amp_By[matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_SRC]]))));
       lcd.setCursor(9, 1);
-      LCD_PrintBCD2(GlobalParameters[7]);
+      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_AMT]);
       lcd.setCursor(14, 1);
-      LCD_PrintBCD2(GlobalParameters[164]);
+      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_BEND_RANGE]);
       lcd.setCursor(17, 1);
       lcd.print(F("Snd"));
 
@@ -322,15 +323,15 @@ void UI_Display_Cfg()
       lcd.print(F("MCT"));
       cfg_lcd_blank_row(1);
       lcd.setCursor(LCD_SOFTKEY_COL1, 1);
-      LCD_PrintBCD2(GlobalParameters[17]);
+      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_PEDAL1_CC]);
       lcd.setCursor(LCD_SOFTKEY_COL2, 1);
-      LCD_PrintBCD2(GlobalParameters[18]);
+      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_PEDAL2_CC]);
       lcd.setCursor(LCD_SOFTKEY_COL3, 1);
-      LCD_PrintBCD2(GlobalParameters[19]);
+      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_LEVER2_CC]);
       lcd.setCursor(LCD_SOFTKEY_COL4, 1);
-      LCD_PrintBCD2(GlobalParameters[20]);
+      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_LEVER3_CC]);
       lcd.setCursor(LCD_SOFTKEY_COL5, 1);
-      lcd.print(GlobalParameters[13] ? F("Y") : F("N"));
+      lcd.print(matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CONTROLLERS] ? F("Y") : F("N"));
       break;
 
     case SOFT_PAGE22:
@@ -537,11 +538,11 @@ void UI_Handle_Cfg()
       case DIN_PAGE:
         if (Shift)
           break;
-        STORE_GlobalParameters();
+        MatrixMasters_StoreToEeprom();
         SoftPanel.Page = SOFT_PAGE12;
         break;
 
-      case SOFT_EDIT_1: /* Vibrato speed (GlobalParameters[1]) */
+      case SOFT_EDIT_1: /* Vibrato speed (matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED]) */
         DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
@@ -582,16 +583,16 @@ void UI_Handle_Cfg()
     }
     if (SoftPanel.EncoderValue != 0) {
       if (SoftPanel.EditButton == Edit1) {
-        SetEncoderValue(&GlobalParameters[1], 63);
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED], 63);
       }
       else if (SoftPanel.EditButton == Edit2) {
-        SetEncoderValue(&GlobalParameters[2], 2);
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_SRC], 2);
       }
       else if (SoftPanel.EditButton == Edit3) {
-        SetEncoderValue(&GlobalParameters[3], 63);
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_AMT], 63);
       }
       else if (SoftPanel.EditButton == Edit4) {
-        SetEncoderValue(&GlobalParameters[4], 5); /* Wave index: same order as main LFO (tri, d.saw, u.saw, sqr, rnd, noise). */
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_WAVEFORM], 5); /* Wave index: same order as main LFO (tri, d.saw, u.saw, sqr, rnd, noise). */
       }
       else return;
     }
@@ -607,12 +608,12 @@ void UI_Handle_Cfg()
         /* Terminal: plain PAGE no-op; Shift+PAGE returns to VIB page 1. */
         if (Shift)
         {
-          STORE_GlobalParameters();
+          MatrixMasters_StoreToEeprom();
           SoftPanel.Page = SOFT_PAGE11;
         }
         break;
 
-      case SOFT_EDIT_1: /* vibration amp (GlobalParameters[5]) */
+      case SOFT_EDIT_1: /* vibration amp (matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP]) */
         DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
@@ -633,9 +634,9 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_5:
-        STORE_GlobalParameters();
-        SendGlobalParameters(INTERFACE_SERIAL); /* Matrix device UART */
-        SendGlobalParameters(INTERFACE_SERIAL3); /* Core out (e.g. DAW) */
+        MatrixMasters_StoreToEeprom();
+        MatrixMasters_SendToInterface(INTERFACE_SERIAL); /* Matrix device UART */
+        MatrixMasters_SendToInterface(INTERFACE_SERIAL3); /* Core out (e.g. DAW) */
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -650,16 +651,16 @@ void UI_Handle_Cfg()
     }
     if (SoftPanel.EncoderValue != 0) {
       if (SoftPanel.EditButton == Edit1) {
-        SetEncoderValue(&GlobalParameters[5], 63);
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP], 63);
       }
       else if (SoftPanel.EditButton == Edit2) {
-        SetEncoderValue(&GlobalParameters[6], 2);
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_SRC], 2);
       }
       else if (SoftPanel.EditButton == Edit3) {
-        SetEncoderValue(&GlobalParameters[7], 63);
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_AMT], 63);
       }
       else if (SoftPanel.EditButton == Edit4) {
-        SetEncoderValue(&GlobalParameters[164], 24);
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_BEND_RANGE], 24);
       }
       else return;
     }
@@ -778,44 +779,44 @@ void UI_Handle_Cfg()
       case DIN_PAGE:
         if (Shift)
         {
-          STORE_GlobalParameters();
+          MatrixMasters_StoreToEeprom();
           SoftPanel.Page = SOFT_PAGE24;
         }
         else
         {
-          STORE_GlobalParameters();
-          SendGlobalParameters(INTERFACE_SERIAL); /* Matrix device UART */
-          SendGlobalParameters(INTERFACE_SERIAL3); /* Core out (e.g. DAW) */
+          MatrixMasters_StoreToEeprom();
+          MatrixMasters_SendToInterface(INTERFACE_SERIAL); /* Matrix device UART */
+          MatrixMasters_SendToInterface(INTERFACE_SERIAL3); /* Core out (e.g. DAW) */
           SoftPanel.Page = SOFT_PAGE22;
         }
         break;
 
-      case SOFT_EDIT_1: /* arm P1 → encoder edits GlobalParameters[17] (Pedal 1 CC#) */
+      case SOFT_EDIT_1: /* arm P1 → encoder edits matrixMastersRam[MATRIX_MASTER_IDX_PEDAL1_CC] (Pedal 1 CC#) */
         DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2: /* arm P2 → GlobalParameters[18] Pedal 2 CC# */
+      case SOFT_EDIT_2: /* arm P2 → matrixMastersRam[MATRIX_MASTER_IDX_PEDAL2_CC] Pedal 2 CC# */
         DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3: /* arm L1 → GlobalParameters[19] Lever 2 CC# */
+      case SOFT_EDIT_3: /* arm L1 → matrixMastersRam[MATRIX_MASTER_IDX_LEVER2_CC] Lever 2 CC# */
         DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: /* arm L2 → GlobalParameters[20] Lever 3 CC# */
+      case SOFT_EDIT_4: /* arm L2 → matrixMastersRam[MATRIX_MASTER_IDX_LEVER3_CC] Lever 3 CC# */
         DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5: /* MCT: toggle GlobalParameters[13] (Matrix MIDI controllers on/off) */
+      case SOFT_EDIT_5: /* MCT: toggle matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CONTROLLERS] (Matrix MIDI controllers on/off) */
         DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
-        ++GlobalParameters[13];
-        if (GlobalParameters[13] > 1)
-          GlobalParameters[13] = 0;
-        STORE_GlobalParameters();
+        ++matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CONTROLLERS];
+        if (matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CONTROLLERS] > 1)
+          matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CONTROLLERS] = 0;
+        MatrixMasters_StoreToEeprom();
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -830,13 +831,13 @@ void UI_Handle_Cfg()
     }
     if (SoftPanel.EncoderValue != 0) {
       if (SoftPanel.EditButton == Edit1) {
-        SetEncoderValue(&GlobalParameters[17], 120); /* P1 */
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_PEDAL1_CC], 120); /* P1 */
       } else if (SoftPanel.EditButton == Edit2) {
-        SetEncoderValue(&GlobalParameters[18], 120); /* P2 */
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_PEDAL2_CC], 120); /* P2 */
       } else if (SoftPanel.EditButton == Edit3) {
-        SetEncoderValue(&GlobalParameters[19], 120); /* L1 Lever2 */
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_LEVER2_CC], 120); /* L1 Lever2 */
       } else if (SoftPanel.EditButton == Edit4) {
-        SetEncoderValue(&GlobalParameters[20], 120); /* L2 Lever3 */
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_LEVER3_CC], 120); /* L2 Lever3 */
       } else
         return;
     }
@@ -1126,9 +1127,9 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_4:
-        /* GlobalParameters snapshot to Core + Matrix */
-        SendGlobalParameters(INTERFACE_SERIAL3);
-        SendGlobalParameters(INTERFACE_SERIAL);
+        /* matrixMastersRam snapshot to Core + Matrix */
+        MatrixMasters_SendToInterface(INTERFACE_SERIAL3);
+        MatrixMasters_SendToInterface(INTERFACE_SERIAL);
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -1139,7 +1140,7 @@ void UI_Handle_Cfg()
           MIDI_SetBank(INTERFACE_SERIAL3, i);
           DumpCtrlrBank(INTERFACE_SERIAL3, i);
         }
-        SendGlobalParameters(INTERFACE_SERIAL3);
+        MatrixMasters_SendToInterface(INTERFACE_SERIAL3);
         SendCtrlrSystemCfg(INTERFACE_SERIAL3);
         SoftPanel_AckSoftKeyActivity();
         break;

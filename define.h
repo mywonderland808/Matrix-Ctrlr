@@ -135,8 +135,9 @@
 
 extern unsigned char coreMirrorFlags;
 
-#define EEPROM_GLOBALPARAMETERS 500   // start address 500, end address 671 included
-#define GLOBALPARAMETERS_SIZE   172   // number of global-parameter bytes in EEPROM and in RAM
+/* M1000 SysEx master block in int EEPROM (not Ctrlr MIDI channel / zones / CLK). */
+#define EEPROM_MATRIX_MASTERS 500   /* ..671 inclusive (172 bytes) */
+#define MATRIX_MASTERS_SIZE   172
 // lots of cells after ...
 
 /*

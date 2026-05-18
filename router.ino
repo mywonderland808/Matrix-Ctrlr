@@ -5,6 +5,7 @@
 #include "device.h"
 #include "Midi.h"
 #include "define.h"
+#include "matrix_masters.h"
 #include "arp.h"
 #include "seq.h"
 #include "oner.h"
@@ -1299,8 +1300,9 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
         // MIDI_RequestMastersParameters
         if (sysex[3] == 0x04 && sysex[4] == 0x03)
         {
-          // requete sur Ctrlr + envoi Core out
-          SendGlobalParameters(INTERFACE_SERIAL3);
+          /* DAW master request: echoes RAM snapshot on Core OUT.
+             Phase 2: gate M6 on port A, MIDI_RequestMastersParameters on A, proxy 351. */
+          MatrixMasters_SendToInterface(INTERFACE_SERIAL3);
         }
 
         // MIDI_RequestEditBuffer
@@ -1328,27 +1330,14 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           Router_SetActivityLed(DOUT_SHIFT, 1); // shift led ON
           Router_SetActivityLed(DOUT_CFG, 1);
           //SR.Led_Pin_Write(DOUT_MATRIXMOD, 1);
-          for (unsigned char i = 0; i < GLOBALPARAMETERS_SIZE; ++i)
-          {
-            // define buffer
-            GlobalParameters[i] = (sysex[5 + 2 * i + 1] << 4) + (sysex[5 + 2 * i] & 0x0f);
-            // write master parameters in internal EEPROM here :
-            EEPROM.update(EEPROM_GLOBALPARAMETERS + i, GlobalParameters[i]);
-
-#if DEBUG_inteeprom
-            Serial.print(F("writing GlobalParameter["));
-            Serial.print(i, DEC);
-            Serial.print(F("] on internal EEPROM addr : $"));
-            Serial.println(EEPROM_GLOBALPARAMETERS + i, HEX);
-#endif
-          }
+          MatrixMasters_ImportFromPackedSysex(sysex);
 
 #if DEBUG_sysexhandler
           Serial.println(F("Master Parameters[ ] = { "));
-          for (unsigned char i = 0; i < GLOBALPARAMETERS_SIZE; ++i)
+          for (unsigned char byteIndex = 0; byteIndex < MATRIX_MASTERS_SIZE; byteIndex++)
           {
-            Serial.print(GlobalParameters[i], DEC);
-            Serial.print(F(", ")); // to get it via serial debug and put into arduino IDE code easily ;)
+            Serial.print(matrixMastersRam[byteIndex], DEC);
+            Serial.print(F(", "));
           }
           Serial.println(F(" }"));
 #endif
