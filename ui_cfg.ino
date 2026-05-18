@@ -22,6 +22,9 @@ const char VIB_Waves_Name3[] PROGMEM = {"SQR"};
 const char VIB_Waves_Name4[] PROGMEM = {"RAN"};
 const char VIB_Waves_Name5[] PROGMEM = {"NOI"};
 
+/* DUMP Mst: two-tap KEY4 when matrixMastersValid is false. */
+static bool dumpMstSendDefaultsArmed;
+
 const char * const VIB_Waves_Name[] PROGMEM = {
   VIB_Waves_Name0,
   VIB_Waves_Name1,
@@ -131,6 +134,39 @@ static void cfg_masters_key5_capture(void)
   SoftPanel_AckSoftKeyActivity();
 }
 
+static void cfg_dump_mst_disarm(void)
+{
+  dumpMstSendDefaultsArmed = false;
+}
+
+static void cfg_dump_mst_show_capture_required(void)
+{
+  dumpMstSendDefaultsArmed = true;
+  lcd.setCursor(0, 0);
+  lcd.print(F("Masters not captured"));
+  lcd.setCursor(0, 1);
+  lcd.print(F("KEY4 -> Init MST @A "));
+  elapsedTime = 0;
+}
+
+static void cfg_dump_mst_handle_key4(void)
+{
+  if (MatrixMasters_IsValid())
+  {
+    cfg_dump_mst_disarm();
+    MatrixMasters_SyncToAllMatrix1000Ports();
+    SoftPanel_AckSoftKeyActivity();
+  }
+  else if (dumpMstSendDefaultsArmed)
+  {
+    cfg_dump_mst_disarm();
+    MatrixMasters_ApplyTemplateToPortA();
+    SoftPanel_AckSoftKeyActivity();
+  }
+  else
+    cfg_dump_mst_show_capture_required();
+}
+
 /* FORMAT page: destructive erase only with Shift held. */
 static unsigned char cfg_require_shift_for_format(const __FlashStringHelper *shiftHint)
 {
@@ -164,6 +200,9 @@ void UI_Cfg_FlushOnExitCfg(unsigned char page)
     case SOFT_PAGE13:
     case SOFT_PAGE14:
       MatrixMasters_StoreToEeprom();
+      break;
+    case SOFT_PAGE5:
+      dumpMstSendDefaultsArmed = false;
       break;
     default:
       break;
@@ -204,7 +243,7 @@ void UI_Display_Cfg()
         lcd.setCursor(0, 0);
         lcd.print(F("CONFIGURE:          "));
         lcd.setCursor(0, 1);
-        lcd.print(F("MST GLB DEV DMP     "));
+        lcd.print(F("MST GLB DEV DMP SYS "));
       }
       break;
 
@@ -539,6 +578,11 @@ void UI_Handle_Cfg()
 
       case SOFT_EDIT_4:
         SoftPanel.Page = SOFT_PAGE5;
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_5:
+        SoftPanel.Page = SOFT_PAGE50;
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -1192,12 +1236,7 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_4:
-        /* DUMP Mst: all M1000 UARTs if valid, else factory template to port A only (never Core). */
-        if (MatrixMasters_IsValid())
-          MatrixMasters_SyncToAllMatrix1000Ports();
-        else
-          MatrixMasters_ApplyTemplateToPortA();
-        SoftPanel_AckSoftKeyActivity();
+        cfg_dump_mst_handle_key4();
         break;
 
       case SOFT_EDIT_5:
