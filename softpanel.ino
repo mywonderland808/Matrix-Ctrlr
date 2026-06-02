@@ -126,10 +126,14 @@ void SoftPanel_DisplayHandler()
   const unsigned char transitioned_mode_or_page =
       (unsigned char)(SoftPanel.Mode != SoftPanel.LastMode || SoftPanel.LastPage != SoftPanel.Page);
 
-  if (SoftPanel.Mode != SoftPanel.LastMode || SoftPanel.LastPage != SoftPanel.Page || RefreshSoftPanel)
+  if (SoftPanel.Mode != SoftPanel.LastMode || SoftPanel.LastPage != SoftPanel.Page)
   {
     SoftPanel.IsNewPage = 1;
-    RefreshSoftPanel    = 0; // we're currently handled, so reset
+    RefreshSoftPanel    = 0;
+  }
+  else if (RefreshSoftPanel)
+  {
+    RefreshSoftPanel = 0;
   }
   if (SoftPanel.IsNewPage)
     clear_softkey_overlay_leds();
