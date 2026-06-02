@@ -433,7 +433,6 @@ void loop()
 #endif
 
   poll_midi_and_internal_clock(); // first pass before ADC/DIN/encoder
-  MatrixMasters_PollCapture();
   HostLink_Service();
 
   /*

@@ -20,5 +20,6 @@ void UI_Display_Cfg(void);
 void UI_Handle_Cfg(void);
 /* Called when leaving CFG for another panel mode; persists encoder edits for the current CFG page. */
 void UI_Cfg_FlushOnExitCfg(unsigned char page);
+void UI_Cfg_DisarmDumpMst(void);
 
 #endif

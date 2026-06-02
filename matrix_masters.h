@@ -50,7 +50,9 @@ void MatrixMasters_StoreToEeprom(void);
 bool MatrixMasters_IsValid(void);
 bool MatrixMasters_CanAccessMenu(void);
 
-void MatrixMasters_ImportFromPackedSysex(const byte *packedSysex);
+bool MatrixMasters_ValidatePackedSysex(const byte *packedSysex);
+bool MatrixMasters_TryImportPackedSysex(const byte *packedSysex);
+void MatrixMasters_CancelPending(void);
 void MatrixMasters_OnImported(void);
 void MatrixMasters_SendToInterface(unsigned char interface);
 void MatrixMasters_SendFactoryDefaultsToInterface(unsigned char interface);

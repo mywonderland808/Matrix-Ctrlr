@@ -4,6 +4,8 @@
 #include "lcd.h"
 #include "device.h"
 #include "Midi.h"
+#include "softpanel.h"
+#include "ui_cfg.h"
 
 unsigned char matrixMastersRam[MATRIX_MASTERS_SIZE];
 bool matrixMastersValid;
@@ -194,7 +196,21 @@ bool MatrixMasters_CanAccessMenu(void)
   return (matrix_model_A == MATRIX_1000);
 }
 
-void MatrixMasters_ImportFromPackedSysex(const byte *packedSysex)
+bool MatrixMasters_ValidatePackedSysex(const byte *packedSysex)
+{
+  unsigned char checksum = 0;
+
+  for (unsigned char byteIndex = 0; byteIndex < MATRIX_MASTERS_SIZE; byteIndex++)
+  {
+    unsigned char lowNibble = packedSysex[MATRIX_MASTERS_SYSEX_HDR_LEN + 2 * byteIndex] & 0x0f;
+    unsigned char highNibble = packedSysex[MATRIX_MASTERS_SYSEX_HDR_LEN + 2 * byteIndex + 1] & 0x0f;
+    checksum += (highNibble << 4) | lowNibble;
+  }
+
+  return (packedSysex[MATRIX_MASTERS_SYSEX_CHK_IDX] == (checksum & 0x7f));
+}
+
+static void MatrixMasters_UnpackPackedSysex(const byte *packedSysex)
 {
   for (unsigned char byteIndex = 0; byteIndex < MATRIX_MASTERS_SIZE; byteIndex++)
   {
@@ -202,8 +218,24 @@ void MatrixMasters_ImportFromPackedSysex(const byte *packedSysex)
     unsigned char highNibble = packedSysex[MATRIX_MASTERS_SYSEX_HDR_LEN + 2 * byteIndex + 1] & 0x0f;
     matrixMastersRam[byteIndex] = (highNibble << 4) | lowNibble;
   }
+}
+
+bool MatrixMasters_TryImportPackedSysex(const byte *packedSysex)
+{
+  if (!MatrixMasters_ValidatePackedSysex(packedSysex))
+    return false;
+
+  MatrixMasters_UnpackPackedSysex(packedSysex);
   MatrixMasters_StoreToEeprom();
   matrixMastersValid = true;
+  return true;
+}
+
+void MatrixMasters_CancelPending(void)
+{
+  matrixMastersCapturePending = false;
+  matrixMastersDawProxyPending = false;
+  UI_Cfg_DisarmDumpMst();
 }
 
 void MatrixMasters_SendToInterface(unsigned char interface)
@@ -283,16 +315,21 @@ void MatrixMasters_PollCapture(void)
 
   if ((millis() - matrixMastersCaptureStartedMs) > MATRIX_MASTERS_CAPTURE_TIMEOUT_MS)
   {
-    matrixMastersCapturePending = false;
-    matrixMastersDawProxyPending = false;
-    lcd.setCursor(0, 1);
-    lcd.print(F("No Masters received"));
-    elapsedTime = 0;
+    MatrixMasters_CancelPending();
+    if (SoftPanel.Mode == Cfg)
+    {
+      lcd.setCursor(0, 1);
+      lcd.print(F("No Masters received"));
+      elapsedTime = 0;
+    }
   }
 }
 
 void MatrixMasters_CommitEdits(bool showPortAStatus)
 {
+  if (!MatrixMasters_CanAccessMenu() || matrixMastersCapturePending)
+    return;
+
   MatrixMasters_StoreToEeprom();
   MatrixMasters_SendSysex(matrixMastersRam, false, INTERFACE_SERIAL1, false);
   if (showPortAStatus)
@@ -316,6 +353,9 @@ static void MatrixMasters_SendToMatrixDevice(unsigned char matrixDevice, bool sh
 
 void MatrixMasters_SyncToAllMatrix1000Ports(void)
 {
+  if (!MatrixMasters_CanAccessMenu())
+    return;
+
   MatrixMasters_SendToMatrixDevice(MATRIX_DEVICE_A, true);
   MatrixMasters_SendToMatrixDevice(MATRIX_DEVICE_B, false);
 #if SOFTSERIAL_ENABLED
@@ -329,6 +369,9 @@ void MatrixMasters_SyncToAllMatrix1000Ports(void)
 
 void MatrixMasters_ApplyTemplateToPortA(void)
 {
+  if (!MatrixMasters_CanAccessMenu())
+    return;
+
   MatrixMasters_InitFromDefaults();
   MatrixMasters_StoreToEeprom();
   matrixMastersValid = false;

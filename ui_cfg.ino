@@ -118,11 +118,15 @@ static void cfg_core_mirror_toggle(unsigned char single_bit_mask)
 
 static void cfg_masters_commit_after_edit(void)
 {
+  if (matrixMastersCapturePending)
+    return;
   MatrixMasters_CommitEdits(false);
 }
 
 static void cfg_masters_toggle_master_byte(unsigned char masterIndex)
 {
+  if (matrixMastersCapturePending)
+    return;
   matrixMastersRam[masterIndex] ^= 1;
   cfg_masters_commit_after_edit();
 }
@@ -139,6 +143,11 @@ static void cfg_dump_mst_disarm(void)
   dumpMstSendDefaultsArmed = false;
 }
 
+void UI_Cfg_DisarmDumpMst(void)
+{
+  cfg_dump_mst_disarm();
+}
+
 static void cfg_dump_mst_show_capture_required(void)
 {
   dumpMstSendDefaultsArmed = true;
@@ -151,6 +160,14 @@ static void cfg_dump_mst_show_capture_required(void)
 
 static void cfg_dump_mst_handle_key4(void)
 {
+  if (!MatrixMasters_CanAccessMenu())
+  {
+    lcd.setCursor(0, 1);
+    lcd.print(F("No M1000 on port A "));
+    elapsedTime = 0;
+    return;
+  }
+
   if (MatrixMasters_IsValid())
   {
     cfg_dump_mst_disarm();
@@ -661,7 +678,7 @@ void UI_Handle_Cfg()
       default:
         break;
     }
-    if (SoftPanel.EncoderValue != 0) {
+    if (SoftPanel.EncoderValue != 0 && !matrixMastersCapturePending) {
       if (SoftPanel.EditButton == Edit1) {
         SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED], 63);
       }
@@ -726,7 +743,7 @@ void UI_Handle_Cfg()
       default:
         break;
     }
-    if (SoftPanel.EncoderValue != 0) {
+    if (SoftPanel.EncoderValue != 0 && !matrixMastersCapturePending) {
       if (SoftPanel.EditButton == Edit1) {
         SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP], 63);
       }
@@ -783,7 +800,7 @@ void UI_Handle_Cfg()
       default:
         break;
     }
-    if (SoftPanel.EncoderValue != 0 && SoftPanel.EditButton == Edit1) {
+    if (SoftPanel.EncoderValue != 0 && !matrixMastersCapturePending && SoftPanel.EditButton == Edit1) {
       SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CHANNEL], 15);
       cfg_masters_commit_after_edit();
     }
@@ -826,7 +843,7 @@ void UI_Handle_Cfg()
       default:
         break;
     }
-    if (SoftPanel.EncoderValue != 0) {
+    if (SoftPanel.EncoderValue != 0 && !matrixMastersCapturePending) {
       if (SoftPanel.EditButton == Edit1) {
         SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_PEDAL1_CC], 120);
       } else if (SoftPanel.EditButton == Edit2) {
