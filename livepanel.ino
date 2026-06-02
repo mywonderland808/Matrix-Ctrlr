@@ -24,6 +24,9 @@ unsigned char getvalue(unsigned char pin);
 /////////////////////////////////////////////////////////////////////////////
 void LivePanel_DinHandler(unsigned char pin)
 {
+  if (UI_BootUiSettleActive())
+    return;
+
   LED_SetWriteLayer(LED_LAYER_TOGGLE);
 
   unsigned char dout_pin;
@@ -175,6 +178,9 @@ void LivePanel_DinHandler(unsigned char pin)
 /////////////////////////////////////////////////////////////////////////////
 void LivePanel_DisplayDin (unsigned char pin) // , unsigned char value
 {
+  if (UI_BootUiSettleActive())
+    return;
+
   LCD_Clear(); // might mess up EDIT menus: not at all :)
   RefreshSoftPanel = 1; // soft panel display may have been overwritten, make sure it completely refreshes on a button click
 

@@ -96,12 +96,6 @@ void ReadDigital(void)
   {
     button_state[butt] = firstRead;
 
-    // Enter test mode if F1 + F2 held during boot (before first loop clears booting).
-    if (booting && !inTest && DIN_TestModeKeysHeld())
-    {
-      TestMode();
-    }
-
 #if DEBUG_SRIO
     if (firstRead == 1) // "pressed"
     {
@@ -134,6 +128,9 @@ void ReadDigital(void)
 ////////////////////////////////////////////////////////////
 void DIN_NotifyChange(void)
 {
+  if (UI_BootUiSettleActive())
+    return;
+
   if (button_state[butt] != old_button_state[butt]) { // has Button state changed ?
     // Don't forget to hold the state of the button for next time :
     old_button_state[butt] = button_state[butt];

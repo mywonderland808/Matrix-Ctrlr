@@ -20,6 +20,11 @@ void Boot(void)
   Serial.println(F("Boot() "));
 
   ReadDigital_BootStabilize();
+
+  /* Virgin int EEPROM before TestMode or normal boot (TestMode blocks the rest of Boot()). */
+  if (IntEepromNeedsFactoryInit())
+    FORMAT_Memory(4);
+
   if (DIN_TestModeKeysHeld())
     TestMode();
 
@@ -35,11 +40,6 @@ void Boot(void)
 
   lcd.setCursor(0, 0);
   lcd.print(F("--- Boot  System ---"));
-
-  /////////////////////// check formatting ////////////////////////
-  /* Virgin int EEPROM only; configured units are not auto-wiped (IntEepromNeedsFactoryInit). */
-  if (IntEepromNeedsFactoryInit())
-    FORMAT_Memory(4);
 
   MatrixMasters_BootInit();
 
@@ -121,6 +121,10 @@ void Boot(void)
 
   lcd.setCursor(0, 1);
   lcd.print(F("recall patch config "));
+
+  ReadDigital_BootStabilize();
+  if (DIN_TestModeKeysHeld())
+    TestMode();
 
   Matrix_Model_Init();
 
