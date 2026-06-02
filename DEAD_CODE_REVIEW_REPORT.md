@@ -5,7 +5,7 @@
 - Conservative policy: remove only code with strong evidence of being dead.
 
 ## Baseline and Validation Gates
-- Baseline compile: `arduino-cli compile --fqbn arduino:avr:mega /home/marco/Code/Matrix_Ctrlr_v1.42` (pass).
+- Baseline compile: `arduino-cli compile --fqbn arduino:avr:mega Matrix_Ctrlr` (pass; sketch folder must match `Matrix_Ctrlr.ino`).
 - Post-cleanup compile: same command (pass).
 - Manual regression gates to run on hardware after cleanup:
   - SysEx 7-byte safety and routing
@@ -33,8 +33,8 @@
   - `ui_toggleSeq` plumbing across `ui_arp.ino`, `arp.ino`, `router.ino`, `ui_patch.ino`.
   - `mThru_XCc` translator routing and EEPROM persistence paths.
 - Generated hex artifacts retained for now:
-  - `Matrix_Ctrlr_v1.42.ino.mega.hex`
-  - `Matrix_Ctrlr_v1.42.ino.with_bootloader.mega.hex`
+  - `Matrix_Ctrlr.ino.mega.hex`
+  - `Matrix_Ctrlr.ino.with_bootloader.mega.hex`
   - Reason: may be intentional release artifacts; delete only if repository policy confirms source-only distribution.
 
 ## Needs Runtime Verification before removal

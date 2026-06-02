@@ -2,6 +2,8 @@
 
 This project can be built with `arduino-cli` once required cores and libraries are installed.
 
+The sketch folder and primary file are both named `Matrix_Ctrlr` (`Matrix_Ctrlr.ino`). Clone with `git clone <url> Matrix_Ctrlr` or rename an existing checkout so the directory basename matches.
+
 ## Quick start
 
 From the repository root:
@@ -38,7 +40,7 @@ Minimum required file:
 ## Build manually
 
 ```bash
-arduino-cli compile --fqbn arduino:avr:mega /home/marco/Code/Matrix_Ctrlr_v1.42
+arduino-cli compile --fqbn arduino:avr:mega "$(git rev-parse --show-toplevel)"
 ```
 
 ## Upload manually
@@ -52,7 +54,7 @@ arduino-cli board list
 Upload:
 
 ```bash
-arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:mega /home/marco/Code/Matrix_Ctrlr_v1.42
+arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:mega "$(git rev-parse --show-toplevel)"
 ```
 
 Replace `/dev/ttyACM0` with your detected serial port.
