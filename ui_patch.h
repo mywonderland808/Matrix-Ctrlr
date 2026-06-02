@@ -20,5 +20,6 @@ bool UI_Patch_RamSyncedWithDisplayedSlot(void);
 void UI_Patch_MarkRamSyncedWithDisplayedSlot(unsigned char matrix_device);
 void UI_Patch_InvalidateRamSlotSync(unsigned char matrix_device);
 void UI_Patch_RefreshDisplayName(void);
+void UI_Patch_RedrawPage1Row0(void);
 
 #endif

@@ -101,7 +101,7 @@ static void UI_Patch_SendSelectedToMatrix(unsigned char selected_bank, unsigned 
 }
 
 /* Row 0 only: bank/patch + name; row 1 untouched (temp messages stay visible). */
-static void UI_Patch_RedrawPage1Row0(void)
+void UI_Patch_RedrawPage1Row0(void)
 {
   unsigned char nameIndex;
 
@@ -487,7 +487,10 @@ void UI_Handle_Patch(void)
       ui_patch_name_disp_bank = 255;
       ui_patch_name_disp_patch = 255;
     }
-    UI_Display_Patch(); // row 0: browse slot + name; no EditBuffer load until ENC click
+    if (UI_TempMessageActive())
+      UI_Patch_RedrawPage1Row0();
+    else
+      UI_Display_Patch(); // row 0: browse slot + name; no EditBuffer load until ENC click
 
 
     // functions available on page 1 :
