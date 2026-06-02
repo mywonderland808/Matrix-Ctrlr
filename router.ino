@@ -955,6 +955,8 @@ void HandleProgramChange(byte channel, byte program)
   {
     unsigned char deviceIndex = channel - MIDI_CHANNEL;
     Device_ApplyPortContext(MATRIX_DEVICE_A + deviceIndex);
+    if (matrix_model == MATRIX_6)
+      MIDI_EnterRemoteEditMode(INTERFACE_SERIAL);
     uPatch[device] = program;
     UI_Patch_CancelBrowsePreview();
     Show_Selected_Device(device);
@@ -998,7 +1000,9 @@ void HandleProgramChange(byte channel, byte program)
     }
 
     SoftPanel.Mode = Patch;
-    if (!UI_TempMessageActive())
+    if (UI_TempMessageActive())
+      UI_Patch_RedrawPage1Row0();
+    else
       SoftPanel_DisplayHandler();
     return;
   }
@@ -1327,30 +1331,33 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           Router_SetActivityLed(DOUT_SHIFT, 1); // shift led ON
           Router_SetActivityLed(DOUT_CFG, 1);
           //SR.Led_Pin_Write(DOUT_MATRIXMOD, 1);
-          MatrixMasters_ImportFromPackedSysex(sysex);
-          if (matrixMastersCapturePending || matrixMastersDawProxyPending)
+          if ((matrixMastersCapturePending || matrixMastersDawProxyPending)
+              && MatrixMasters_TryImportPackedSysex(sysex))
+          {
             MatrixMasters_OnImported();
 
 #if DEBUG_sysexhandler
-          Serial.println(F("Master Parameters[ ] = { "));
-          for (unsigned char byteIndex = 0; byteIndex < MATRIX_MASTERS_SIZE; byteIndex++)
-          {
-            Serial.print(matrixMastersRam[byteIndex], DEC);
-            Serial.print(F(", "));
-          }
-          Serial.println(F(" }"));
+            Serial.println(F("Master Parameters[ ] = { "));
+            for (unsigned char byteIndex = 0; byteIndex < MATRIX_MASTERS_SIZE; byteIndex++)
+            {
+              Serial.print(matrixMastersRam[byteIndex], DEC);
+              Serial.print(F(", "));
+            }
+            Serial.println(F(" }"));
 #endif
-          // print temp message on display
-          LCD_Clear();
-          lcd.setCursor(0, 1);
-          lcd.print(F("Master received     "));
-          elapsedTime = 0; //reset tmpMessage
+            LCD_Clear();
+            lcd.setCursor(0, 1);
+            lcd.print(F("Master received     "));
+            elapsedTime = 0;
 
-          Router_SetActivityLed(DOUT_SHIFT, 0); // shift led Off
+            Router_SetActivityLed(DOUT_SHIFT, 0);
+            Router_SetActivityLed(DOUT_CFG, 0);
+            return 3;
+          }
+
+          Router_SetActivityLed(DOUT_SHIFT, 0);
           Router_SetActivityLed(DOUT_CFG, 0);
-          //SR.Led_Pin_Write(DOUT_ARP, 0);
-
-          return 3; // code3 = master parameters sysex
+          return 350;
         }
         else
           return 350;
