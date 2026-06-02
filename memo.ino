@@ -862,6 +862,7 @@ static void FORMAT_finish_with_reboot(const __FlashStringHelper *row0,
 /////////////////////////////////////////////////////////////////////////////
 void FORMAT_Memory(unsigned char memory)
 {
+  MatrixMasters_CancelPending();
   LCD_Clear();
 
   switch (memory)
@@ -955,6 +956,7 @@ void FORMAT_Memory(unsigned char memory)
       LCD_PrintRow(0, F("Init banks 0 to 9   "));
       LCD_PrintRow(1, F("Tone + metadata OK  "));
       elapsedTime = 0;
+      MatrixMasters_Invalidate();
       break;
 
     case 4: // initialise eeprom http://www.locoduino.org/spip.php?article72
@@ -1015,7 +1017,7 @@ void FORMAT_Memory(unsigned char memory)
       // 3rd : the rest 'til the end
       LCD_PrintRow(1, F("Clear EEPROM tail   "));
 
-      for (unsigned int addr = 672; addr <= EEPROM.length(); addr++)
+      for (unsigned int addr = 672; addr < EEPROM.length(); addr++)
       {
         EEPROM.write(addr, 0);
 
