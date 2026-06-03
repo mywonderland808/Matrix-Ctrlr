@@ -87,8 +87,9 @@ Port **A** is the masters capture, edit, and single-port init hub (`MATRIX_DEVIC
 
 ### Build / tooling
 
-- `arduino-cli compile --fqbn arduino:avr:mega`
-- Scripts under `tools/` for PatchFactory SysEx import, audit CSV, serial monitor
+- `./setup.sh --compile` — host-tool checks, Arduino cores/libs, `platform.local.txt`, optional compile
+- `arduino-cli compile --fqbn arduino:avr:mega` from repo root (`Matrix_Ctrlr/`)
+- Scripts under `tools/` for PatchFactory SysEx import, audit CSV, serial monitor (port auto-detect)
 - Cursor editor rules under `.cursor/rules/` (contributors only)
 
 ### Post-review firmware fixes (this branch)

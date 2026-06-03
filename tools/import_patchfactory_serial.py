@@ -4,7 +4,8 @@
 Firmware: hostlink.ino linked, Serial @ 115200.
 
 Default workflow (banks 2-9, no prior FORMAT required):
-  python3 tools/import_patchfactory_serial.py --port /dev/ttyACM0
+  python3 tools/import_patchfactory_serial.py
+  # Or: python3 tools/import_patchfactory_serial.py --port /dev/ttyACM0
 
   Each VOICE packet writes Matrix tone (bytes 8..133), factory name (bytes 0..7),
   and standard controller metadata (arp, seq, unison, layout markers) per patch.
@@ -51,6 +52,39 @@ HOSTLINK_CMD_CANCEL = 0x12
 
 # Per-patch ACK wait; each VOICE does two bankstick writePage calls (can exceed 8s on I2C).
 HOSTLINK_DEFAULT_PATCH_TIMEOUT_S = 12.0
+
+
+def detect_default_serial_port() -> str:
+    """Pick a likely Matrix Ctrlr USB port (pyserial required)."""
+    try:
+        from serial.tools import list_ports  # type: ignore
+    except ImportError as exc:
+        raise SystemExit(
+            "pyserial is required for port auto-detect. "
+            "Install it or pass --port. See tools/HOST_PACKAGES.md"
+        ) from exc
+
+    ranked: list[tuple[int, str]] = []
+    for entry in list_ports.comports():
+        device = entry.device
+        label = f"{entry.description or ''} {entry.manufacturer or ''}".lower()
+        rank = 10
+        if sys.platform == "darwin" and "/dev/cu." in device:
+            rank = 0
+        elif "acm" in device.lower() or "usbmodem" in device.lower():
+            rank = 2
+        if "mega" in label:
+            rank -= 5
+        elif "arduino" in label:
+            rank -= 2
+        ranked.append((rank, device))
+
+    if not ranked:
+        raise SystemExit(
+            "No serial port found. Connect the board, use --port, or run: arduino-cli board list"
+        )
+    ranked.sort(key=lambda item: (item[0], item[1]))
+    return ranked[0][1]
 
 
 def hostlink_packet(command: int, bank: int, patch: int, payload: bytes = b"") -> bytes:
@@ -224,8 +258,8 @@ def main() -> int:
     )
     parser.add_argument(
         "--port",
-        default="/dev/ttyACM0",
-        help="USB serial device (default: /dev/ttyACM0)",
+        default=None,
+        help="USB serial device (default: auto-detect via pyserial)",
     )
     parser.add_argument(
         "--baud",
@@ -309,6 +343,9 @@ def main() -> int:
         help="Resume from this patch index, with --start-bank (default 0)",
     )
     args = parser.parse_args()
+    if args.port is None:
+        args.port = detect_default_serial_port()
+        print(f"serial port: {args.port}")
 
     bank_numbers: List[int]
     if args.banks:

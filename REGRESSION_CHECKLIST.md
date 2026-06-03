@@ -123,7 +123,7 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 
 ## 14) Hostlink factory USB import (banks 2–9)
 - **Preconditions:** Firmware with `hostlink.ino` linked; USB @ 115200; **close serial monitor** (port exclusive); wait for `End of Boot.` after plug-in. Tool: `tools/import_patchfactory_serial.py` (helpers in `tools/serial_port.py`).
-- **Default load:** `python3 tools/import_patchfactory_serial.py --port /dev/ttyACM0` — no Shift+Bnk required. Each **VOICE** packet writes factory tone + name + default Ctrlr metadata (arp, seq, markers **0x2E** / **0x2F**). Tool default **12 s** per-patch ACK timeout (two `writePage` per patch); use `--start-bank` / `--start-patch` to resume after a timeout.
+- **Default load:** `python3 tools/import_patchfactory_serial.py` (auto-detect USB port; or `--port /dev/ttyACM0` on Linux, `/dev/cu.usbmodem*` on macOS) — no Shift+Bnk required. Each **VOICE** packet writes factory tone + name + default Ctrlr metadata (arp, seq, markers **0x2E** / **0x2F**). Tool default **12 s** per-patch ACK timeout (two `writePage` per patch); use `--start-bank` / `--start-patch` to resume after a timeout.
 - **BEGIN screen:** Row 0 `USB factory import`, row 1 `Waiting for host`.
 - **Full run:** 800 patches ACK; LCD row 0 `Import BN / PNN NN%` (or `Import complete 100%`), row 1 **full-width** progress bar (20 columns); no RST/SAV flash mid-run; serial first line after **END** is `OK` (not `send_start`); then `Factory import done` / `Banks 2-9 on stick` for the usual temp-message interval (~1.8 s) before patch UI returns.
 - **Cancel:** Ctrl+C or tool failure sends **CANCEL** (`0x12`); LCD `Import cancelled` / `Ready for use`, then normal panel; resume with `--start-bank` / `--start-patch`.

@@ -15,8 +15,9 @@
 // build.opt (project root, -D flag) also has no effect on arduino-cli 1.4.1
 // because it does not apply to the compiled core cache.
 //
-// Working solution: platform.local.txt in the Arduino AVR package directory:
-//   ~/.arduino15/packages/arduino/hardware/avr/1.8.7/platform.local.txt
+// Working solution: platform.local.txt in the Arduino AVR package directory
+// (see arduino-cli config get directories.data; macOS: ~/Library/Arduino15/...):
+//   .../packages/arduino/hardware/avr/<version>/platform.local.txt
 // Contents:
 //   build.extra_flags=-DSERIAL_RX_BUFFER_SIZE=256
 // This is applied to *all* compilation units including HardwareSerial.cpp,

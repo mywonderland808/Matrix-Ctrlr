@@ -1,60 +1,106 @@
 # Arduino CLI Setup
 
-This project can be built with `arduino-cli` once required cores and libraries are installed.
+Build MATRIX-Ctrlr firmware with `arduino-cli` after host tools and libraries are in place.
 
-The sketch folder and primary file are both named `Matrix_Ctrlr` (`Matrix_Ctrlr.ino`). Clone with `git clone <url> Matrix_Ctrlr` or rename an existing checkout so the directory basename matches.
+The sketch folder and primary file are both named `Matrix_Ctrlr` (`Matrix_Ctrlr.ino`). Clone with:
 
-## Quick start
+```bash
+git clone <url> Matrix_Ctrlr
+cd Matrix_Ctrlr
+```
+
+## Quick start (all platforms)
+
+1. Install host tools — see [tools/HOST_PACKAGES.md](tools/HOST_PACKAGES.md) (`arduino-cli`, `git`, `python3`, pyserial).
+2. Copy custom library `SRIO_mxctr` into the arduino-cli user libraries directory (see below). On macOS that is not `~/Arduino/libraries`.
+3. From the repository root:
+
+```bash
+chmod +x ./setup.sh
+./setup.sh --compile --clean
+```
+
+Use `--clean` on the first run after `setup.sh` creates `platform.local.txt` (SysEx RX buffer fix).
+
+Legacy entry point: `./setup_arduino_cli.sh` (same Arduino steps; use `./setup.sh` for host-tool checks).
+
+## Host tools
+
+`setup.sh` **checks only** — it does not run `sudo` or install packages. If something is missing, install it with MacPorts, Homebrew, pacman, apt, or pip, then re-run `setup.sh`.
+
+| Tool | Purpose |
+|------|---------|
+| `arduino-cli` | Compile, upload, board list |
+| `git` | EEPROM library clone during setup |
+| `python3` + pyserial | `tools/import_patchfactory_serial.py`, port auto-detect |
+
+Details and example commands: [tools/HOST_PACKAGES.md](tools/HOST_PACKAGES.md).
+
+## Required custom library
+
+`SRIO_mxctr` is not in Arduino Library Manager. Install manually under the path from:
+
+```bash
+arduino-cli config get directories.user
+```
+
+Typical layout:
+
+| OS | User libraries dir |
+|----|-------------------|
+| macOS | `~/Documents/Arduino/libraries/SRIO_mxctr/SRIO_mxctr.h` |
+| Linux | `~/Arduino/libraries/SRIO_mxctr/SRIO_mxctr.h` |
+
+## SysEx RX buffer (`platform.local.txt`)
+
+Matrix-1000 SysEx dumps need a larger hardware serial RX buffer than the AVR core default. `setup.sh` writes:
+
+```text
+<directories.data>/packages/arduino/hardware/avr/<version>/platform.local.txt
+```
+
+(`arduino-cli config get directories.data` — on macOS `~/Library/Arduino15`, on Linux `~/.arduino15`.)
+
+with `build.extra_flags=-DSERIAL_RX_BUFFER_SIZE=256`. See the comment block at the top of `Matrix_Ctrlr.ino`. A project-root `build.opt` alone is not sufficient for arduino-cli 1.4.x.
+
+## Build and upload manually
 
 From the repository root:
 
 ```bash
-chmod +x ./setup_arduino_cli.sh
-./setup_arduino_cli.sh --compile
-```
-
-This script will:
-
-- install/update Arduino AVR core (`arduino:avr`)
-- install required Library Manager dependencies
-- install the external EEPROM library (`EEPROM24LC256_512`) from GitHub
-- validate that the custom `SRIO_mxctr` library is present
-- compile the sketch (if `--compile` is passed)
-
-## Required custom library
-
-`SRIO_mxctr` is not published in Arduino Library Manager and must be installed manually.
-
-Place the library here:
-
-```bash
-~/Arduino/libraries/SRIO_mxctr/
-```
-
-Minimum required file:
-
-```bash
-~/Arduino/libraries/SRIO_mxctr/SRIO_mxctr.h
-```
-
-## Build manually
-
-```bash
-arduino-cli compile --fqbn arduino:avr:mega "$(git rev-parse --show-toplevel)"
-```
-
-## Upload manually
-
-Find your board/port:
-
-```bash
+arduino-cli compile --fqbn arduino:avr:mega .
 arduino-cli board list
+arduino-cli upload -p <port> --fqbn arduino:avr:mega .
 ```
 
-Upload:
+Or use helper scripts (auto-detect port when the Mega is connected):
 
 ```bash
-arduino-cli upload -p /dev/ttyACM0 --fqbn arduino:avr:mega "$(git rev-parse --show-toplevel)"
+./tools/upload_then_monitor.sh
+./tools/serial_monitor.sh
 ```
 
-Replace `/dev/ttyACM0` with your detected serial port.
+Override port: `MATRIX_SERIAL_PORT=/dev/ttyACM0 ./tools/upload_then_monitor.sh` or pass the device as the first argument.
+
+## Serial ports by OS
+
+| OS | Typical device | Notes |
+|----|----------------|-------|
+| Linux | `/dev/ttyACM0` | USB CDC; may be `ttyUSB*` on UART adapters |
+| macOS | `/dev/cu.usbmodem*` | Prefer **`cu.*`** over `tty.*` for upload |
+
+`tools/serial_env.sh` prefers `/dev/cu.*` on Darwin and uses `arduino-cli board list` when no port is given.
+
+## Sketch naming and firmware version
+
+- Folder name must match `Matrix_Ctrlr.ino` (Arduino sketch rule).
+- Runtime version is `#define firmware` in `Matrix_Ctrlr.ino`, not the folder name.
+- Release tags and `CHANGELOG.md` may still refer to version numbers (e.g. 1.42).
+
+## Cursor AI history (optional)
+
+Moving chats from another machine is not part of `setup.sh`. See [docs/CURSOR_HISTORY_MIGRATION.md](docs/CURSOR_HISTORY_MIGRATION.md).
+
+## IDE workspace file
+
+Open `Matrix_Ctrlr.code-workspace` in Cursor/VS Code, or open the `Matrix_Ctrlr` folder directly.
