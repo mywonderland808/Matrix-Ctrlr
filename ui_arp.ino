@@ -623,7 +623,7 @@ void UI_Display_Arp()
         ARP PAGE
         []  []   [ ]  []  []
         01234567890123456789
-        TYP DIV MLTP GAT 8va
+        TYP DIV MLTP GAT OCT
          up 1/32 x2   0   3
       */
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
@@ -635,7 +635,7 @@ void UI_Display_Arp()
         LCD_Clear();
         // 1st line
         lcd.setCursor(0, 0);
-        lcd.print(F("TYP DIV MLTP GAT 8va"));
+        lcd.print(F("TYP DIV MLTP GAT OCT "));
       }
       // 2nd line
       // motif (arp pattern)
@@ -955,8 +955,8 @@ void UI_Display_Arp()
         ARP PAGE
         []  []   [ ]  []  []
         01234567890123456789
-        BPM ACT THRU GRV
-        120  *   Yes  0
+        BPM ARP SEND GRV
+        120 On  On   0
         Hold = Shift+F1 + F1 LED; no HLD column. CC64 sustain = routing only.
       */
 
@@ -969,7 +969,7 @@ void UI_Display_Arp()
         //1st line
         LCD_Clear();
         LCD_CursorSet(0 + LCD_Offset);
-        lcd.print(F("BPM ACT THRU GRV    "));
+        lcd.print(F("BPM ARP SEND GRV    "));
       }
 
       // BPM column: numeric while encoder is used (short hold), else clock mode for external
@@ -1007,25 +1007,11 @@ void UI_Display_Arp()
         }
       }
 
-      lcd.setCursor(4, 1); // activate the arp router
-      if (arpRoutingEnabled)
-      {
-        lcd.print(F(" *  "));
-      }
-      else
-      {
-        lcd.print(F(" .  "));
-      }
+      lcd.setCursor(4, 1);
+      LCD_PrintOnOff(arpRoutingEnabled);
 
-      lcd.setCursor(9, 1); // THRU
-      if (arp_send_notes)
-      {
-        lcd.print(F("Yes "));
-      }
-      else
-      {
-        lcd.print(F("No  "));
-      }
+      lcd.setCursor(9, 1);
+      LCD_PrintOnOff(arp_send_notes);
 
       lcd.setCursor(14, 1); // Groove
       lcd.print(ui_aGroove, DEC);
@@ -1089,8 +1075,8 @@ void UI_Display_Arp()
         ARP PAGE
         []  []   [ ]  []  []
         01234567890123456789
-        CHORDS   cm1 cm2 cm3
-        set cln   *   o   o
+        CHORDS   [1][2][3]
+        REC       *  .  .
       */
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
@@ -1101,17 +1087,23 @@ void UI_Display_Arp()
       {
         LCD_Clear();
         lcd.setCursor(0, 0);
-        lcd.print(F("CHORDS   cm1 cm2 cm3"));
+        lcd.print(F("CHORDS"));
+        lcd.setCursor(9, 0);
+        lcd.print(F("[1]"));
+        lcd.setCursor(13, 0);
+        lcd.print(F("[2]"));
+        lcd.setCursor(17, 0);
+        lcd.print(F("[3]"));
       }
       // 2nd line
       lcd.setCursor(0, 1);
-      lcd.print(F("Rec      "));
+      lcd.print(F("REC      "));
 
       // mem1
       lcd.setCursor(9, 1);
       if (currentChords == CHORDS_MEM1 && learningChord) {
         lcd.print(F(" o "));
-      } else if (currentChords == CHORDS_MEM1 ) {
+      } else if (currentChords == CHORDS_MEM1) {
         lcd.print(F(" * "));
       } else {
         lcd.print(F(" . "));
@@ -1213,7 +1205,7 @@ void UI_Handle_Arp()
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3:  // THRU
+      case SOFT_EDIT_3:  // SEND: toggle arp_send_notes
         arp_send_notes = !arp_send_notes;
         SoftPanel_AckSoftKeyActivity();
         break;

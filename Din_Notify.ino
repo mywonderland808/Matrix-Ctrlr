@@ -67,7 +67,7 @@ static void DIN_TestModeShowButtonLcd(unsigned char dinPin, unsigned char presse
   lcd.setCursor(0, 1);
   lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(DinDescription[dinPin]))));
   lcd.print(F(" "));
-  lcd.print(pressed ? F("*") : F("."));
+  lcd.print(pressed ? F("On ") : F("Off"));
   lcd.print(F("   "));
 }
 

@@ -382,13 +382,13 @@ void UI_Display_Cfg()
       if (SoftPanel.IsNewPage)
       {
         lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-        lcd.print(F("Spd"));
+        lcd.print(F("SPD"));
         lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-        lcd.print(F("Src"));
+        lcd.print(F("SRC"));
         lcd.setCursor(LCD_SOFTKEY_COL3, 0);
-        lcd.print(F("Amt"));
+        lcd.print(F("AMT"));
         lcd.setCursor(LCD_SOFTKEY_COL4, 0);
-        lcd.print(F("Wav"));
+        lcd.print(F("WAV"));
       }
       if (!cfg_masters_row1_temp_overlay())
       {
@@ -409,13 +409,13 @@ void UI_Display_Cfg()
       if (SoftPanel.IsNewPage)
       {
         lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-        lcd.print(F("Amp"));
+        lcd.print(F("AMP"));
         lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-        lcd.print(F("Src"));
+        lcd.print(F("SRC"));
         lcd.setCursor(LCD_SOFTKEY_COL3, 0);
-        lcd.print(F("Amt"));
+        lcd.print(F("AMT"));
         lcd.setCursor(LCD_SOFTKEY_COL4, 0);
-        lcd.print(F("Bnd"));
+        lcd.print(F("BND"));
       }
       if (!cfg_masters_row1_temp_overlay())
       {
@@ -436,9 +436,9 @@ void UI_Display_Cfg()
       if (SoftPanel.IsNewPage)
       {
         lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-        lcd.print(F("Ch"));
+        lcd.print(F("CH"));
         lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-        lcd.print(F("Omn"));
+        lcd.print(F("OMN"));
         lcd.setCursor(LCD_SOFTKEY_COL3, 0);
         lcd.print(F("CC"));
         lcd.setCursor(LCD_SOFTKEY_COL4, 0);
@@ -464,13 +464,13 @@ void UI_Display_Cfg()
       if (SoftPanel.IsNewPage)
       {
         lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-        lcd.print(F("Pd1"));
+        lcd.print(F("PD1"));
         lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-        lcd.print(F("Pd2"));
+        lcd.print(F("PD2"));
         lcd.setCursor(LCD_SOFTKEY_COL3, 0);
-        lcd.print(F("Lv2"));
+        lcd.print(F("LV2"));
         lcd.setCursor(LCD_SOFTKEY_COL4, 0);
-        lcd.print(F("Lv3"));
+        lcd.print(F("LV3"));
       }
       if (!cfg_masters_row1_temp_overlay())
       {
@@ -492,13 +492,13 @@ void UI_Display_Cfg()
       if (SoftPanel.IsNewPage)
       {
         lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-        lcd.print(F("Tune"));
+        lcd.print(F("TUN"));
         lcd.setCursor(LCD_SOFTKEY_COL2, 0);
         lcd.print(F("VIn"));
         lcd.setCursor(LCD_SOFTKEY_COL3, 0);
-        lcd.print(F("Uni"));
+        lcd.print(F("UNI"));
         lcd.setCursor(LCD_SOFTKEY_COL4, 0);
-        lcd.print(F("Trn"));
+        lcd.print(F("TRN"));
       }
       if (!cfg_masters_row1_temp_overlay())
       {
@@ -563,13 +563,13 @@ void UI_Display_Cfg()
       lcd.setCursor(LCD_SOFTKEY_COL1, 1);
       LCD_PrintBCD2(MIDI_CHANNEL);
       lcd.setCursor(LCD_SOFTKEY_COL2, 1);
-      lcd.print(localControl ? F("Y") : F("N"));
+      LCD_PrintOnOff(localControl != 0);
       lcd.setCursor(LCD_SOFTKEY_COL3, 1);
-      lcd.print(mThru_XCc ? F("*") : F("."));
+      LCD_PrintOnOff(mThru_XCc != 0);
       lcd.setCursor(LCD_SOFTKEY_COL4, 1);
-      lcd.print((coreMirrorFlags & CORE_MIRROR_INCOMING_CC) ? F("*") : F("."));
+      LCD_PrintOnOff((coreMirrorFlags & CORE_MIRROR_INCOMING_CC) != 0);
       lcd.setCursor(LCD_SOFTKEY_COL5, 1);
-      lcd.print((coreMirrorFlags & CORE_MIRROR_PATCH_NAV) ? F("*") : F("."));
+      LCD_PrintOnOff((coreMirrorFlags & CORE_MIRROR_PATCH_NAV) != 0);
       break;
 
     case SOFT_PAGE24:
@@ -597,25 +597,25 @@ void UI_Display_Cfg()
         default: lcd.print(F("???")); break;
       }
       lcd.setCursor(LCD_SOFTKEY_COL2, 1);
-      lcd.print(zActive ? F("Y") : F("N"));
+      LCD_PrintOnOff(zActive != 0);
       break;
 
     case SOFT_PAGE22:
       cfg_leds_patch_edit_cfg_on_only();
       if (SoftPanel.IsNewPage)
         LCD_Clear();
-      /* GLB 3/4: Lo/Hi keys, rC in ch, tC out ch, Tr octaves; trailing A-D = ui_Zone (see block comment above). */
+      /* GLB 3/4: LO/HI keys, rC in ch, tC out ch, TRN octaves; trailing A-D = ui_Zone (see block comment above). */
       cfg_lcd_blank_row(0);
       lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-      lcd.print(F("Lo"));
+      lcd.print(F("LO"));
       lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-      lcd.print(F("Hi"));
+      lcd.print(F("HI"));
       lcd.setCursor(LCD_SOFTKEY_COL3, 0);
       lcd.print(F("rC"));
       lcd.setCursor(LCD_SOFTKEY_COL4, 0);
       lcd.print(F("tC"));
       lcd.setCursor(LCD_SOFTKEY_COL5, 0);
-      lcd.print(F("Tr"));
+      lcd.print(F("TRN"));
       lcd.setCursor(19, 0);
       lcd.print((char)((unsigned char)'A' + ui_Zone));
       cfg_lcd_blank_row(1);
