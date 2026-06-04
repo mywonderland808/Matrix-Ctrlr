@@ -144,11 +144,11 @@ arduino_ensure_serial_rx_buffer() {
 }
 
 arduino_run_compile() {
-  local -a compile_args=()
-  if [[ "${DO_CLEAN}" -eq 1 ]]; then
-    compile_args+=(--clean)
-  fi
   echo "==> Compiling sketch"
-  arduino-cli compile "${compile_args[@]}" --fqbn "${FQBN}" "${SKETCH_DIR}"
+  if [[ "${DO_CLEAN}" -eq 1 ]]; then
+    arduino-cli compile --clean --fqbn "${FQBN}" "${SKETCH_DIR}"
+  else
+    arduino-cli compile --fqbn "${FQBN}" "${SKETCH_DIR}"
+  fi
   echo "Compile OK."
 }

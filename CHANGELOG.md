@@ -1,7 +1,7 @@
 # Changelog
 
-Firmware branch: `chore/mega-compat-and-bugfix-split`  
-Compared to: `Matrix-Ctrlr-1.42` (88 commits)
+Firmware version: **1.43** (`release/1.43-mega-refactor`)  
+Compared to: `Matrix-Ctrlr-1.42` (120 commits)
 
 This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-1000 **masters** handling, panel usability, factory test mode, and ARP/sequencer improvements. Build targets Arduino Mega (see [docs/ARDUINO_CLI_SETUP.md](docs/ARDUINO_CLI_SETUP.md)).
 
@@ -94,7 +94,7 @@ Port **A** is the masters capture, edit, and single-port init hub (`MATRIX_DEVIC
 - `./setup.sh --compile` — host-tool checks, Arduino cores/libs, `platform.local.txt`, optional compile
 - `arduino-cli compile --fqbn arduino:avr:mega` from repo root (`Matrix_Ctrlr/`)
 - Scripts under `tools/` for PatchFactory SysEx import, audit CSV, serial monitor (port auto-detect)
-- Cursor editor rules under `.cursor/rules/` (contributors only)
+- Local editor config (gitignored — not in the repository)
 
 ### Post-review firmware fixes (this branch)
 

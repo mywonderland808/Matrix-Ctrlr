@@ -1,0 +1,14 @@
+# Local editor/IDE metadata (not required to build firmware)
+.cursor/
+
+# Arduino CLI / IDE build output
+build/
+*.hex
+*.eep
+*.elf
+*.map
+
+# OS / editor noise
+.DS_Store
+*.swp
+*~

@@ -47,4 +47,3 @@ Upload and serial monitor (port auto-detect when connected):
 ## Optional
 
 - Open [Matrix_Ctrlr.code-workspace](Matrix_Ctrlr.code-workspace) in VS Code.
-- Migrate Cursor chat history between machines: [docs/CURSOR_HISTORY_MIGRATION.md](docs/CURSOR_HISTORY_MIGRATION.md).

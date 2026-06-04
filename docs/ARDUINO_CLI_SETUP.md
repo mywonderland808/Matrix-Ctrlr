@@ -109,10 +109,6 @@ PATCH **GET** and **M1000** masters capture (**MST**, not Matrix-6) need a synth
 - Runtime version is `#define firmware` in `Matrix_Ctrlr.ino`, not the folder name.
 - Release tags and `CHANGELOG.md` may still refer to version numbers (e.g. 1.42).
 
-## Cursor AI history (optional)
-
-Moving chats from another machine is not part of `setup.sh`. See [CURSOR_HISTORY_MIGRATION.md](CURSOR_HISTORY_MIGRATION.md).
-
 ## IDE workspace file
 
 Open `Matrix_Ctrlr.code-workspace` in VS Code, or open the `Matrix_Ctrlr` folder directly.

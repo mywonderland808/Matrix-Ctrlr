@@ -86,18 +86,18 @@ def main() -> int:
     parser.add_argument(
         "--ocr-csv",
         type=Path,
-        default=ROOT / "Matrix1000_patch_names_audit.csv",
+        default=ROOT / "tools" / "Matrix1000_patch_names_audit.csv",
         help="Existing audit CSV (patchbook_ocr column reused)",
     )
     parser.add_argument(
         "--out-csv",
         type=Path,
-        default=ROOT / "Matrix1000_patch_names_audit.csv",
+        default=ROOT / "tools" / "Matrix1000_patch_names_audit.csv",
     )
     parser.add_argument(
         "--legend",
         type=Path,
-        default=ROOT / "Matrix1000_patch_names_audit_legend.txt",
+        default=ROOT / "tools" / "Matrix1000_patch_names_audit_legend.txt",
     )
     args = parser.parse_args()
 

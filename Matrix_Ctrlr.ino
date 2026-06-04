@@ -87,7 +87,7 @@
 #include "hostlink.h"
 #include "chords.h"
 
-#define firmware "1.42 "
+#define firmware "1.43 "
 
 // http://www.arduino.cc/cgi-bin/yabb2/YaBB.pl?num=1208715493/11
 #define FASTADC 0 // try setting to 1 later when unused AINs are tied to ground

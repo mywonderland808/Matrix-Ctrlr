@@ -6,7 +6,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INO = ROOT / "factory_patch.ino"
-CSV = ROOT / "Matrix1000_patch_names_audit.csv"
+CSV = ROOT / "tools" / "Matrix1000_patch_names_audit.csv"
 
 
 def load_fixes():
