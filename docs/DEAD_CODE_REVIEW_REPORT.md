@@ -13,7 +13,7 @@
   - CC 94 unison detune behavior
   - Boot/persistence smoke and soft-key/PAGE behavior
   - Temporary LCD message lock
-  - Source checklist: `REGRESSION_CHECKLIST.md`
+  - Source checklist: [REGRESSION_CHECKLIST.md](REGRESSION_CHECKLIST.md)
 
 ## Removed (low risk, verified dead)
 - `device.h`
@@ -38,6 +38,9 @@
   - Reason: may be intentional release artifacts; delete only if repository policy confirms source-only distribution.
 
 ## Needs Runtime Verification before removal
+
+Open items are summarized in [TODO.md](../TODO.md) (dead code + French sweep). This section remains the audit record.
+
 - Legacy behavior/comment hotspots:
   - `router.ino` legacy sections around MIDI routing and system config handling.
   - `ui_filter.ino` legacy filter sustain behavior toggles.

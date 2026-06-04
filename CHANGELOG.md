@@ -3,7 +3,7 @@
 Firmware branch: `chore/mega-compat-and-bugfix-split`  
 Compared to: `Matrix-Ctrlr-1.42` (88 commits)
 
-This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-1000 **masters** handling, panel usability, factory test mode, and ARP/sequencer improvements. Build targets Arduino Mega (see `ARDUINO_CLI_SETUP.md`).
+This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-1000 **masters** handling, panel usability, factory test mode, and ARP/sequencer improvements. Build targets Arduino Mega (see [docs/ARDUINO_CLI_SETUP.md](docs/ARDUINO_CLI_SETUP.md)).
 
 ---
 
@@ -46,7 +46,7 @@ This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-
 - After update, **check CONFIGURE → DMP** if you rely on master settings on multiple Matrix-1000s: capture or init masters on port A before a full dump.
 - **Matrix-6 on port A:** **MST** is unavailable (set **DEV** or use a 1K on A for masters). Pre-MST firmware pushed a **M1000-format** global SysEx to the M6 at boot; that automatic push is gone.
 - If internal EEPROM was already configured, your MIDI channel, zones, and mirrors should be preserved; truly blank boards still get a one-time global init.
-- For factory or repair benches, use **F1 + F2** test mode and `REGRESSION_CHECKLIST.md` before shipping.
+- For factory or repair benches, use **F1 + F2** test mode and [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md) before shipping.
 
 ---
 
@@ -99,7 +99,7 @@ Port **A** is the masters capture, edit, and single-port init hub (`MATRIX_DEVIC
 
 Boot runs virgin EEPROM init before TestMode; F1+F2 is re-checked before patch recall; boot UI settle gates all DIN and live-panel handlers. Masters: `0xFF` EEPROM guard on Bnd decode (blank-EEPROM unit showed 15, defaults to 2); checksum on import, capture-only commit to EEPROM, M6/port-A guards on commit/DUMP/sync, capture cancelled before FORMAT. ARP: `aChordPlay` raised 128→160 to match `ARP_MAX_NOTES=10` at max encoder settings (buffer was exactly tight at 8 notes; raising to 10 without resizing caused out-of-bounds reads); hold-key counter moved after duplicate check so re-pressing a held note no longer drifts `arpHoldKeysDownCount`. PC re-enters M6 remote edit; PATCH browse preserves row-1 temp messages; ARMED column LEDs survive refresh-only soft-panel updates.
 
-Full manual test list: [`REGRESSION_CHECKLIST.md`](REGRESSION_CHECKLIST.md) (§1–§11, §15, boot §8).
+Full manual test list: [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md) (§1–§11, §15, boot §8).
 
 ---
 

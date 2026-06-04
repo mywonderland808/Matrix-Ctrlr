@@ -72,4 +72,4 @@ cd Matrix_Ctrlr
 ./setup.sh --compile --clean
 ```
 
-See [ARDUINO_CLI_SETUP.md](../ARDUINO_CLI_SETUP.md) for SRIO, upload, and serial port notes.
+See [ARDUINO_CLI_SETUP.md](ARDUINO_CLI_SETUP.md) for SRIO, upload, and serial port notes.

@@ -19,7 +19,7 @@ Only **Core** and **Matrix port A** have DIN **input and output** on the control
 
 ## Build setup
 
-1. Install host tools — [tools/HOST_PACKAGES.md](tools/HOST_PACKAGES.md) (`arduino-cli`, `git`, `python3`, pyserial).
+1. Install host tools — [docs/HOST_PACKAGES.md](docs/HOST_PACKAGES.md) (`arduino-cli`, `git`, `python3`, pyserial).
 2. Place `SRIO_mxctr` in the arduino-cli user libraries folder (see `arduino-cli config get directories.user`; on macOS that is `~/Documents/Arduino/libraries/SRIO_mxctr/`).
 3. Run setup from the repository root:
 
@@ -28,7 +28,7 @@ chmod +x ./setup.sh
 ./setup.sh --compile --clean
 ```
 
-Full details: [ARDUINO_CLI_SETUP.md](ARDUINO_CLI_SETUP.md).
+Full details: [docs/ARDUINO_CLI_SETUP.md](docs/ARDUINO_CLI_SETUP.md).
 
 Upload and serial monitor (port auto-detect when connected):
 
@@ -37,6 +37,12 @@ Upload and serial monitor (port auto-detect when connected):
 ./tools/flash_and_monitor.sh --upload-only   # upload + monitor only
 ./tools/serial_monitor.sh                    # monitor only
 ```
+
+## Docs
+
+- Index: [docs/README.md](docs/README.md)
+- Future work: [TODO.md](TODO.md)
+- Release testing: [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md)
 
 ## Optional
 

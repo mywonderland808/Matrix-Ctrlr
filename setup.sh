@@ -15,7 +15,7 @@ usage() {
   echo "  --compile   Build sketch after dependency setup"
   echo "  --clean     Pass --clean to arduino-cli compile (use on first setup after platform.local.txt)"
   echo ""
-  echo "Install host tools first; see tools/HOST_PACKAGES.md"
+  echo "Install host tools first; see docs/HOST_PACKAGES.md"
 }
 
 ensure_host_tools() {
@@ -37,7 +37,7 @@ ensure_host_tools() {
   if [[ "${missing}" -ne 0 ]]; then
     echo ""
     echo "Install the tools above using your system package manager or pip."
-    echo "See: ${REPO_DIR}/tools/HOST_PACKAGES.md"
+    echo "See: ${REPO_DIR}/docs/HOST_PACKAGES.md"
     exit 1
   fi
 }

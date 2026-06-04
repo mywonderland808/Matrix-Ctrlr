@@ -106,6 +106,6 @@ def open_serial_port(device: str, baud: int = 115200, timeout: float = 0.05) -> 
         if not _LINUX:
             raise RuntimeError(
                 "pyserial is not installed (required on macOS). "
-                "Install via your package manager or pip; see tools/HOST_PACKAGES.md"
+                "Install via your package manager or pip; see docs/HOST_PACKAGES.md"
             ) from None
         return LinuxSerialPort(device, baud=baud, timeout=timeout)

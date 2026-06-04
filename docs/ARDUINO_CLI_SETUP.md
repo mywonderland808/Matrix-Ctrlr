@@ -11,7 +11,7 @@ cd Matrix_Ctrlr
 
 ## Quick start (all platforms)
 
-1. Install host tools — see [tools/HOST_PACKAGES.md](tools/HOST_PACKAGES.md) (`arduino-cli`, `git`, `python3`, pyserial).
+1. Install host tools — see [HOST_PACKAGES.md](HOST_PACKAGES.md) (`arduino-cli`, `git`, `python3`, pyserial).
 2. Copy custom library `SRIO_mxctr` into the arduino-cli user libraries directory (see below). On macOS that is not `~/Arduino/libraries`.
 3. From the repository root:
 
@@ -34,7 +34,7 @@ Legacy entry point: `./setup_arduino_cli.sh` (same Arduino steps; use `./setup.s
 | `git` | EEPROM library clone during setup |
 | `python3` + pyserial | `tools/import_patchfactory_serial.py`, port auto-detect |
 
-Details and example commands: [tools/HOST_PACKAGES.md](tools/HOST_PACKAGES.md).
+Details and example commands: [HOST_PACKAGES.md](HOST_PACKAGES.md).
 
 ## Required custom library
 
@@ -92,7 +92,7 @@ Override port: `MATRIX_SERIAL_PORT=/dev/ttyACM0 ./tools/flash_and_monitor.sh` or
 | Matrix B (`MIDI2` / `Serial2`) | OUT only |
 | Matrix C / D (`MIDI4` / `MIDI5`) | OUT only |
 
-PATCH **GET** and **M1000** masters capture (**MST**, not Matrix-6) need a synth reply on **port A** (or Core proxy). Wire dumps are **351** or **355** bytes; see [docs/M1000_MASTERS_SYSEX.md](docs/M1000_MASTERS_SYSEX.md). Port wiring: [docs/HARDWARE_MIDI_PORTS.md](docs/HARDWARE_MIDI_PORTS.md).
+PATCH **GET** and **M1000** masters capture (**MST**, not Matrix-6) need a synth reply on **port A** (or Core proxy). Wire dumps are **351** or **355** bytes; see [M1000_MASTERS_SYSEX.md](M1000_MASTERS_SYSEX.md). Port wiring: [HARDWARE_MIDI_PORTS.md](HARDWARE_MIDI_PORTS.md).
 
 ## Serial ports by OS
 
@@ -111,8 +111,8 @@ PATCH **GET** and **M1000** masters capture (**MST**, not Matrix-6) need a synth
 
 ## Cursor AI history (optional)
 
-Moving chats from another machine is not part of `setup.sh`. See [docs/CURSOR_HISTORY_MIGRATION.md](docs/CURSOR_HISTORY_MIGRATION.md).
+Moving chats from another machine is not part of `setup.sh`. See [CURSOR_HISTORY_MIGRATION.md](CURSOR_HISTORY_MIGRATION.md).
 
 ## IDE workspace file
 
-Open `Matrix_Ctrlr.code-workspace` in Cursor/VS Code, or open the `Matrix_Ctrlr` folder directly.
+Open `Matrix_Ctrlr.code-workspace` in VS Code, or open the `Matrix_Ctrlr` folder directly.

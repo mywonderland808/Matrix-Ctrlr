@@ -66,7 +66,7 @@ arduino_install_cores_and_libs() {
   fi
   if ! command -v git >/dev/null 2>&1; then
     echo "ERROR: git is not installed or not in PATH."
-    echo "See: ${REPO_DIR}/tools/HOST_PACKAGES.md"
+    echo "See: ${REPO_DIR}/docs/HOST_PACKAGES.md"
     exit 1
   fi
 

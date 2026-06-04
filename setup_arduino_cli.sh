@@ -48,7 +48,7 @@ arduino_prepend_path_hints
 
 if ! command -v arduino-cli >/dev/null 2>&1; then
   echo "ERROR: arduino-cli is not installed or not in PATH."
-  echo "See tools/HOST_PACKAGES.md or run ./setup.sh after installing host tools."
+  echo "See docs/HOST_PACKAGES.md or run ./setup.sh after installing host tools."
   exit 1
 fi
 

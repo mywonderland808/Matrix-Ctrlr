@@ -103,7 +103,7 @@ void Boot(void)
   /////////////////////// recall patch config ////////////////////////
   /*
     Boot patch recall — keep this block in sync if Device_Init, PATCH_RecallSlot, or the
-    sequence below changes (see REGRESSION_CHECKLIST.md §8, “Boot recall documentation”).
+    sequence below changes (see docs/REGRESSION_CHECKLIST.md §8, “Boot recall documentation”).
 
     1) Read which synth type is on each MIDI port (Matrix-1000 vs Matrix-6) from EEPROM.
 

@@ -105,7 +105,7 @@ Before the **MST** module, `Boot()` called `SendGlobalParameters()` on **Core an
 
 So a **Matrix-6 on port A** still received the Ctrlr’s stored **M1000-shaped** master dump at boot — not an M6 capture, and not a correct native M6 global transfer. There was no synth **GET** path for M6 masters in that firmware either.
 
-Current firmware: **no** master SysEx at boot; capture/edit/DMP are **M1000-only** via **MST** (see §15 in [REGRESSION_CHECKLIST.md](../REGRESSION_CHECKLIST.md)).
+Current firmware: **no** master SysEx at boot; capture/edit/DMP are **M1000-only** via **MST** (see §15 in [REGRESSION_CHECKLIST.md](REGRESSION_CHECKLIST.md)).
 
 ## UI / API (short)
 
@@ -156,6 +156,6 @@ Checksum **MISMATCH** on some Tauntek units is expected on port A (import still 
 
 ## Related
 
-- Regression: [REGRESSION_CHECKLIST.md](../REGRESSION_CHECKLIST.md) §15, §16.7  
+- Regression: [REGRESSION_CHECKLIST.md](REGRESSION_CHECKLIST.md) §15, §16.7  
 - Oberheim map indices: `matrix_masters.h` (`MATRIX_MASTER_IDX_*`)  
 - Factory 351 B reference: `chaosmatrix.ino` (comment block above `defaultMatrixMasters[]`)

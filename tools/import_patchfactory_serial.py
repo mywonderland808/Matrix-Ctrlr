@@ -61,7 +61,7 @@ def detect_default_serial_port() -> str:
     except ImportError as exc:
         raise SystemExit(
             "pyserial is required for port auto-detect. "
-            "Install it or pass --port. See tools/HOST_PACKAGES.md"
+            "Install it or pass --port. See docs/HOST_PACKAGES.md"
         ) from exc
 
     ranked: list[tuple[int, str]] = []
