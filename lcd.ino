@@ -609,3 +609,11 @@ void LCD_DisplayMstSigned3(int signedValue)
     lcd.print('-');
   lcd.print(magnitude, DEC);
 }
+
+void LCD_PrintOnOff(bool enabled)
+{
+  if (enabled)
+    lcd.print(F("On "));
+  else
+    lcd.print(F("Off"));
+}
