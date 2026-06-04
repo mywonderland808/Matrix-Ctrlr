@@ -560,19 +560,54 @@ void Insert_SeqRest(unsigned char param)
 /////////////////////////////////////////////////////////////////////////////////////////
 // used to play the seq
 /////////////////////////////////////////////////////////////////////////////////////////
-void UI_Seq_StopPlaybackFromLatch(void)
+static void SEQ_SendNoteOffForStep(unsigned char stepIndex)
 {
-  if (!ui_seqPlay || !seqTriggerActive)
+  if (stepIndex >= SeqPlaybackSteps())
     return;
 
+  unsigned char stepVelocity = sequence[stepIndex][1];
+  if (stepVelocity == 0 || stepVelocity > 127)
+    return;
+
+  unsigned char transposedPitch = sequence[stepIndex][0] - sequence[0][0] + playSeqTrigger[0]
+      + ((ui_TrspB << 2) + (ui_TrspB << 3) - 36);
+  MatrixDevice_SendNoteOff(device, transposedPitch, 0, MIDI_CHANNEL);
+  if (arp_send_notes)
+    MIDI3.sendNoteOff(transposedPitch, 0, MIDI_CHANNEL);
+}
+
+void UI_Seq_StopPlayback(void)
+{
   seqTriggerActive = false;
+  playSeqTrigger[3] = true;
+  seqTick = 0;
+
+  SEQ_ReleaseSoundingNote();
+  SEQ_SendNoteOffForStep(seqPlayStep);
+
+  seqPlayStep = 0;
+  skipSeqStep = 0;
+
   if (seqTriggerKeyNote != 255)
     SEQ_SetTriggerFromKeyEvent(seqTriggerKeyNote, 0, MIDI_CHANNEL, false);
-  else if (seqLastSoundingNote != 255)
-    MatrixDevice_SendNoteOff(device, seqLastSoundingNote, 0, MIDI_CHANNEL);
 
   seqTriggerKeyHeld = false;
   seqTriggerKeyNote = 255;
+}
+
+void UI_Seq_StopPlaybackFromLatch(void)
+{
+  UI_Seq_StopPlayback();
+}
+
+static void SEQ_ReleaseSoundingNote(void)
+{
+  if (seqLastSoundingNote == 255)
+    return;
+
+  MatrixDevice_SendNoteOff(device, seqLastSoundingNote, 0, MIDI_CHANNEL);
+  if (arp_send_notes)
+    MIDI3.sendNoteOff(seqLastSoundingNote, 0, MIDI_CHANNEL);
   seqLastSoundingNote = 255;
 }
 
@@ -586,13 +621,8 @@ void SEQ_SetTriggerFromKeyEvent(byte pitch, byte velocity, byte channel, bool ty
     /* Retrigger: new NoteOn while sequence already running.
        Send NoteOff only for the specific pitch the SEQ last played, so ARP and
        other voices on the same channel are left untouched. */
-    if (type && seqTriggerKeyHeld && seqLastSoundingNote != 255)
-    {
-      MatrixDevice_SendNoteOff(device, seqLastSoundingNote, 0, MIDI_CHANNEL);
-      if (arp_send_notes)
-        MIDI3.sendNoteOff(seqLastSoundingNote, 0, MIDI_CHANNEL);
-      seqLastSoundingNote = 255;
-    }
+    if (type && seqTriggerKeyHeld)
+      SEQ_ReleaseSoundingNote();
 
     /* Sequencer trigger is monophonic: latch while trigger key is held, release on NoteOff. */
     seqTriggerKeyHeld = type ? true : false;
@@ -660,6 +690,7 @@ void SEQ_PlayFromClockTick(void)
       }
       else // else normal note
       {
+        SEQ_ReleaseSoundingNote();
         seqLastSoundingNote = sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36);
         MatrixDevice_SendNoteOn(device, seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         if (arp_send_notes)
@@ -830,6 +861,7 @@ void SEQ_PlayFromGateEdge(bool gateHigh)
       }
       else // else normal note
       {
+        SEQ_ReleaseSoundingNote();
         seqLastSoundingNote = sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36);
         MatrixDevice_SendNoteOn(device, seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         if (arp_send_notes)
