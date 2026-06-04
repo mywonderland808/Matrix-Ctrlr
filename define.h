@@ -133,6 +133,11 @@
 #define CORE_MIRROR_PATCH_NAV  0x02 /*!< ui_patch: INC/DEC/encoder announce bank+prog on Core OUT */
 //#define EEPROM_SYS_BPM 44
 
+/* Chord memory slots 1–3 (global, not per-patch): magic + 3×(count + 6 rel pitch + 6 vel) = 40 B. */
+#define EEPROM_CHORD_MAGIC   44
+#define CHORD_EEPROM_MAGIC   0x43
+#define EEPROM_CHORD_BASE    45  /* ..83 inclusive */
+
 extern unsigned char coreMirrorFlags;
 
 /* M1000 SysEx master block in int EEPROM (not Ctrlr MIDI channel / zones / CLK). */

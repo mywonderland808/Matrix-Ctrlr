@@ -7,6 +7,7 @@
 #include "define.h"
 #include "din.h"
 #include "matrix_masters.h"
+#include "chords.h"
 
 ///////////////////////////////////////////////////////////
 // Boot sequence
@@ -150,6 +151,7 @@ void Boot(void)
   UI_Arp_ResetRuntime();
   ARP_ResetChordStack();
   initChords();
+  ChordEeprom_Load();
   delay(200);
 
   /////////////////////// recall silent notes ////////////////////////

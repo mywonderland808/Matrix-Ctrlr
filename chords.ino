@@ -5,6 +5,9 @@
 */
 #include "Midi.h"
 #include "device.h"
+#include "chords.h"
+#include "define.h"
+#include <EEPROM.h>
 
 unsigned char defaultChord[6][2] = {
   {0, 100}, // C
@@ -16,32 +19,114 @@ unsigned char defaultChord[6][2] = {
 };
 unsigned char chordsMemoArray[3][6][2]; // 3 memories of 6 notes chords including pitch and velocity
 unsigned char currentChords; // cm1, cm2, cm3
-static unsigned char chordSize[3]; // note count per slot; index with chordmem - 1 (chordmem is CHORDS_MEM1..3)
-#define CHORDS_MEM0 0 // NULL
-#define CHORDS_MEM1 1
-#define CHORDS_MEM2 2
-#define CHORDS_MEM3 3
 bool learningChord;
+static unsigned char chordSize[3]; // note count per slot; index with chordmem - 1 (chordmem is CHORDS_MEM1..3)
+static unsigned char chordPosition;
+static bool chordLearnSavePending;
+static unsigned char chordLearnSaveSlot;
+
+#define CHORD_EEPROM_SLOT_BYTES 13u
+
+static unsigned char ChordEepromSlotAddress(unsigned char slotIndex)
+{
+  return (unsigned char)(EEPROM_CHORD_BASE + slotIndex * CHORD_EEPROM_SLOT_BYTES);
+}
+
+void ChordLearn_ResetWriter(unsigned char chordmem)
+{
+  unsigned char slotIndex;
+  unsigned char noteIndex;
+
+  if (chordmem < CHORDS_MEM1 || chordmem > CHORDS_MEM3)
+    return;
+
+  slotIndex = chordmem - 1;
+  chordPosition = 0;
+  chordSize[slotIndex] = 0;
+
+  for (noteIndex = 0; noteIndex < 6; ++noteIndex)
+  {
+    chordsMemoArray[slotIndex][noteIndex][0] = 0;
+    chordsMemoArray[slotIndex][noteIndex][1] = 0;
+  }
+}
+
+void ChordEeprom_Load(void)
+{
+  unsigned char slotIndex;
+  unsigned char noteIndex;
+  unsigned char slotAddress;
+  unsigned char noteCount;
+
+  if (EEPROM.read(EEPROM_CHORD_MAGIC) != CHORD_EEPROM_MAGIC)
+    return;
+
+  for (slotIndex = 0; slotIndex < 3; ++slotIndex)
+  {
+    slotAddress = ChordEepromSlotAddress(slotIndex);
+    noteCount = EEPROM.read(slotAddress);
+    if (noteCount > 6)
+      noteCount = 0;
+
+    chordSize[slotIndex] = noteCount;
+
+    for (noteIndex = 0; noteIndex < 6; ++noteIndex)
+    {
+      chordsMemoArray[slotIndex][noteIndex][0] = EEPROM.read(slotAddress + 1 + noteIndex);
+      chordsMemoArray[slotIndex][noteIndex][1] = EEPROM.read(slotAddress + 7 + noteIndex);
+    }
+  }
+}
+
+void ChordEeprom_ServicePendingSave(void)
+{
+  unsigned char slotIndex;
+  unsigned char noteIndex;
+  unsigned char slotAddress;
+  unsigned char noteCount;
+
+  if (!chordLearnSavePending)
+    return;
+
+  chordLearnSavePending = false;
+  slotIndex = chordLearnSaveSlot;
+  noteCount = chordSize[slotIndex];
+  slotAddress = ChordEepromSlotAddress(slotIndex);
+
+  if (EEPROM.read(EEPROM_CHORD_MAGIC) != CHORD_EEPROM_MAGIC)
+    EEPROM.update(EEPROM_CHORD_MAGIC, CHORD_EEPROM_MAGIC);
+
+  EEPROM.update(slotAddress, noteCount);
+
+  for (noteIndex = 0; noteIndex < 6; ++noteIndex)
+  {
+    EEPROM.update(slotAddress + 1 + noteIndex, chordsMemoArray[slotIndex][noteIndex][0]);
+    EEPROM.update(slotAddress + 7 + noteIndex, chordsMemoArray[slotIndex][noteIndex][1]);
+  }
+}
 
 ///////////////////////////////////////////////////////////////////
 // initialisation of chords
 ///////////////////////////////////////////////////////////////////
 void initChords(void)
 {
-  for (unsigned char i = 0; i < 3; i++)
+  unsigned char slotIndex;
+  unsigned char noteIndex;
+
+  for (slotIndex = 0; slotIndex < 3; ++slotIndex)
   {
-    for (unsigned char j = 0; j < 6; j++)
+    for (noteIndex = 0; noteIndex < 6; ++noteIndex)
     {
-      for (unsigned char k = 0; k < 2; k++)
-      {
-        chordsMemoArray[i][j][k] = 0; //defaultChord[j][k];
-      }
+      chordsMemoArray[slotIndex][noteIndex][0] = 0;
+      chordsMemoArray[slotIndex][noteIndex][1] = 0;
     }
   }
 
-  for (unsigned char i = 0; i < 3; i++)
-    chordSize[i] = 0;
+  for (slotIndex = 0; slotIndex < 3; ++slotIndex)
+    chordSize[slotIndex] = 0;
 
+  chordPosition = 0;
+  chordLearnSavePending = false;
   learningChord = false;
 }
 
@@ -51,9 +136,8 @@ void initChords(void)
 bool learnChord(bool state)
 {
   // active ON when KEY1 is pressed and OFF on first noteOff received
-  // used by display to show * or o
+  // used by display to show learn state
 
-  //learningChord = !learningChord;
   return state;
 }
 
@@ -62,13 +146,7 @@ bool learnChord(bool state)
 ///////////////////////////////////////////////////////////////////
 void CLEAN_CHORD(unsigned char chordmem)
 {
-
-  for (unsigned char i = 0; i < 6; i++) {
-    LEARN_CHORD(0, 0, MIDI_CHANNEL, chordmem, true);
-  }
-
-  //  for (unsigned char i = 0; i < 3; i++)
-  //    chordSize[chordmem] = 1;
+  ChordLearn_ResetWriter(chordmem);
 }
 
 ///////////////////////////////////////////////////////////////////
@@ -76,7 +154,6 @@ void CLEAN_CHORD(unsigned char chordmem)
 ///////////////////////////////////////////////////////////////////
 void LEARN_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem, bool status)
 {
-  static unsigned char chordPosition;
   unsigned char chordSlotIndex;
 
   if (chordPosition >= 6)
@@ -112,16 +189,11 @@ void LEARN_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem
     }
 #endif
 
-    // rapport harmonique des differents membres du tableau :
-    /* // Alpes Machines method
-      for (unsigned char i = chordPosition + 1; i > 0; --i) { // for (int i = 10; i > 0; --i) {
-      unsigned char newPitch = chordsMemoArray[chordSlotIndex][i - 1][0] - chordsMemoArray[chordSlotIndex][0][0];
-      chordsMemoArray[chordSlotIndex][i - 1][0] = newPitch;
-      }
-    */
-    // Roland Juno2 method
-    signed char transposition = 60 - chordsMemoArray[chordSlotIndex][0][0]; // to bring the recorded chord back to center C4
-    for (unsigned char i = chordSize[chordSlotIndex] + 1; i > 0; --i) { // for (int i = 10; i > 0; --i) {
+    // Roland Juno2 method: rebase all notes relative to C4 (60) so playback transposes from the trigger key.
+    // Loop must iterate exactly chordSize times (indices chordSize-1 down to 0); +1 was an off-by-one that
+    // wrote one past the end of chordsMemoArray[slot] when chordSize == 6, corrupting adjacent memory.
+    signed char transposition = 60 - chordsMemoArray[chordSlotIndex][0][0]; // bring lowest note to C4
+    for (unsigned char i = chordSize[chordSlotIndex]; i > 0; --i) {
       unsigned char newPitch = chordsMemoArray[chordSlotIndex][i - 1][0] - chordsMemoArray[chordSlotIndex][0][0];
       chordsMemoArray[chordSlotIndex][i - 1][0] = newPitch - transposition;
     }
@@ -134,9 +206,10 @@ void LEARN_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem
     }
 #endif
 
-    // reset for next time by a noteOff msg
     transposition = 0; // reset
     chordPosition = 0;
+    chordLearnSaveSlot = chordSlotIndex;
+    chordLearnSavePending = true;
 #if DEBUG_CHORDM
     Serial.print(F("reset for next time by a noteOff msg /chordPosition = ")); Serial.println(chordPosition, DEC);
 #endif
