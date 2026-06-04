@@ -17,5 +17,7 @@ void PLAY_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem,
 void ChordLearn_ResetWriter(unsigned char chordmem);
 void ChordEeprom_Load(void);
 void ChordEeprom_ServicePendingSave(void);
+void ChordMemory_SetActive(unsigned char newChords);
+void ChordMemory_ToggleSlot(unsigned char slotMem);
 
 #endif

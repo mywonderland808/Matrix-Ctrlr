@@ -17,6 +17,7 @@ This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-
 - **Program Change from MIDI** — Incoming program changes on each Matrix port update the correct UART and device context (including Matrix-6 vs 1000 selection).
 - **Soft keys and LEDs** — Menu navigation, PAGE/SHIFT+PAGE, and “armed” column LEDs behave more consistently across EDIT, FILTER, and CONFIGURE pages.
 - **ARP / sequencer** — Legato and gate timing fixes, clearer loop display, demo patterns on presets 8–9, more reliable bank storage for sequence data, and corrected hold-key tracking (re-pressing a held note no longer delays new-chord replacement).
+- **Chord memory** — Switching chord memory slots or turning chord memory off while keys are held no longer leaves stale notes playing.
 - **Factory hardware test** — Hold **F1 + F2** during early boot for a dedicated test screen (keys, LEDs, pots, encoder) before normal operation.
 - **I2C recovery** — Bankstick and host traffic use a Wire timeout so a stuck bus is less likely to freeze the controller forever.
 

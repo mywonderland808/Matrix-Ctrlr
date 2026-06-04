@@ -1544,15 +1544,15 @@ void UI_Handle_Arp()
       //case SOFT_EDIT_2: learningChord = false; CLEAN_CHORD(currentChords); /*currentChords == CHORDS_MEM0;*/ break;
 
       case SOFT_EDIT_3:
-        if (currentChords == CHORDS_MEM1) currentChords = CHORDS_MEM0; else currentChords = CHORDS_MEM1;
+        ChordMemory_ToggleSlot(CHORDS_MEM1);
         SoftPanel_AckSoftKeyActivity();
         break;
       case SOFT_EDIT_4:
-        if (currentChords == CHORDS_MEM2) currentChords = CHORDS_MEM0; else currentChords = CHORDS_MEM2;
+        ChordMemory_ToggleSlot(CHORDS_MEM2);
         SoftPanel_AckSoftKeyActivity();
         break;
       case SOFT_EDIT_5:
-        if (currentChords == CHORDS_MEM3) currentChords = CHORDS_MEM0; else currentChords = CHORDS_MEM3;
+        ChordMemory_ToggleSlot(CHORDS_MEM3);
         SoftPanel_AckSoftKeyActivity();
         break;
 

@@ -26,10 +26,56 @@ static bool chordLearnSavePending;
 static unsigned char chordLearnSaveSlot;
 
 #define CHORD_EEPROM_SLOT_BYTES 13u
+#define CHORD_HELD_TRIGGER_MAX 16u
+
+struct ChordHeldTrigger_t
+{
+  unsigned char pitch;
+  unsigned char mem;
+};
+
+static ChordHeldTrigger_t chordHeldTriggers[CHORD_HELD_TRIGGER_MAX];
+static unsigned char chordHeldTriggerCount;
 
 static unsigned char ChordEepromSlotAddress(unsigned char slotIndex)
 {
   return (unsigned char)(EEPROM_CHORD_BASE + slotIndex * CHORD_EEPROM_SLOT_BYTES);
+}
+
+static void ChordHeld_Register(unsigned char pitch, unsigned char chordmem)
+{
+  unsigned char index;
+
+  for (index = 0; index < chordHeldTriggerCount; ++index)
+  {
+    if (chordHeldTriggers[index].pitch == pitch)
+    {
+      chordHeldTriggers[index].mem = chordmem;
+      return;
+    }
+  }
+
+  if (chordHeldTriggerCount >= CHORD_HELD_TRIGGER_MAX)
+    return;
+
+  chordHeldTriggers[chordHeldTriggerCount].pitch = pitch;
+  chordHeldTriggers[chordHeldTriggerCount].mem = chordmem;
+  ++chordHeldTriggerCount;
+}
+
+static void ChordHeld_Unregister(unsigned char pitch)
+{
+  unsigned char index;
+
+  for (index = 0; index < chordHeldTriggerCount; ++index)
+  {
+    if (chordHeldTriggers[index].pitch != pitch)
+      continue;
+
+    --chordHeldTriggerCount;
+    chordHeldTriggers[index] = chordHeldTriggers[chordHeldTriggerCount];
+    return;
+  }
 }
 
 void ChordLearn_ResetWriter(unsigned char chordmem)
@@ -140,6 +186,7 @@ void initChords(void)
   chordPosition = 0;
   chordLearnSavePending = false;
   learningChord = false;
+  chordHeldTriggerCount = 0;
 }
 
 ///////////////////////////////////////////////////////////////////
@@ -262,6 +309,7 @@ void PLAY_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem,
       for (unsigned char i = 0; i < chordSize[chordSlotIndex]; i++) {
         MatrixDevice_SendNoteOn(device, pitch + chordsMemoArray[chordSlotIndex][i][0], velocity, channel);
       }
+      ChordHeld_Register(pitch, chordmem);
 
 #if DEBUG_CHORDM
       //print played notes :
@@ -276,6 +324,7 @@ void PLAY_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem,
       for (unsigned char i = 0; i < chordSize[chordSlotIndex]; i++) {
         MatrixDevice_SendNoteOff(device, pitch + chordsMemoArray[chordSlotIndex][i][0], velocity, channel);
       }
+      ChordHeld_Unregister(pitch);
 
 #if DEBUG_CHORDM
       //print played notes :
@@ -288,4 +337,38 @@ void PLAY_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem,
 
     default: break;
   }
+}
+
+static void ChordHeld_ReleaseAll(void)
+{
+  unsigned char releasesRemaining = chordHeldTriggerCount;
+
+  while (releasesRemaining > 0)
+  {
+    unsigned char pitch = chordHeldTriggers[0].pitch;
+    unsigned char mem = chordHeldTriggers[0].mem;
+    PLAY_CHORD(pitch, 0, MIDI_CHANNEL, mem, OFF);
+    --releasesRemaining;
+  }
+}
+
+void ChordMemory_SetActive(unsigned char newChords)
+{
+  if (newChords == currentChords)
+    return;
+
+  ChordHeld_ReleaseAll();
+  learningChord = false;
+  currentChords = newChords;
+}
+
+void ChordMemory_ToggleSlot(unsigned char slotMem)
+{
+  if (slotMem < CHORDS_MEM1 || slotMem > CHORDS_MEM3)
+    return;
+
+  if (currentChords == slotMem)
+    ChordMemory_SetActive(CHORDS_MEM0);
+  else
+    ChordMemory_SetActive(slotMem);
 }
