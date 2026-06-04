@@ -330,24 +330,44 @@ unsigned char UI_Arp_SplitModeIsFullKeybed(void)
   return (unsigned char)(ui_SetAB == ROUTER_SPLIT_FULL_KEYBED);
 }
 
+/* Flush hold/latch and chord stack while routing is still enabled (ReleaseLatched updates aChord). */
+static void UI_Arp_DisarmArpRouting(void)
+{
+  if (ui_aHold)
+    UI_Arp_SetHold(false);
+  else if (latchCounter > 0 || cc64ArpSustainActive)
+  {
+    ARP_ReleaseLatchedNoteOffs(true);
+    cc64ArpSustainActive = false;
+    ARP_SyncHoldStackEngage();
+  }
+  cc64ArpSustainActive = false;
+  ARP_DisarmPlayback();
+}
+
+static void UI_Arp_DisarmSeqRouting(void)
+{
+  UI_Seq_StopPlayback();
+  if (ui_seqLatch)
+    UI_Arp_SetSeqLatch(false);
+  cc64SeqLatchActive = false;
+  cc64SeqLatchPedalHeld = false;
+  ui_seqRec = false;
+  playSeqTrigger[0] = 0;
+  playSeqTrigger[1] = 0;
+  playSeqTrigger[3] = true;
+}
+
 static void UI_Arp_ClearSeqRoutingState(void)
 {
-  ui_seqRec = false;
+  UI_Arp_DisarmSeqRouting();
   ui_seqPlay = false;
-  ui_seqLatch = false;
-  seqTick = 0;
-  seqTriggerActive = false;
-  seqTriggerKeyHeld = false;
-  seqTriggerKeyNote = 255;
-  seqLastSoundingNote = 255;
 }
 
 static void UI_Arp_ClearArpRoutingState(void)
 {
-  if (ui_aHold)
-    ARP_ReleaseLatchedNoteOffs(true);
+  UI_Arp_DisarmArpRouting();
   arpRoutingEnabled = false;
-  active_arp = false;
 }
 
 void UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed(void)
@@ -402,6 +422,7 @@ void UI_Arp_SetHold(bool holdOn)
   ui_aHold = holdOn;
   ArpParameters[device][4] = ui_aHold;
   ArpParametersOrig[4] = ui_aHold;
+  ARP_SyncHoldStackEngage();
 }
 
 void UI_Arp_ToggleHold(void)
@@ -421,13 +442,10 @@ unsigned char SEQ_LatchMechanismActive(void)
 
 void UI_Arp_ToggleArpRouting(void)
 {
+  if (arpRoutingEnabled)
+    UI_Arp_DisarmArpRouting();
   arpRoutingEnabled = !arpRoutingEnabled;
-  if (!arpRoutingEnabled)
-  {
-    active_arp = false;
-    UI_Arp_SetHold(false);
-  }
-  else
+  if (arpRoutingEnabled)
     UI_Arp_OnArpRoutingEnabled(1);
   ArpParameters[device][16] = arpRoutingEnabled;
   ArpParametersOrig[16] = arpRoutingEnabled;
@@ -435,14 +453,16 @@ void UI_Arp_ToggleArpRouting(void)
 
 void UI_Arp_ToggleSeqPlay(void)
 {
+  if (ui_seqPlay)
+    UI_Arp_DisarmSeqRouting();
   ui_seqPlay = !ui_seqPlay;
   seqTick = 0;
   if (ui_seqPlay)
     UI_Arp_OnSeqRoutingEnabled();
-  else
-    UI_Arp_SetSeqLatch(false);
   ArpParameters[device][17] = ui_seqPlay;
   ArpParametersOrig[17] = ui_seqPlay;
+  ArpParameters[device][15] = ui_seqLatch;
+  ArpParametersOrig[15] = ui_seqLatch;
 }
 
 void UI_Arp_ShiftF1Hold(void)
@@ -483,6 +503,7 @@ unsigned char UI_Arp_Cc64Consumed(bool pedalDown)
       ARP_ReleaseLatchedNoteOffs(true);
       cc64ArpSustainActive = false;
     }
+    ARP_SyncHoldStackEngage();
     consumed = 1;
   }
 
@@ -1184,10 +1205,10 @@ void UI_Handle_Arp()
         break;
 
       case SOFT_EDIT_2: // AB cfg
+        if (arpRoutingEnabled)
+          UI_Arp_DisarmArpRouting();
         arpRoutingEnabled = !arpRoutingEnabled;
-        if (arpRoutingEnabled == 0)
-          active_arp = false;
-        else
+        if (arpRoutingEnabled)
           UI_Arp_OnArpRoutingEnabled(1);
         SoftPanel_AckSoftKeyActivity();
         break;
@@ -1578,27 +1599,23 @@ void ui_aSpeedGateGrooveLimits()
 ///////////////////////////////////////////////////////////////////////////////////
 void UI_Arp_ResetRuntime(void)
 {
-  if (ui_aHold == true)
-    ARP_ReleaseLatchedNoteOffs(true);
+  if (arpRoutingEnabled)
+    UI_Arp_DisarmArpRouting();
+  else
+    ARP_DisarmPlayback();
 
   ui_aHold = false;
   cc64ArpSustainActive = false;
-  cc64SeqLatchActive = false;
-  cc64SeqLatchPedalHeld = false;
 
   Active_Arp(false);
 
   arpRoutingEnabled = false;
-  active_arp = false;
 
+  UI_Arp_DisarmSeqRouting();
   ui_seqLatch = false;
-  seqTick = 0;
-  ui_seqRec = false;
   ui_seqPlay = false;
-  seqTriggerActive = false;
-  seqTriggerKeyHeld = false;
-  seqTriggerKeyNote = 255;
-  seqLastSoundingNote = 255;
+  ArpParameters[device][4] = ui_aHold;
+  ArpParametersOrig[4] = ui_aHold;
 }
 
 void Reset_UI_ARP(void)

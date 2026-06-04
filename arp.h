@@ -4,7 +4,7 @@
 // STANDALONE ARPEGGIATOR
 #define EXT_MIDI_TRIG 0x0f // = channel 16, whatever is the event
 #define EXT_CV_TRIG 0x01 // trig for the arp and seq on jack J1 (+5V DC 1 ms pulse)
-#define ARP_MAX_NOTES 8
+#define ARP_MAX_NOTES 10 /* two-hand poly; aChord[] sized to match */
 
 extern byte mClock; // clock tick
 extern unsigned int ui_aSpeed;
@@ -40,6 +40,10 @@ extern void ARP_UpdateTriggerState(byte pitch, byte velocity, byte channel, bool
 extern void ARP_ResetChordStack(void);
 extern void ARP_CaptureLatchNoteOff(byte pitch, byte velocity, byte channel);
 extern void ARP_ReleaseLatchedNoteOffs(bool releaseNow);
+extern void ARP_SyncHoldStackEngage(void);
+extern void ARP_InitHoldStackState(void);
+extern void ARP_KillLastPlayedNote(void);
+extern void ARP_DisarmPlayback(void);
 
 extern void Active_Arp(unsigned char state);
 extern void ArpegiateOption(unsigned char device_arp, unsigned char evnt0, unsigned char evnt1, unsigned char evnt2, unsigned char option);

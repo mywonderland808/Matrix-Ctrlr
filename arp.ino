@@ -41,23 +41,22 @@ bool arp_send_notes;
 unsigned char pattern_number;
 
 unsigned char arpNoteCount; // number of notes in aChord
-byte aChord[8][2]; // 8 notes chord
-const byte default_aChord[8][2] PROGMEM = {
-  {0, 0},
-  {0, 0},
-  {0, 0},
-  {0, 0},
-  {0, 0},
-  {0, 0},
-  {0, 0},
-  {0, 0}
+byte aChord[ARP_MAX_NOTES][2];
+const byte default_aChord[ARP_MAX_NOTES][2] PROGMEM = {
+  {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0},
+  {0, 0}, {0, 0}, {0, 0}, {0, 0}, {0, 0}
 };
-byte aChordSorted[8][2]; // sorted chord
-#define ARP_CHORD_PLAY_SLOT_COUNT 128
+byte aChordSorted[ARP_MAX_NOTES][2];
+/* Must be >= ARP_MAX_NOTES * (ui_aOctave_max+1) * aMltp_MAX = 10*4*4 = 160.
+   Old limit was 128, which was tight with ARP_MAX_NOTES=8 (8*4*4=128 exactly). */
+#define ARP_CHORD_PLAY_SLOT_COUNT 160
 
 byte aChordPlay[ARP_CHORD_PLAY_SLOT_COUNT][2]; // played chord
-byte aChordLatch[8][3]; // array to store notes to release when (un)latching
+byte aChordLatch[ARP_MAX_NOTES][3]; /* notes to release when (un)latching */
 unsigned char latchCounter; // counter for latch release
+static bool arpHoldWasActive;
+static bool arpHoldAwaitingNewChord; /* all keys up while hold on → next chord replaces stack */
+static unsigned char arpHoldKeysDownCount;
 unsigned char aTik;
 unsigned char aGate;
 unsigned char aDiv; // time division of the arp
@@ -175,6 +174,7 @@ void ArpParameters_Load(unsigned char device)
   seqLength = ArpParameters[device][19];
 
   UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed();
+  ARP_InitHoldStackState();
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -277,18 +277,91 @@ void ARP_GLOBAL_INIT(unsigned char device)
 /////////////////////////////////////////////////////////////////////////////////////
 void ARP_ResetChordStack(void)
 {
-  for (byte i = 0; i < 8; i++)
+  for (byte i = 0; i < ARP_MAX_NOTES; i++)
   {
     for (byte j = 0; j < 2; j++)
     {
       aChord[i][j] = 0;
     }
   }
-
+  arpNoteCount = 0;
+  latchCounter = 0;
+  arpHoldWasActive = false;
+  arpHoldAwaitingNewChord = false;
+  arpHoldKeysDownCount = 0;
 
 #if DEBUG_ARP
   Serial.println(F("ARP_ResetChordStack()"));
 #endif
+}
+
+void ARP_KillLastPlayedNote(void)
+{
+  if (!lastNote[3])
+    return;
+
+  MatrixDevice_SendNoteOff(device, lastNote[0], lastNote[1], lastNote[2]);
+  if (arp_send_notes)
+    MIDI3.sendNoteOff(lastNote[0], lastNote[1], lastNote[2]);
+  lastNote[3] = false;
+}
+
+void ARP_DisarmPlayback(void)
+{
+  ARP_KillLastPlayedNote();
+  ARP_ResetChordStack();
+  active_arp = false;
+  aStep = 0;
+  aTik = 0;
+  ARP_InitHoldStackState();
+}
+
+static void ARP_ClearStackForHoldReplace(void)
+{
+  ARP_KillLastPlayedNote();
+  latchCounter = 0;
+  arpNoteCount = 0;
+  aStep = 0;
+  aTik = 0;
+  active_arp = false;
+  for (unsigned char i = 0; i < ARP_MAX_NOTES; ++i)
+  {
+    aChord[i][0] = 0;
+    aChord[i][1] = 0;
+  }
+}
+
+static void ARP_OnHoldEngaged(void)
+{
+  /* New hold session: keep current stack; discard pending latch from the previous session. */
+  latchCounter = 0;
+  arpHoldAwaitingNewChord = (arpNoteCount == 0);
+  arpHoldKeysDownCount = arpNoteCount;
+}
+
+static void ARP_OnHoldDisengaged(void)
+{
+  ARP_ReleaseLatchedNoteOffs(true);
+  arpHoldKeysDownCount = 0;
+  arpHoldAwaitingNewChord = false;
+}
+
+void ARP_InitHoldStackState(void)
+{
+  arpHoldWasActive = (ARP_HoldMechanismActive() != 0);
+  arpHoldAwaitingNewChord = (arpNoteCount == 0);
+  arpHoldKeysDownCount = arpHoldWasActive ? arpNoteCount : 0;
+  latchCounter = 0;
+}
+
+void ARP_SyncHoldStackEngage(void)
+{
+  unsigned char holdActive = ARP_HoldMechanismActive();
+  if (holdActive && !arpHoldWasActive)
+    ARP_OnHoldEngaged();
+  else if (!holdActive && arpHoldWasActive)
+    ARP_OnHoldDisengaged();
+  arpHoldWasActive = (holdActive != 0);
 }
 
 //////////////////////////////////////////////////////////////////////////////////////
@@ -333,8 +406,11 @@ void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned c
       // if hold (arp) is active and keys released, don't forward event to aChord
       if (ARP_HoldMechanismActive())
       {
-        // feed the arp latch  buffer to release notes later, and return
         ARP_CaptureLatchNoteOff(pitch, velocity, channel);
+        if (arpHoldKeysDownCount > 0)
+          --arpHoldKeysDownCount;
+        if (arpHoldKeysDownCount == 0)
+          arpHoldAwaitingNewChord = true;
         return;
       }
 
@@ -357,24 +433,45 @@ void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned c
       break;
 
     case 1: // noteOn
+      if (ARP_HoldMechanismActive())
+      {
+        if (arpHoldAwaitingNewChord)
+        {
+          ARP_ClearStackForHoldReplace(); // arpNoteCount → 0, so duplicate scan below has no iterations
+          arpHoldAwaitingNewChord = false;
+          arpHoldKeysDownCount = 0;
+        }
+      }
       for (unsigned char i = 0; i < arpNoteCount; i++)
       {
         if (pitch == aChord[i][0])
         {
-          aChord[i][0] = pitch; // overwrite Note already here
-          aChord[i][1] = velocity;
-          // don't increment chord length,
-          // don't change order,
-          // quit
+          aChord[i][1] = velocity; // re-press: update velocity only, do not count as new key down
           return;
         }
       }
-      if (arpNoteCount < ARP_MAX_NOTES) // limit the quantity of notes in the chord buffer
+      /* New pitch — count it now, after confirming it is not a re-press. */
+      if (ARP_HoldMechanismActive())
       {
-        // there is one more element in the Chord
+        if (arpHoldKeysDownCount < 255)
+          ++arpHoldKeysDownCount;
+      }
+      if (arpNoteCount < ARP_MAX_NOTES)
+      {
         aChord[arpNoteCount][0] = pitch;
         aChord[arpNoteCount][1] = velocity;
-        ++arpNoteCount; // there are arpNoteCount elements in the chord (at least one)
+        ++arpNoteCount;
+      }
+      else
+      {
+        /* Stack full: drop oldest (FIFO) so new key still enters the arp. */
+        for (unsigned char shiftIndex = 0; shiftIndex + 1 < ARP_MAX_NOTES; ++shiftIndex)
+        {
+          aChord[shiftIndex][0] = aChord[shiftIndex + 1][0];
+          aChord[shiftIndex][1] = aChord[shiftIndex + 1][1];
+        }
+        aChord[ARP_MAX_NOTES - 1][0] = pitch;
+        aChord[ARP_MAX_NOTES - 1][1] = velocity;
       }
       break;
 
@@ -458,10 +555,8 @@ void ARP_UpdateTriggerState(byte pitch, byte velocity, byte channel, bool type)
   if (!(arpRoutingEnabled && channel == MIDI_CHANNEL))
     return;
 
-  /* Stack-cap applies to Note On only. Note Off must still run when arpNoteCount == ARP_MAX_NOTES so arp state clears. */
+  /* Note Off must still run when stack is full so arp state clears; Note On cap is in ARP_UpdateNoteStack. */
   if (type) {
-    if (arpNoteCount >= ARP_MAX_NOTES)
-      return;
     // we can't record :
     //   ui_seqRec = false;
     active_arp = true;
@@ -495,9 +590,6 @@ void ARP_UpdateTriggerState(byte pitch, byte velocity, byte channel, bool type)
 /////////////////////////////////////////////////////////////////////////////////////
 void ARP_BuildPlayableChord(unsigned char typ, unsigned char stepmax, unsigned char transpose)
 {
-  // https://openclassrooms.com/forum/sujet/ordonner-tableau-tableau-en-c
-  // http://www.commentcamarche.net/forum/affich-22003423-langage-c-classement-ordre-croissant-decroi
-
   if (typ) // sort pitches from low to high
   {
     // 1st, copy the stack
@@ -556,8 +648,9 @@ void ARP_PlayFromClockTick(void)
       aPattern = ui_aMotif;
       TrspA = ui_TrspA;
       aStepMax = arpNoteCount * (aOctave + 1) * aMltp; // define max aStep
-      //if (aStepMax < 0) aStepMax = 0; <- arduino_modified_sketch_701809/arp.ino:519:20: warning: comparison is always false due to limited range of data type [-Wtype-limits]
-      if (aStepMax == 255) aStepMax = 0;
+      if (aStepMax > ARP_CHORD_PLAY_SLOT_COUNT)
+        aStepMax = ARP_CHORD_PLAY_SLOT_COUNT;
+      if (aStepMax == 255) aStepMax = 0; // unsigned char overflow guard
 
 #if DEBUG_ARPN
       Serial.println(F("ARP_PlayFromClockTick()"));
@@ -741,8 +834,9 @@ void ARP_PlayFromGateEdge(bool gateHigh)
       aPattern = ui_aMotif;
       TrspA = ui_TrspA;
       aStepMax = arpNoteCount * (aOctave + 1) * aMltp;
-      //if (aStepMax < 0) aStepMax = 0; <- arduino_modified_sketch_701809/arp.ino:689:20: warning: comparison is always false due to limited range of data type [-Wtype-limits]
-      if (aStepMax == 255) aStepMax = 0;
+      if (aStepMax > ARP_CHORD_PLAY_SLOT_COUNT)
+        aStepMax = ARP_CHORD_PLAY_SLOT_COUNT;
+      if (aStepMax == 255) aStepMax = 0; // unsigned char overflow guard
 
 #if DEBUG_ARPN
       Serial.println(F("ARP_PlayFromGateEdge()"));
@@ -882,7 +976,7 @@ void ARP_PlayFromGateEdge(bool gateHigh)
 /////////////////////////////////////////////////////////////////////////////////////
 void ARP_CaptureLatchNoteOff(byte pitch, byte velocity, byte channel)
 {
-  if (latchCounter >= 8)
+  if (latchCounter >= ARP_MAX_NOTES)
     return;
 
   aChordLatch[latchCounter][0] = pitch;
