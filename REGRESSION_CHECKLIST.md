@@ -4,14 +4,17 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 
 ## Preconditions
 - Hardware connected for all active Matrix devices (A/B/C/D as used).
+- **MIDI wiring:** Only **Core** and **Matrix A** have DIN **RX** on the PCB; **B/C/D are TX-only** ([docs/HARDWARE_MIDI_PORTS.md](docs/HARDWARE_MIDI_PORTS.md)). PATCH **GET** and **MST GET** need **port A** (or Core IN for host dumps).
 - MIDI input source available (keyboard/DAW/controller).
 - Device booted normally with known bank/patch state.
+- **Post-review fix pass:** Build and flash firmware that includes §16 changes, then run **§16** before release (can be done in one session with §13 zone/ARP items).
 
 ## 1) SysEx 7-byte safety and parameter routing
-- Send `F0 10 06 04 03 00 F7` on Core IN (port A = M1000): Ctrlr requests masters on **port A**; after 351-byte reply, Core OUT receives RAM snapshot. Port A = M6: no request, no Core OUT. Cold boot: no proactive master OUT until this request or CFG DUMP **Mst**.
+- Send `F0 10 06 04 03 00 F7` on Core IN (port A = M1000): Ctrlr requests masters on **port A**; after 351- or 355-byte reply (172 or 174 packed master bytes), Core OUT receives RAM snapshot. Port A = M6: no request, no Core OUT. Cold boot: no proactive master OUT until this request or CFG DUMP **Mst**.
 - Send `F0 10 06 04 04 00 F7` and verify current edit buffer is returned on core out.
 - Send parameter message `F0 10 06 06 <param> <value> F7` and verify only the selected device updates.
 - Send malformed/short SysEx (< 4 bytes payload) and verify no crash/reset/unexpected patch changes.
+- **Voice dump checksum (0x01 / 0x0d, 275-byte class):** Send a valid single-patch or edit-buffer dump from the Matrix or a known-good capture; verify RAM/LCD/update as before. Re-send the same dump with the **checksum byte** (index `length - 2`, normally **273** on a 275-byte message) altered by +1; verify the message is **ignored** (no `EditBuffer` merge, no unintended `SendEditBuffer` echo on Core IN path). See §16.1 for step-by-step.
 
 ## 2) Program Change channel boundaries
 - Send Program Change on channels `MIDI_CHANNEL` through `MIDI_CHANNEL + 3`, verify each targets only device A/B/C/D respectively.
@@ -52,7 +55,7 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **Boot UI settle (~1.5 s):** After power-on, row 1 stays PATCH soft keys (no stuck live-panel bar graph); pot moves and live-panel buttons do not paint bars or send live MIDI until `BOOT_UI_READY_MS` expires (DIN handlers gated during settle). **Front-panel LEDs stay off** during settle even though `UpdateDinStates()` may prime layers from the loaded patch; first `LED_Commit` after settle shows patch/mode LEDs. LED chase at boot leaves all LEDs off. **Test mode:** Hold **F1 + F2** before/during early boot (checked after DIN stabilize in `Boot()` and again before patch recall; virgin EEPROM init runs before TestMode); skips patch recall and avoids the patch LED flash. Serial `TestMode()`; banner rows until KEY1 (`KEY1→TESTMODE` / `KEY2+3+4→REBOOT`); after KEY1 row 0 **`--- TEST MODE ---`**, row 1 DIN/pot/encoder feedback (loads `filter_ratio` before ADC — early TestMode used blend 0 and froze pots); **INC** → MIDI IN activity LED (`DOUT_ACTIVITY2`), **DEC** → MIDI OUT (`DOUT_ACTIVITY`); LCD row 1 exit hint `KEY2+3+4 = reboot` (hold **KEY2 + KEY3 + KEY4** together, DIN 8/12/13); **ENC +** = clockwise on the shaft.
 - **Boot lazy patch:** Cold boot recalls bank/patch for A–D from int EEPROM but reads bankstick only for last-used device (`PATCH_RecallSlot` + one `Read_Patch_From_BS` for `EEPROM_DEVICE`); other ports load on **Device_Select**. Switching A→B clears encoder browse preview (no stale `t` row). **No** auto ext bankstick FORMAT on boot (use CFG **Shift+Bnk** or USB hostlink). **Int EEPROM auto-Glob:** boot runs `FORMAT_Memory(4)` only when `IntEepromNeedsFactoryInit()` (erased marker + channel bytes); machines with `EEPROM_CORE_MIRROR_MARKER` **0x42**, MIDI channel **1–16**, or legacy zero tail are **not** auto-wiped.
 - **Port model (CFG DEV):** `EEPROM_MATRIX_MODEL_A`–`D` @ **0x05**–**0x08**: **0** = Matrix-1000, **1** = Matrix-6 only. Factory **Shift+Glob** defaults all ports to M1000; erased **0xFF** reads as M1000. Set M6 manually per port in CFG DEV.
-- **M1000 masters module:** `MatrixMasters_BootInit()` loads int EEPROM **@500** into `matrixMastersRam[]`; **no** master SysEx OUT at boot. `matrixMastersValid` false until a 351-byte dump (port A capture or DAW proxy). Core IN `F0 10 06 04 03` → `MatrixMasters_HandleDawRequest()` (request on port A; Core OUT only after 351). `MatrixMasters_PollCapture()` in `loop()` (both MIDI poll passes). Do not confuse with CFG **GLB** (Ctrlr `MIDI_CHANNEL`, zones, CLK). **CONFIGURE hub:** `MST GLB DEV DMP SYS` — **MST** requires port A = M1000; **SYS** (KEY5) → format entry screen (KEY1 still opens **EEPROM OPERATIONS**; destructive keys need Shift). **DUMP KEY4 (Mst):** valid → all M1000 UARTs; invalid → first **KEY4** shows `Masters not captured` / `KEY4 -> Init MST @A`; second **KEY4** (no Shift) sends factory masters template to port A only (never Core).
+- **M1000 masters module:** `MatrixMasters_BootInit()` loads int EEPROM **@500** into `matrixMastersRam[]`; **no** master SysEx OUT at boot. `matrixMastersValid` false until a 351/355-byte dump (port A capture or DAW proxy). Core IN `F0 10 06 04 03` → `MatrixMasters_HandleDawRequest()` (request on port A; Core OUT only after capture). `MatrixMasters_PollCapture()` in `loop()` (both MIDI poll passes). Do not confuse with CFG **GLB** (Ctrlr `MIDI_CHANNEL`, zones, CLK). **CONFIGURE hub:** `MST GLB DEV DMP SYS` — **MST** requires port A = M1000; **SYS** (KEY5) → **EEPROM OPERATIONS** directly (Shift+PAGE back to hub; plain PAGE LED off; destructive keys need Shift). **DUMP KEY4 (Mst):** valid → all M1000 UARTs; invalid → first **KEY4** shows `Masters not captured` / `KEY4 -> Init MST @A`; second **KEY4** (no Shift) sends factory masters template to port A only (never Core).
 
 ## 9) Soft keys, PAGE LED, and INC/DEC
 - **LCD vs keys (hardware):** On the 20-character bottom row of text, KEY1 sits under digit **1**, KEY2 under **6**, KEY3 under **10**, KEY4 under **14**, KEY5 under **18** (1-based column from the left). Firmware: **LCD_SOFTKEY_COL1**..**LCD_SOFTKEY_COL5** in `ui_cfg.h` (0-based: 0, 5, 9, 13, 17); use the **same** columns for row-0 headers and row-1 values so text lines up under each key when refactoring menus.
@@ -78,8 +81,8 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **Incoming Program Change (Core IN), `localControl` ON:** BS load + `SendEditBuffer` to the **Matrix port** for the message’s channel/device; bank must follow **per-channel** Bank Select (CC0/CC32) into `uBank[device]`, not the panel’s selected device only.
 - **Incoming Program Change, `localControl` OFF:** Matrix receives **MIDI Bank + Program Change** on the matching UART, then a **GET current edit buffer** SysEx is issued; Ctrlr RAM/name update when the dump returns. Watch for **short display mismatch** until SysEx completes.
 - **Bank Select on Core IN:** Send CC0/CC32 on each device channel (`MIDI_CHANNEL` … `+3`) and confirm **`uBank`** for **that** device updates (not only the currently selected Matrix in the UI).
-- **CFG GLB chain (SOFT_PAGE2 → 24 → 22 → 3; PAGE forward, SHIFT+PAGE back):** **KEY1** on page 1 arms **Ctrlr base MIDI channel** (`MIDI_CHANNEL`); `EEPROM_MIDI_CHANNEL` updates on **PAGE** to CLK/split, **CFG** hub, or leaving CFG. **KEY2–KEY5** (**LOC**, **XCC**, mirrors **ECC** / **P2D**) **EEPROM** immediately. **Page 24:** **CLK** / **ZOn**; `systmClock` on **PAGE** / **Shift+PAGE** / exit; **zActive** on toggle. **Page 22:** zones **Lo Hi rC tC Tr**; **ZONE_Save** on **Shift+PAGE**, **PAGE** to MISC, hub, or exit. **Page 3 (GLB 4/4):** **AdF** / **Enc** (`filter_ratio`, `encoder_inverted`); **PAGE** returns to CONFIGURE hub.
-- **CFG MST chain (SOFT_PAGE11 → 12 → 13 → 14 → hub):** Edits `matrixMastersRam[]` only. Encoder/toggle changes call **`MatrixMasters_CommitEdits(false)`** (EEPROM + quiet SysEx to **port A** only, not Core; no per-tick `Dumping Master` LCD). **Cap** (KEY5) on pages 11/13/14 re-requests masters from port A. **Page 13:** **Ch Om Ctl Pch** (indices 11–14; channel LCD 1..16). **Page 14:** pedal/lever CC# **P1 P2 L1 L2**. **Snd** on page 12 = **`CommitEdits(true)`** (`Masters -> port A` on row 1). Flush on CFG exit via **`UI_Cfg_FlushOnExitCfg`** for pages 11–14. Port A = M6 → hub **MST** shows `No M1000 on port A`.
+- **CFG GLB chain (SOFT_PAGE2 → 24 → 22 → 3; PAGE forward, SHIFT+PAGE back):** **KEY1** on page 1 arms **Ctrlr base MIDI channel** (`MIDI_CHANNEL`); `EEPROM_MIDI_CHANNEL` updates on **PAGE** to CLK/split, **CFG** hub, or leaving CFG. **KEY2–KEY5** (**LOC**, **XCC**, mirrors **ECC** / **P2D**) **EEPROM** immediately. **Page 24:** **CLK** / **ZOn**; `systmClock` on **PAGE** / **Shift+PAGE** / exit; **zActive** on toggle (blocked if zone overlap — §16.2). **Page 22:** zones **Lo Hi rC tC Tr**; **`ZONE_SaveIfValid`** on **PAGE** / **Shift+PAGE** (overlap blocks navigation save). **Page 3 (GLB 4/4):** **AdF** / **Enc** (`filter_ratio`, `encoder_inverted`); **PAGE** returns to CONFIGURE hub.
+- **CFG MST chain (SOFT_PAGE12 → 13 → 14 → 15 → 16 → hub):** **KEY1 MST** always **GET** from port A on entry (row 1: `GET from port A...` / `Masters GET OK`). Pages **12–16** edit **RAM only** (no EEPROM, no SysEx). **Shift+PAGE** on page **12** (or leaving CFG from any MST page) **SND** + EEPROM when edited (`Masters -> port A`).
 - **DAW feedback:** If Core OUT is wired back to Core IN, mirrored traffic can **loop**; use host filtering or separate virtual ports if needed.
 
 ### Optional / deferred
@@ -103,6 +106,8 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **Clean return after hold:** After the hold interval expires, confirm UI returns to the correct softpanel mode/page and LEDs remain consistent with current state.
 
 ## 13) ARP / SEQ (clock, gate, presets, routing)
+- **ARP note stack (10 + FIFO steal):** With ARP routing on, hold **10** distinct notes on the ARP zone (or full keybed in **AxS**); all should arpeggiate with **no** extra direct `NoteOn` to the Matrix on the same keys (MIDI monitor). Add an **11th** key: arp should **drop the oldest** held note, not pass the new key straight to the synth. See **§16.3**.
+- **ARP split routing (A/S, S/A):** In split mode, keys **above** (or below) the split with ARP enabled must **only** feed the arpeggiator — **one** NoteOn per key on the Matrix port, not arp + direct double trigger. See **§16.3**.
 - **ARP gate 0:** With gate length **0**, notes sustain for the full arp subdivision then release at the boundary (no immediate NoteOff on the same tick as NoteOn).
 - **ARP groove vs gate 0:** With gate **0**, groove must remain adjustable (no underflow clamp that forces gate back to 1).
 - **SEQ page LN column:** Idle and play both show the effective loop length (**seqLength** fallbacks match playback: unset → param 19 → 32).
@@ -111,6 +116,7 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **MOD split mode (ARP page 4, KEY1):** Cycles **AxS** (default) → **A/S** → **S/A**. **AxS** = full keybed with **ARP xor SEQ** (turning on REC/PLAY clears ARP routing; turning on ARP routing clears REC/PLAY; patch load resolves both-on to SEQ). **A/S** and **S/A** keep split geometry (SEQ zone + ARP zone). SPLT shows **---** in **AxS**. Bankstick byte **127** marker **0x2F** remaps legacy MOD values on load; re-save to stamp.
 - **Bank stick write path:** `Write_Bank_To_BS` must persist **ArpParametersOrig** and **sequenceOrig** together with **EditBufferOrig** (same backing store as `PATCH_Store` page 2). After an operation that uses `Write_Bank_To_BS`, recall the slot and confirm ARP/SEQ data matches what was in RAM.
 - **Multi-device ARP/SEQ:** With Matrix **B** (or C/D) selected, load patch, arm SEQ play + latch, confirm notes and clock-driven output go to that device's MIDI port (not hardcoded A).
+- **Chord memory port:** With **device B** (or C/D) selected on the panel, learn/play a chord memory slot; played notes must appear on **that** device's MIDI port, not hardcoded port A. See **§16.4**.
 - **SEQ latch off stops playback:** Shift+F2 latch off, or CC64 pedal up while SEQ play armed, must stop the running sequence (`ui_seqPlay` may stay armed).
 - **ARP hold / SEQ latch shortcuts:** F1 = ACT (F1 LED steady); Shift+F1 = hold (F1 blink; ACT stays on when hold off). F2 = PLAY (F2 steady); Shift+F2 = latch (F2 blink). Same on Patch page. No Arp page 3 KEY5 / LCD HLD or SEQ `togl`.
 - **CC64 sustain:** With ACT on, pedal routes like hold; pedal up releases latched ARP notes. With SEQ play (not REC), pedal routes like latch; pedal up stops sequence. CC64 does **not** change F1/F2 LED blink (only Shift+F1/F2 flags do). In A/S or S/A split, both zones may respond on one pedal.
@@ -134,13 +140,13 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 
 ## 15) M1000 masters vs Ctrlr globals (MST / GLB)
 
-Reference for terminology, EEPROM layout, and UI routing. Operational steps are also in §1, §8, §10, and §11.
+Reference for terminology, EEPROM layout, and UI routing. Operational steps are also in §1, §8, §10, and §11. Wire lengths (351 vs 355), checksum, and debug: [docs/M1000_MASTERS_SYSEX.md](docs/M1000_MASTERS_SYSEX.md).
 
 ### Terminology
 
 | Term | Meaning |
 |------|---------|
-| **Masters** | Matrix-1000 172-byte block (SysEx `F0 10 06 03 …`, 351-byte packed dump). RAM: `matrixMastersRam[]`; int EEPROM **`EEPROM_MATRIX_MASTERS`** @ **500** (172 bytes). |
+| **Masters** | Matrix-1000 172-byte block (SysEx `F0 10 06 03 03 …`; wire dump 351 or **355** B). RAM: `matrixMastersRam[]`; int EEPROM **`EEPROM_MATRIX_MASTERS`** @ **500** (172 bytes). |
 | **Globals (GLB)** | Ctrlr-only settings: `MIDI_CHANNEL`, zones, `systmClock`, `filter_ratio`, mirror flags, `localControl`, `mThru_XCc`, etc. **Not** the M1000 master block. |
 
 Do not label M1000 vibrato / MIDI / pedal bytes as “globals” in LCD or docs — use **MST** or **masters**.
@@ -148,23 +154,24 @@ Do not label M1000 vibrato / MIDI / pedal bytes as “globals” in LCD or docs 
 ### Port A (masters hub)
 
 - **`MATRIX_DEVICE_A`** / **`INTERFACE_SERIAL1`**: only port used for **capture**, **MST** encoder commits, invalid **DUMP Mst** template, and DAW master-request proxy.
-- **`matrix_model_A == MATRIX_6`**: no MST menu (`MatrixMasters_CanAccessMenu()` false); CONFIGURE **MST** shows `No M1000 on port A`.
+- **`matrix_model_A == MATRIX_6`**: no MST menu (`MatrixMasters_CanAccessMenu()` false); CONFIGURE **MST** shows `No M1000 on port A`. M6 was never supported for capture/import; legacy boot pushed a **M1000 351 B** block to all UARTs — see [docs/M1000_MASTERS_SYSEX.md](docs/M1000_MASTERS_SYSEX.md#matrix-6-not-supported).
 - Ports **B/C/D**: patches and ARP/SEQ; masters pushed only via **DUMP → Mst** (all configured M1000 UARTs) or manual workflow on A.
 
 ### Valid flag and capture
 
 | State | Meaning |
 |-------|---------|
-| `matrixMastersValid == false` | RAM may be EEPROM cache from boot or edits; not confirmed by a recent 351-byte dump from port A. |
-| `matrixMastersValid == true` | Last 351 import stored RAM + EEPROM; safe for **DUMP Mst** fan-out to all M1000 ports. |
+| `matrixMastersValid == false` | RAM may be EEPROM cache from boot or edits; not confirmed by a recent 351/355-byte dump from port A. |
+| `matrixMastersValid == true` | Last wire import stored RAM + EEPROM; safe for **DUMP Mst** fan-out to all M1000 ports. |
 
 | Action | Behavior |
 |--------|----------|
 | Boot | `MatrixMasters_BootInit()`: load @500 → RAM, **valid = false**, **no** master SysEx OUT. |
-| CONFIGURE **MST** | If valid, enter page 11; else `RequestCaptureOnPortA()` (`Reading masters…`, **3 s** timeout). |
-| **Cap** (MST pages 11 / 13 / 14 KEY5) | Re-request masters from port A. |
-| Timeout | Row 1: `No Masters received`; DAW proxy cleared. |
-| DAW Core IN `F0 10 06 04 03` | `MatrixMasters_HandleDawRequest()` → capture on A; Core OUT **only** after 351 if `matrixMastersDawProxyPending`. |
+| CONFIGURE **MST** | Hub **KEY1** → page **12**; **GET** from port A on every entry. Pages **12–16** RAM only. |
+| **GET** | Every MST entry — request from port A (**5 s** timeout). Updates RAM only (not EEPROM). Row 1: `GET from port A...`; success `Masters GET OK`. |
+| **SND** | On MST exit when edits dirty — EEPROM @500 + 351 B to port A; row 1 `Masters -> port A`. No EEPROM/SND if unchanged. |
+| Timeout | Row 1: `GET timeout port A` (had prior valid) or `No Masters received`; DAW proxy cleared. |
+| DAW Core IN `F0 10 06 04 03` | `MatrixMasters_HandleDawRequest()` → capture on A; Core OUT after **351/355** capture if `matrixMastersDawProxyPending`. |
 
 `MatrixMasters_PollCapture()` runs after **both** `poll_midi_and_internal_clock()` passes in `loop()`.
 
@@ -172,12 +179,12 @@ Do not label M1000 vibrato / MIDI / pedal bytes as “globals” in LCD or docs 
 
 | Hub key | Chain | Notes |
 |---------|-------|--------|
-| **MST** | `SOFT_PAGE11 → 12 → 13 → 14` → hub | Vibrato; **Ch Om Ctl Pch** (RAM `[11..14]`, Ch LCD 1–16); **P1 P2 L1 L2** CC#; **Cap** / **Snd** (page 12). |
+| **MST** | `SOFT_PAGE12 → 13 → 14 → 15 → 16` → hub | GET every entry; RAM edits; EEPROM + SND on exit if dirty. |
 | **GLB** | `SOFT_PAGE2 → 24 → 22 → 3` → hub | Ctrlr **CH** = `MIDI_CHANNEL` (≠ MST **Ch** in `matrixMastersRam[11]`). |
 | **DEV** | `SOFT_PAGE4` | Per-port M6/M1000; A→M6 calls `MatrixMasters_Invalidate()`. |
 | **DMP** | `SOFT_PAGE5` | **Mst** = KEY4 only (not KEY5). |
 
-Encoder/toggle on MST: `MatrixMasters_CommitEdits(false)` — EEPROM + quiet SysEx to port A. **Snd**: `CommitEdits(true)` → `Masters -> port A` on row 1.
+Encoder/toggle on MST pages **12–16**: dirty flag only (RAM). **Exit MST**: `MatrixMasters_ExitToCfgHub()` → EEPROM + port A when dirty. DAW proxy GET still writes EEPROM immediately.
 
 ### DUMP, FORMAT, invalidate
 
@@ -194,19 +201,103 @@ Send path uses **RAM only** (no EEPROM re-read on `MatrixMasters_SendToInterface
 
 ### API (`matrix_masters.h` / `matrix_masters.ino`)
 
-`BootInit`, `InitFromDefaults`, `Invalidate`, `Load/StoreFromEeprom`, `IsValid`, `CanAccessMenu`, `TryEnterFromCfgHub`, `RequestCaptureOnPortA`, `PollCapture`, `HandleDawRequest`, `ValidatePackedSysex`, `TryImportPackedSysex`, `CancelPending`, `OnImported`, `CommitEdits`, `SendToPortA`, `SyncToAllMatrix1000Ports`, `ApplyTemplateToPortA`.
+`BootInit`, `InitFromDefaults`, `Invalidate`, `Load/StoreFromEeprom`, `IsValid`, `CanAccessMenu`, `IsCfgMstPage`, `TryEnterFromCfgHub`, `ExitToCfgHub`, `MarkEditsDirty`, `RequestCaptureOnPortA`, `PollCapture`, `HandleDawRequest`, `ValidatePackedSysex`, `TryImportPackedSysex`, `CancelPending`, `OnImported`, `CommitEdits`, `SendToPortA`, `SyncToAllMatrix1000Ports`, `ApplyTemplateToPortA`.
 
 ### Hardware regression (masters-focused)
 
 | Test | Expected |
 |------|----------|
 | Boot | EEPROM loaded; no master OUT; valid false |
+| Boot — blank EEPROM | CFG **MST** shows **Bnd = 2** (not 15); `0xFF` at @500+164 defaults to ROM value 2 |
 | **MST**, 1K replies | Page 11; edits commit to A |
-| **MST**, timeout | `No Masters received` |
+| **MST**, timeout | `GET timeout port A` or `No Masters received` |
 | **MST**, A = M6 | `No M1000 on port A`, stay on hub |
 | Re-enter **MST**, valid | Page 11, no capture |
 | **DUMP Mst** valid / invalid | All 1K / port-A template only |
 | **Shift+Glob** | EEPROM + RAM; valid cleared |
-| DAW `04 03` | Proxy + Core OUT after 351; blocked if A = M6 |
+| DAW `04 03` | Proxy + Core OUT after 351/355 capture; blocked if A = M6 |
 | **DEV** A→M6 | valid cleared |
 | **GLB** | No capture; PAGE chain 2→24→22→3 |
+
+## 16) Post-review bug fixes (routing, zones, ARP, SysEx)
+
+Run after flashing a build that includes the audit fix batch. Tools: **MIDI monitor** on Core IN and on the Matrix port under test; optional SysEx editor to flip one checksum byte.
+
+**Overlap rule (configuration):** Two zones **conflict** only if they use the same **rCH** (receive MIDI channel) **and** **Lo..Hi** ranges overlap. Same **rCH** with **disjoint** ranges (classic keyboard split) is **allowed**; CC/mod still goes to every zone on that **rCH** (expected).
+
+### 16.1 Voice SysEx checksum
+
+| Step | Action | Pass |
+|------|--------|------|
+| 1 | On Core IN, request or receive a **valid** edit-buffer dump (`0x0d`) or single patch (`0x01`) from port A; confirm normal RAM merge / LCD / optional echo per §1. | EditBuffer updates |
+| 2 | Capture the same message; change byte at **`length - 2`** (7-bit checksum) so sum no longer matches; send on Core IN. | **No** RAM change, **no** spurious patch LCD |
+| 3 | **PATCH → GET** (KEY1) with **Matrix A** selected; valid dump on A IN. | `EditBuffer received` or `Patch received OK` |
+| 4 | Select **B/C/D**; press **GET**. | `GET needs Matrix A IN`; **no** SysEx request to synth |
+| 5 | Corrupt checksum on **Core IN** only; valid dump on **A IN** still merges. | Core IN rejected; A IN GET still works |
+
+### 16.2 MIDI zones — prevent overlap in CONFIGURE
+
+| Step | Action | Pass |
+|------|--------|------|
+| 1 | **CFG → GLB → PAGE** until zone page (**Lo Hi rC tC Tr**, zone letter **A–D** on col 19). Note factory-style layout: zones **A–D** often use **rCH 1–4**, each **Lo 0 / Hi 127** (no overlap). | Baseline |
+| 2 | Select zone **A**; arm **rC** (KEY3); set **rCH = 1**. Arm **Lo**/**Hi**; set **Lo = 0**, **Hi = 80**. | Saves in RAM |
+| 3 | Select zone **B**; set **rCH = 1**, **Lo = 40**, **Hi = 127** (overlaps A on channel 1). Turn encoder on Lo or Hi. | Row 1: **`Overlap! same rCH`**; value **unchanged** |
+| 4 | Fix B: set **Lo = 81**, **Hi = 127** (adjacent, no overlap). | Edit accepted |
+| 5 | Press **PAGE** (forward to MISC or back per chain). Power-cycle optional. | **ZONE_SaveIfValid** wrote EEPROM |
+| 6 | Re-create overlap in RAM only; press **PAGE** to leave zone page. | **Stays** on zone page; row 1 overlap message |
+| 7 | **CFG → GLB → CLK/ZOn** page; try **ZOn → Y** while overlap still present. | **Stays N**; overlap message |
+| 8 | Resolve overlap; enable **ZOn**. Play notes on **rCH 1** in each zone’s range. | Each range routes once to its **tC** |
+| 9 | With **ZOn** on and a deliberate overlap in RAM (if you skip step 6 save), column **18** row 1 shows **`!`** for the conflicting zone letter. | Visual warning |
+| 10 | (Optional) Corrupt zone bytes in EEPROM (same **rCH**, overlapping ranges), reboot. | Zones reset to **defaults**, **ZOn off**, EEPROM repaired |
+
+### 16.3 ARP — stack size, steal, split double-trigger
+
+| Step | Action | Pass |
+|------|--------|------|
+| 1 | **PATCH → ARP**; enable **ACT** (F1); routing on; **AxS** or **A/S** with split set. Internal or external clock running. | Arp runs |
+| 2 | Play **10** notes (chord or spread); monitor Matrix port. | Arp output; **no** second identical NoteOn per key |
+| 3 | Add **11th** note while holding others. | Arp continues; **oldest** note dropped from stack; **no** new raw NoteOn to synth for that key |
+| 4 | **A/S** split: notes in **ARP** side only (above/below split per MOD). Monitor port. | **Single** NoteOn per key (regression: previously arp + direct) |
+| 5 | Notes on **SEQ** side still pass to synth / SEQ record as before. | Unchanged SEQ behavior |
+
+### 16.4 Chord memory — selected device port
+
+| Step | Action | Pass |
+|------|--------|------|
+| 1 | Select **Matrix B** (or C/D); ensure patch loaded and MIDI to that port works (SND test). | Port OK |
+| 2 | **ARP** menu: learn chord slot (per UI: chord learn on, play ≥2 notes, release). | Learn completes |
+| 3 | Play root note to trigger chord memory; monitor **port B** (not A). | Chord notes on **selected** port |
+
+### 16.5 Runtime safety net (zones)
+
+| Step | Action | Pass |
+|------|--------|------|
+| 1 | If **ZOn** is on and zones are valid, play one note that matches only **one** zone. | **One** NoteOn on that zone’s **tC** (first match in A→D order) |
+
+### 16.7 CFG / PATCH / SEQ UX (regression from field test)
+
+| Step | Action | Pass |
+|------|--------|------|
+| 1 | **CFG** hub: **PAGE** alone. | **Stays** on hub (no SYS / EEPROM screen) |
+| 2 | **CFG → SYS (KEY5)**. | Row 0 `EEPROM OPERATIONS`; row 1 `Ext Int Bnk Fac Glob`; unshifted KEY → brief `Shift+KEYn=format`; **Shift+PAGE** → hub |
+| 3 | **CFG → MST**: PAGE through pages 11→…→15. | **Stays** on page 15; **Shift+PAGE** back only |
+| 4 | **CFG → GLB**: PAGE chain 2→24→22→3. | **Stays** on page 3 (AdF/Enc); **Shift+PAGE** back to zones |
+| 5 | **CFG → MST** page **11**: **KEY1 GET**; Matrix on port A replies. | Row 0 **`M1K Globals (MST)`**; row 1 **GET** / **SND** |
+| 6 | Short temp message on row 1 (GET, SND, format). | **No** wave-name garbage mixed into status text |
+| 7 | **SEQ** play + clock; hold **two** keys in SEQ zone (split mode). | **No** stuck notes when retriggering or overlapping steps |
+
+### 16.6 Quick smoke (non-hardware)
+
+| Step | Action | Pass |
+|------|--------|------|
+| 1 | `arduino-cli compile --fqbn arduino:avr:mega .` from repo root. | Exit 0 |
+| 2 | Flash; serial boot shows `End of Boot.`; wait **≥1.5 s** boot UI settle before pot/button MIDI tests (§8). | Normal boot |
+
+### Sign-off (post-review batch)
+
+- [ ] §16.1 checksum reject  
+- [ ] §16.2 zone overlap blocked + valid split saved  
+- [ ] §16.3 ARP 10 / 11th steal / no split double NoteOn  
+- [ ] §16.4 chord on selected port  
+- [ ] §16.6 compile + boot smoke  
+- [ ] §16.7 CFG PAGE / GET / MST GET / SEQ mono / LCD temp  

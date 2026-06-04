@@ -16,7 +16,7 @@ This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-
 - **Patch browsing** — Scrolling bank/program on the PATCH page previews names without sending MIDI to the synth until you use SND or related actions; row 0 stays correct when temporary status text is on row 1.
 - **Program Change from MIDI** — Incoming program changes on each Matrix port update the correct UART and device context (including Matrix-6 vs 1000 selection).
 - **Soft keys and LEDs** — Menu navigation, PAGE/SHIFT+PAGE, and “armed” column LEDs behave more consistently across EDIT, FILTER, and CONFIGURE pages.
-- **ARP / sequencer** — Legato and gate timing fixes, clearer loop display, demo patterns on presets 8–9, and more reliable bank storage for sequence data.
+- **ARP / sequencer** — Legato and gate timing fixes, clearer loop display, demo patterns on presets 8–9, more reliable bank storage for sequence data, and corrected hold-key tracking (re-pressing a held note no longer delays new-chord replacement).
 - **Factory hardware test** — Hold **F1 + F2** during early boot for a dedicated test screen (keys, LEDs, pots, encoder) before normal operation.
 - **I2C recovery** — Bankstick and host traffic use a Wire timeout so a stuck bus is less likely to freeze the controller forever.
 
@@ -29,6 +29,7 @@ This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-
   - **DMP** — Dump masters to all connected Matrix-1000 units, with a **two-step** confirm if masters were never read from the synth.
   - **SYS** — Entry to EEPROM format / maintenance screens (destructive actions still require Shift where documented).
 - **Masters at boot** — Stored masters load from EEPROM into memory only; they are **not** automatically sent to all synths at power-on. Use CONFIGURE capture, DMP, or a DAW request when you need them on the wire.
+- **ARP up to 10 simultaneous notes** — note stack raised from 8 to 10; all octave and repeat multiplier settings work correctly at the new limit.
 - **Patch names** — ALT view can show ROM/catalog names when patch RAM matches the displayed bankstick slot; factory banks 2–9 rebuilt from reference SysEx.
 - **USB factory import** (tools + hostlink) — Banks 2–9 can be loaded over USB serial from a host script when building or servicing units.
 
@@ -37,11 +38,13 @@ This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-
 - **Cold boot patch recall** — Only the last-used Matrix port’s patch is read from bankstick immediately; other ports load when you select them (faster boot, less I2C traffic).
 - **No automatic external EEPROM format on boot** — Use CONFIGURE or USB tools if banksticks need formatting.
 - **Masters terminology** — “Global parameters” in old code now means **M1000 masters** (MST) vs **controller globals** (GLB); menus and docs follow that split.
+- **Matrix-6 masters** — **MST** / capture / **DUMP → Mst** are **Matrix-1000 only** (port A must be 1K in **DEV**). Matrix-6 global dumps (~477 B) were never imported. Older firmware (~1.42) still called `SendGlobalParameters()` at boot on **every** Matrix port (including A): it always sent the stored **172-byte M1000** image as a **351-byte** SysEx (`03 03`), with **no** per-port model check and **no** M6-native format despite comments in source. That boot push is removed; use **MST → GET** / **DMP** on 1K units. Detail: [docs/M1000_MASTERS_SYSEX.md](docs/M1000_MASTERS_SYSEX.md#matrix-6-not-supported).
 - **Boot UI settle** — Reduced from 3 s to 1.5 s; pots and live panel still gated during settle.
 
 ### Upgrade / first boot notes
 
 - After update, **check CONFIGURE → DMP** if you rely on master settings on multiple Matrix-1000s: capture or init masters on port A before a full dump.
+- **Matrix-6 on port A:** **MST** is unavailable (set **DEV** or use a 1K on A for masters). Pre-MST firmware pushed a **M1000-format** global SysEx to the M6 at boot; that automatic push is gone.
 - If internal EEPROM was already configured, your MIDI channel, zones, and mirrors should be preserved; truly blank boards still get a one-time global init.
 - For factory or repair benches, use **F1 + F2** test mode and `REGRESSION_CHECKLIST.md` before shipping.
 
@@ -53,8 +56,8 @@ This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-
 
 | Item | Detail |
 |------|--------|
-| Masters request (DAW → Core IN) | `F0 10 06 04 03 00 F7` — controller requests 351-byte master block from **port A** (M1000 only); reply may be forwarded to Core OUT after capture |
-| Masters dump (packed) | Command `03 03`, 351 bytes; import sets `matrixMastersValid` when accepted |
+| Masters request (DAW → Core IN) | `F0 10 06 04 03 00 F7` — controller requests master block from **port A** (M1000 only); reply **351** or **355** B; Core OUT after capture. See [docs/M1000_MASTERS_SYSEX.md](docs/M1000_MASTERS_SYSEX.md) |
+| Masters dump (packed) | Command `03 03`, 351 or 355 bytes wire; 172-byte RAM; M1000 only — not Matrix-6 (~477 B). See [docs/M1000_MASTERS_SYSEX.md](docs/M1000_MASTERS_SYSEX.md#matrix-6-not-supported) |
 | Edit buffer / voice | Unchanged 7-byte and edit-buffer rules; see checklist §1 |
 | Program Change | Channels `MIDI_CHANNEL` … `MIDI_CHANNEL+3` → devices A–D; `Device_ApplyPortContext()` applied in `HandleProgramChange` |
 
@@ -94,7 +97,7 @@ Port **A** is the masters capture, edit, and single-port init hub (`MATRIX_DEVIC
 
 ### Post-review firmware fixes (this branch)
 
-Boot runs virgin EEPROM init before TestMode; F1+F2 is re-checked before patch recall; boot UI settle gates all DIN and live-panel handlers. Masters: checksum on import, capture-only commit to EEPROM, M6/port-A guards on commit/DUMP/sync, capture cancelled before FORMAT. PC re-enters M6 remote edit; PATCH browse preserves row-1 temp messages; ARMED column LEDs survive refresh-only soft-panel updates.
+Boot runs virgin EEPROM init before TestMode; F1+F2 is re-checked before patch recall; boot UI settle gates all DIN and live-panel handlers. Masters: `0xFF` EEPROM guard on Bnd decode (blank-EEPROM unit showed 15, defaults to 2); checksum on import, capture-only commit to EEPROM, M6/port-A guards on commit/DUMP/sync, capture cancelled before FORMAT. ARP: `aChordPlay` raised 128→160 to match `ARP_MAX_NOTES=10` at max encoder settings (buffer was exactly tight at 8 notes; raising to 10 without resizing caused out-of-bounds reads); hold-key counter moved after duplicate check so re-pressing a held note no longer drifts `arpHoldKeysDownCount`. PC re-enters M6 remote edit; PATCH browse preserves row-1 temp messages; ARMED column LEDs survive refresh-only soft-panel updates.
 
 Full manual test list: [`REGRESSION_CHECKLIST.md`](REGRESSION_CHECKLIST.md) (§1–§11, §15, boot §8).
 

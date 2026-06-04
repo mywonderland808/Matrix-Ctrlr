@@ -76,11 +76,23 @@ arduino-cli upload -p <port> --fqbn arduino:avr:mega .
 Or use helper scripts (auto-detect port when the Mega is connected):
 
 ```bash
-./tools/upload_then_monitor.sh
+./tools/flash_and_monitor.sh
+./tools/flash_and_monitor.sh --upload-only   # skip compile when already built
 ./tools/serial_monitor.sh
 ```
 
-Override port: `MATRIX_SERIAL_PORT=/dev/ttyACM0 ./tools/upload_then_monitor.sh` or pass the device as the first argument.
+Override port: `MATRIX_SERIAL_PORT=/dev/ttyACM0 ./tools/flash_and_monitor.sh` or pass the device as the first argument.
+
+## Hardware MIDI ports
+
+| Path | Direction on PCB |
+|------|------------------|
+| Core (`MIDI3` / `Serial1`) | IN + OUT |
+| Matrix A (`MIDI1` / `Serial3`) | IN + OUT |
+| Matrix B (`MIDI2` / `Serial2`) | OUT only |
+| Matrix C / D (`MIDI4` / `MIDI5`) | OUT only |
+
+PATCH **GET** and **M1000** masters capture (**MST**, not Matrix-6) need a synth reply on **port A** (or Core proxy). Wire dumps are **351** or **355** bytes; see [docs/M1000_MASTERS_SYSEX.md](docs/M1000_MASTERS_SYSEX.md). Port wiring: [docs/HARDWARE_MIDI_PORTS.md](docs/HARDWARE_MIDI_PORTS.md).
 
 ## Serial ports by OS
 

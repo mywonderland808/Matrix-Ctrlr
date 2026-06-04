@@ -11,6 +11,12 @@ git clone <url> Matrix_Ctrlr
 cd Matrix_Ctrlr
 ```
 
+## Hardware MIDI
+
+Only **Core** and **Matrix port A** have DIN **input and output** on the controller PCB. **Ports B, C, and D are output-only** (no synth reply path). See [docs/HARDWARE_MIDI_PORTS.md](docs/HARDWARE_MIDI_PORTS.md).
+
+**CONFIGURE → MST** — Matrix-1000 masters only (port A must be **1K** in **DEV**; not Matrix-6). Capture on port A; wire dumps **351** or **355** B. Limits and legacy M6 behavior: [docs/M1000_MASTERS_SYSEX.md](docs/M1000_MASTERS_SYSEX.md).
+
 ## Build setup
 
 1. Install host tools — [tools/HOST_PACKAGES.md](tools/HOST_PACKAGES.md) (`arduino-cli`, `git`, `python3`, pyserial).
@@ -27,7 +33,9 @@ Full details: [ARDUINO_CLI_SETUP.md](ARDUINO_CLI_SETUP.md).
 Upload and serial monitor (port auto-detect when connected):
 
 ```bash
-./tools/upload_then_monitor.sh
+./tools/flash_and_monitor.sh                 # compile, upload, monitor
+./tools/flash_and_monitor.sh --upload-only   # upload + monitor only
+./tools/serial_monitor.sh                    # monitor only
 ```
 
 ## Optional
