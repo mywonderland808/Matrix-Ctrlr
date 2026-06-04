@@ -12,18 +12,78 @@
 #include "ui_cfg.h"
 #include "ui_filter.h"
 #include "oner.h"
+#include "Display.h"
+#include "ui_arp.h"
 #include <uClock.h>
 
 /* PROGMEM labels for vibrato LFO wave (VIB page, row 1). */
-const char VIB_Waves_Name0[] PROGMEM = {"TRI"};
-const char VIB_Waves_Name1[] PROGMEM = {"USW"};
-const char VIB_Waves_Name2[] PROGMEM = {"DSW"};
-const char VIB_Waves_Name3[] PROGMEM = {"SQR"};
-const char VIB_Waves_Name4[] PROGMEM = {"RAN"};
-const char VIB_Waves_Name5[] PROGMEM = {"NOI"};
+const char VIB_Waves_Name0[] PROGMEM = {"Tri"};
+const char VIB_Waves_Name1[] PROGMEM = {"Up "};
+const char VIB_Waves_Name2[] PROGMEM = {"Dn "};
+const char VIB_Waves_Name3[] PROGMEM = {"Sqr"};
+const char VIB_Waves_Name4[] PROGMEM = {"Rnd"};
+const char VIB_Waves_Name5[] PROGMEM = {"Noi"};
 
 /* DUMP Mst: two-tap KEY4 when matrixMastersValid is false. */
 static bool dumpMstSendDefaultsArmed;
+
+static void cfg_zone_show_overlap_rejected(void)
+{
+  lcd.setCursor(0, 1);
+  lcd.print(F("Overlap! same rCH "));
+  elapsedTime = 0;
+}
+
+/* Trial encoder edit; commit only if no rCH + Lo..Hi clash with another zone. */
+static bool cfg_zone_apply_encoder_edit(unsigned char zone)
+{
+  unsigned char trial[5];
+
+  if (SoftPanel.EncoderValue == 0 || zone > ZONED)
+    return true;
+
+  for (unsigned char field = 0; field < 5; ++field)
+    trial[field] = ZONE[zone][field];
+
+  if (SoftPanel.EditButton == Edit3)
+  {
+    if (!SetEncoderValue(&trial[Z_RCH], 16))
+      return true;
+    if (trial[Z_RCH] == 0)
+      trial[Z_RCH] = 1;
+  }
+  else if (SoftPanel.EditButton == Edit1)
+  {
+    if (!SetEncoderValue(&trial[Z_LOW], 127))
+      return true;
+  }
+  else if (SoftPanel.EditButton == Edit5)
+  {
+    if (!SetEncoderValue(&trial[Z_TRANSPOSE], 10))
+      return true;
+  }
+  else if (SoftPanel.EditButton == Edit2)
+  {
+    if (!SetEncoderValue(&trial[Z_HIGH], 127))
+      return true;
+  }
+  else if (SoftPanel.EditButton == Edit4)
+  {
+    if (!SetEncoderValue(&trial[Z_TCH], 16))
+      return true;
+    if (trial[Z_TCH] == 0)
+      trial[Z_TCH] = 1;
+  }
+  else
+    return true;
+
+  if (!ZONE_TryCommitRow(zone, trial))
+  {
+    cfg_zone_show_overlap_rejected();
+    return false;
+  }
+  return true;
+}
 
 const char * const VIB_Waves_Name[] PROGMEM = {
   VIB_Waves_Name0,
@@ -120,22 +180,85 @@ static void cfg_masters_commit_after_edit(void)
 {
   if (matrixMastersCapturePending)
     return;
-  MatrixMasters_CommitEdits(false);
+  MatrixMasters_MarkEditsDirty();
 }
 
-static void cfg_masters_toggle_master_byte(unsigned char masterIndex)
+static void cfg_masters_exit_to_hub(void)
+{
+  MatrixMasters_ExitToCfgHub();
+  SoftPanel.Page = SOFT_PAGE1;
+  SoftPanel.EditButton = Edit0;
+  SoftPanel.IsNewPage = 0;
+  app_flags.Display_DIN_Req = 1;
+}
+
+static char cfg_masters_apply_signed6_edit(unsigned char *packedByte, int maxAbs)
+{
+  if (SoftPanel.EncoderValue == 0)
+    return 0;
+
+  int signedValue = MatrixMasters_Packed6ToSigned(*packedByte);
+  signedValue += (int)SoftPanel.EncoderValue;
+  if (signedValue > maxAbs)
+    signedValue = maxAbs;
+  if (signedValue < -maxAbs)
+    signedValue = -maxAbs;
+
+  unsigned char packedValue = MatrixMasters_SignedToPacked6(signedValue);
+  if (packedValue == *packedByte)
+    return 0;
+  *packedByte = packedValue;
+  return 1;
+}
+
+static void cfg_masters_lcd_onoff(unsigned char enabled)
+{
+  lcd.print((enabled != 0) ? F("On ") : F("Off"));
+}
+
+static void cfg_masters_toggle_flag(unsigned char masterIndex)
 {
   if (matrixMastersCapturePending)
     return;
-  matrixMastersRam[masterIndex] ^= 1;
+  matrixMastersRam[masterIndex] = (matrixMastersRam[masterIndex] != 0) ? 0 : 1;
   cfg_masters_commit_after_edit();
 }
 
-static void cfg_masters_key5_capture(void)
+static char cfg_masters_apply_bend_edit(void)
 {
-  DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
-  MatrixMasters_RequestCaptureOnPortA();
-  SoftPanel_AckSoftKeyActivity();
+  if (SoftPanel.EncoderValue == 0)
+    return 0;
+
+  unsigned char *bendByte = &matrixMastersRam[MATRIX_MASTER_IDX_BEND_RANGE];
+  if (*bendByte < MATRIX_MASTERS_BEND_MIN || *bendByte > MATRIX_MASTERS_BEND_MAX)
+    *bendByte = MATRIX_MASTERS_BEND_DEFAULT;
+
+  int bendValue = (int)(*bendByte) + (int)SoftPanel.EncoderValue;
+  if (bendValue < MATRIX_MASTERS_BEND_MIN)
+    bendValue = MATRIX_MASTERS_BEND_MIN;
+  if (bendValue > MATRIX_MASTERS_BEND_MAX)
+    bendValue = MATRIX_MASTERS_BEND_MAX;
+  if ((unsigned char)bendValue == *bendByte)
+    return 0;
+  *bendByte = (unsigned char)bendValue;
+  return 1;
+}
+
+/* Row-1 temp overlay while elapsedTime <= interval (capture / status messages). */
+static unsigned char cfg_masters_row1_temp_overlay(void)
+{
+  return UI_TempMessageActive() ? 1 : 0;
+}
+
+/* Full clear wipes row-1 temp text (GET OK / SND); blank row 0 only while temp is active. */
+static void cfg_masters_begin_page_draw(void)
+{
+  if (!SoftPanel.IsNewPage)
+    return;
+  if (UI_TempMessageActive())
+    cfg_lcd_blank_row(0);
+  else
+    LCD_Clear();
 }
 
 static void cfg_dump_mst_disarm(void)
@@ -151,10 +274,8 @@ void UI_Cfg_DisarmDumpMst(void)
 static void cfg_dump_mst_show_capture_required(void)
 {
   dumpMstSendDefaultsArmed = true;
-  lcd.setCursor(0, 0);
-  lcd.print(F("Masters not captured"));
-  lcd.setCursor(0, 1);
-  lcd.print(F("KEY4 -> Init MST @A "));
+  LCD_PrintRow(0, F("Masters not captured"));
+  LCD_PrintTempRow(1, F("KEY4 -> Init MST @A"));
   elapsedTime = 0;
 }
 
@@ -162,8 +283,7 @@ static void cfg_dump_mst_handle_key4(void)
 {
   if (!MatrixMasters_CanAccessMenu())
   {
-    lcd.setCursor(0, 1);
-    lcd.print(F("No M1000 on port A "));
+    LCD_PrintTempRow(1, F("No M1000 on port A"));
     elapsedTime = 0;
     return;
   }
@@ -189,8 +309,7 @@ static unsigned char cfg_require_shift_for_format(const __FlashStringHelper *shi
 {
   if (Shift)
     return 1;
-  lcd.setCursor(0, 1);
-  lcd.print(shiftHint);
+  LCD_PrintTempRow(1, shiftHint);
   elapsedTime = 0;
   return 0;
 }
@@ -206,17 +325,18 @@ void UI_Cfg_FlushOnExitCfg(unsigned char page)
       EEPROM.update(EEPROM_SYS_CLK, systmClock);
       break;
     case SOFT_PAGE22:
-      ZONE_Save();
+      ZONE_SaveIfValid();
       break;
     case SOFT_PAGE3:
       EEPROM.update(EEPROM_FILTER_RATIO, filter_ratio);
       EEPROM.update(EEPROM_ENCODER_INVERTED, encoder_inverted);
       break;
-    case SOFT_PAGE11:
     case SOFT_PAGE12:
     case SOFT_PAGE13:
     case SOFT_PAGE14:
-      MatrixMasters_StoreToEeprom();
+    case SOFT_PAGE15:
+    case SOFT_PAGE16:
+      MatrixMasters_ExitToCfgHub();
       break;
     case SOFT_PAGE5:
       dumpMstSendDefaultsArmed = false;
@@ -230,19 +350,8 @@ void UI_Cfg_FlushOnExitCfg(unsigned char page)
 // CFG LCD layout (20×2): five soft keys; columns 1, 6, 10, 14, 18 (LCD_SOFTKEY_COL1..5).
 // Row-0 headers use the same columns as row-1 values.
 //
-// MST sub-chain: SOFT_PAGE11 → 12 → 13 → 14 (M1000 matrixMastersRam[]; CommitEdits → port A only).
-// GLB sub-chain: SOFT_PAGE2 → 24 → 22 → 3 (Ctrlr EEPROM globals; not matrix masters).
-//   SOFT_PAGE2: CH = base MIDI channel 1..16 (MIDI_CHANNEL, EEPROM_MIDI_CHANNEL). KEY1 arms encoder / INC / DEC.
-//     LOC = localControl: Matrix-facing UI from Ctrlr keys/pots (EEPROM_LOCAL_CONTROL).
-//     ECC = mirror incoming CC to Core OUT (CORE_MIRROR_INCOMING_CC, EEPROM_CORE_MIRROR).
-//     P2D = bank/program UI mirror to Core OUT (CORE_MIRROR_PATCH_NAV, same EEPROM byte).
-//     XCC = mThru_XCc: inbound CC → voice SysEx translator + RAM (EEPROM_MTHRU_XCC). Row1 * = on.
-//   SOFT_PAGE24: CLK = systmClock source (EEPROM_SYS_CLK): INT, Mid (MIDI F8), s24, Trg, mTg; Sys if EEPROM == SYSCLK (define.h; not advanced by KEY1 wrap).
-//     ZOn = zActive: keyboard zone split/routing (EEPROM_Z_ACTIVE). Row1 Y/N.
-//   SOFT_PAGE13: Ch/Om/Ctl/Pch = matrixMastersRam[11..14]; KEY5 Cap re-reads masters from port A.
-//   SOFT_PAGE14: P1/P2/L1/L2 pedal & lever CC# ([17..20]).
-//   SOFT_PAGE22: Zone A–D (ui_Zone, column 19). Lo/Hi keys (ZONE[][Z_LOW], Z_HIGH); rC/tC receive/transmit MIDI channel; Tr = Z_TRANSPOSE (LCD shows ±5 around middle; oner.h).
-//   SOFT_PAGE3 (MISC): AdF = ADC blend filter_ratio 1..9 (EEPROM_FILTER_RATIO); Enc = encoder invert NOR/INV (EEPROM_ENCODER_INVERTED).
+// MST chain 12→16: GET on every hub entry; RAM edits only; EEPROM + SND on exit when dirty.
+//   12 Spd Src Amt Wav; 13 Amp Src Amt Bnd; 14 Ch Omni CC PC; 15 Pd1–Lv3 CC; 16 Tune VInv Uni Trn.
 ///////////////////////////////////////////////////////////////////////////
 
 /* Refresh CFG mode LCD (and LED preset) for current SoftPanel.Page. */
@@ -259,122 +368,150 @@ void UI_Display_Cfg()
         LCD_Clear();
         lcd.setCursor(0, 0);
         lcd.print(F("CONFIGURE:          "));
+      }
+      if (!UI_TempMessageActive())
+      {
         lcd.setCursor(0, 1);
         lcd.print(F("MST GLB DEV DMP SYS "));
       }
       break;
 
-    case SOFT_PAGE50:
-      /* CFG PAGE from CONFIGURE home: KEY1 opens FORMAT UI (SOFT_PAGE51); erase there. */
-      cfg_prepare_cfg_display(0);
-      if (SoftPanel.IsNewPage)
-      {
-        LCD_Clear();
-        lcd.setCursor(0, 0);
-        lcd.print(F("SYSTEM              "));
-        lcd.setCursor(0, 1);
-        lcd.print(F("KEY1: Format menu   "));
-      }
-      break;
-
-    case SOFT_PAGE11:
-      /* Row1: speed, speed mod src, amount, wave, GLOBAL (Gbl); KEY arms column encoder route. */
-      cfg_leds_patch_edit_cfg_on_only();
-      /* Keypanel not cleared here so VIB armed-column LEDs from the handler stay visible. */
-
-      if (SoftPanel.IsNewPage)
-      {
-        LCD_Clear();
-        lcd.setCursor(0, 0);
-        lcd.print(F("SPD MOD AMNT WAV GBL"));
-      }
-      lcd.setCursor(1, 1);
-      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED]);
-      lcd.setCursor(4, 1);
-      //LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_SRC]);
-      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Speed_By[matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_SRC]]))));
-      lcd.setCursor(9, 1);
-      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_AMT]);
-      lcd.setCursor(13, 1);
-      //LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_WAVEFORM]);
-      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Waves_Name[matrixMastersRam[MATRIX_MASTER_IDX_VIB_WAVEFORM]]))));
-      lcd.setCursor(17, 1);
-      lcd.print(F("Cap"));
-      break;
-
     case SOFT_PAGE12:
-      /* Second VIB row: amplitude path; BND column = matrixMastersRam[MATRIX_MASTER_IDX_BEND_RANGE] (range clamp 0–24 in handler). */
       cfg_leds_patch_edit_cfg_on_only();
-      /* Keypanel not cleared here so VIB armed-column LEDs from the handler stay visible. */
-
-      if (SoftPanel.IsNewPage) {
-        LCD_Clear();
-        lcd.setCursor(0, 0);
-        lcd.print(F("AMP MOD AMNT BND GBL"));
+      cfg_masters_begin_page_draw();
+      if (SoftPanel.IsNewPage)
+      {
+        lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+        lcd.print(F("Spd"));
+        lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+        lcd.print(F("Src"));
+        lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+        lcd.print(F("Amt"));
+        lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+        lcd.print(F("Wav"));
       }
-      lcd.setCursor(1, 1);
-      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP]);
-      lcd.setCursor(4, 1);
-      // LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_SRC]);
-      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Amp_By[matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_SRC]]))));
-      lcd.setCursor(9, 1);
-      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_AMT]);
-      lcd.setCursor(14, 1);
-      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_BEND_RANGE]);
-      lcd.setCursor(17, 1);
-      lcd.print(F("Snd"));
+      if (!cfg_masters_row1_temp_overlay())
+      {
+        lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED]);
+        lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+        lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Speed_By[matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_SRC]]))));
+        lcd.setCursor(LCD_SOFTKEY_COL3, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_AMT]);
+        lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+        lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Waves_Name[matrixMastersRam[MATRIX_MASTER_IDX_VIB_WAVEFORM]]))));
+      }
       break;
 
     case SOFT_PAGE13:
       cfg_leds_patch_edit_cfg_on_only();
+      cfg_masters_begin_page_draw();
       if (SoftPanel.IsNewPage)
-        LCD_Clear();
-      cfg_lcd_blank_row(0);
-      lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-      lcd.print(F("Ch"));
-      lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-      lcd.print(F("Om"));
-      lcd.setCursor(LCD_SOFTKEY_COL3, 0);
-      lcd.print(F("Ctl"));
-      lcd.setCursor(LCD_SOFTKEY_COL4, 0);
-      lcd.print(F("Pch"));
-      lcd.setCursor(LCD_SOFTKEY_COL5, 0);
-      lcd.print(F("Cap"));
-      cfg_lcd_blank_row(1);
-      lcd.setCursor(LCD_SOFTKEY_COL1, 1);
-      LCD_PrintBCD2((unsigned char)(matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CHANNEL] + 1));
-      lcd.setCursor(LCD_SOFTKEY_COL2, 1);
-      lcd.print(matrixMastersRam[MATRIX_MASTER_IDX_MIDI_OMNI] ? F("Y") : F("N"));
-      lcd.setCursor(LCD_SOFTKEY_COL3, 1);
-      lcd.print(matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CONTROLLERS] ? F("Y") : F("N"));
-      lcd.setCursor(LCD_SOFTKEY_COL4, 1);
-      lcd.print(matrixMastersRam[MATRIX_MASTER_IDX_MIDI_PATCH_CHG] ? F("Y") : F("N"));
+      {
+        lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+        lcd.print(F("Amp"));
+        lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+        lcd.print(F("Src"));
+        lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+        lcd.print(F("Amt"));
+        lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+        lcd.print(F("Bnd"));
+      }
+      if (!cfg_masters_row1_temp_overlay())
+      {
+        lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP]);
+        lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+        lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(VIB_Amp_By[matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_SRC]]))));
+        lcd.setCursor(LCD_SOFTKEY_COL3, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_AMT]);
+        lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_BEND_RANGE]);
+      }
       break;
 
     case SOFT_PAGE14:
       cfg_leds_patch_edit_cfg_on_only();
+      cfg_masters_begin_page_draw();
       if (SoftPanel.IsNewPage)
-        LCD_Clear();
-      cfg_lcd_blank_row(0);
-      lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-      lcd.print(F("P1"));
-      lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-      lcd.print(F("P2"));
-      lcd.setCursor(LCD_SOFTKEY_COL3, 0);
-      lcd.print(F("L1"));
-      lcd.setCursor(LCD_SOFTKEY_COL4, 0);
-      lcd.print(F("L2"));
-      lcd.setCursor(LCD_SOFTKEY_COL5, 0);
-      lcd.print(F("Cap"));
-      cfg_lcd_blank_row(1);
-      lcd.setCursor(LCD_SOFTKEY_COL1, 1);
-      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_PEDAL1_CC]);
-      lcd.setCursor(LCD_SOFTKEY_COL2, 1);
-      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_PEDAL2_CC]);
-      lcd.setCursor(LCD_SOFTKEY_COL3, 1);
-      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_LEVER2_CC]);
-      lcd.setCursor(LCD_SOFTKEY_COL4, 1);
-      LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_LEVER3_CC]);
+      {
+        lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+        lcd.print(F("Ch"));
+        lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+        lcd.print(F("Omn"));
+        lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+        lcd.print(F("CC"));
+        lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+        lcd.print(F("PC"));
+      }
+      if (!cfg_masters_row1_temp_overlay())
+      {
+        cfg_lcd_blank_row(1);
+        lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+        LCD_PrintBCD2((unsigned char)(matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CHANNEL] + 1));
+        lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+        cfg_masters_lcd_onoff(matrixMastersRam[MATRIX_MASTER_IDX_MIDI_OMNI]);
+        lcd.setCursor(LCD_SOFTKEY_COL3, 1);
+        cfg_masters_lcd_onoff(matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CONTROLLERS]);
+        lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+        cfg_masters_lcd_onoff(matrixMastersRam[MATRIX_MASTER_IDX_MIDI_PATCH_CHG]);
+      }
+      break;
+
+    case SOFT_PAGE15:
+      cfg_leds_patch_edit_cfg_on_only();
+      cfg_masters_begin_page_draw();
+      if (SoftPanel.IsNewPage)
+      {
+        lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+        lcd.print(F("Pd1"));
+        lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+        lcd.print(F("Pd2"));
+        lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+        lcd.print(F("Lv2"));
+        lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+        lcd.print(F("Lv3"));
+      }
+      if (!cfg_masters_row1_temp_overlay())
+      {
+        cfg_lcd_blank_row(1);
+        lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_PEDAL1_CC]);
+        lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_PEDAL2_CC]);
+        lcd.setCursor(LCD_SOFTKEY_COL3, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_LEVER2_CC]);
+        lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_LEVER3_CC]);
+      }
+      break;
+
+    case SOFT_PAGE16:
+      cfg_leds_patch_edit_cfg_on_only();
+      cfg_masters_begin_page_draw();
+      if (SoftPanel.IsNewPage)
+      {
+        lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+        lcd.print(F("Tune"));
+        lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+        lcd.print(F("VIn"));
+        lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+        lcd.print(F("Uni"));
+        lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+        lcd.print(F("Trn"));
+      }
+      if (!cfg_masters_row1_temp_overlay())
+      {
+        cfg_lcd_blank_row(1);
+        lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+        LCD_DisplayMstSigned3(MatrixMasters_Packed6ToSigned(matrixMastersRam[MATRIX_MASTER_IDX_MASTER_TUNE]));
+        lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+        cfg_masters_lcd_onoff(matrixMastersRam[MATRIX_MASTER_IDX_VOLUME_INVERT]);
+        lcd.setCursor(LCD_SOFTKEY_COL3, 1);
+        cfg_masters_lcd_onoff(matrixMastersRam[MATRIX_MASTER_IDX_UNISON_ENABLE]);
+        lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+        LCD_DisplayMstSigned3(MatrixMasters_Packed6ToSigned(matrixMastersRam[MATRIX_MASTER_IDX_MASTER_TRANSPOSE]));
+      }
       break;
 
     case SOFT_PAGE2:
@@ -464,6 +601,11 @@ void UI_Display_Cfg()
       LCD_PrintBCD2(ZONE[ui_Zone][4]);
       lcd.setCursor(LCD_SOFTKEY_COL5, 1);
       LCD_Display7BitSigned(ZONE[ui_Zone][2] - 5);
+      if (zActive && ZONE_FirstOverlappingPeer(ui_Zone) != 255)
+      {
+        lcd.setCursor(18, 1);
+        lcd.print(F("!"));
+      }
       break;
 
     case SOFT_PAGE3:
@@ -557,8 +699,11 @@ void UI_Display_Cfg()
         LCD_Clear();
       lcd.setCursor(0, 0);
       lcd.print(F("EEPROM OPERATIONS   "));
-      lcd.setCursor(0, 1);
-      lcd.print(F("Ext Int Bnk Fac Glob"));
+      if (!UI_TempMessageActive())
+      {
+        lcd.setCursor(0, 1);
+        lcd.print(F("Ext Int Bnk Fac Glob"));
+      }
       break;
   }
 }
@@ -566,19 +711,42 @@ void UI_Display_Cfg()
 /* Soft-panel button/encoder handling for CONFIGURE (CFG mode) pages. */
 void UI_Handle_Cfg()
 {
+  switch (SoftPanel.Button)
+  {
+    case SOFT_EDIT_F1:
+      if (Shift)
+        UI_Arp_ShiftF1Hold();
+      else
+        UI_Arp_ToggleArpRouting();
+      SoftPanel_AckSoftKeyActivity();
+      app_flags.Display_DIN_Req = 1;
+      return;
+
+    case SOFT_EDIT_F2:
+      if (Shift)
+        UI_Arp_ShiftF2Latch();
+      else
+        UI_Arp_ToggleSeqPlay();
+      SoftPanel_AckSoftKeyActivity();
+      app_flags.Display_DIN_Req = 1;
+      return;
+
+    default:
+      break;
+  }
+
   if (SoftPanel.Page == SOFT_PAGE1)
   {
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        if (!Shift)
-          SoftPanel.Page = SOFT_PAGE50;
+        /* Hub: PAGE does not open SYS/FORMAT (use KEY5 SYS, then KEY1 for EEPROM ops). */
         break;
 
       case SOFT_EDIT_1:
         if (MatrixMasters_TryEnterFromCfgHub())
         {
-          SoftPanel.Page = SOFT_PAGE11;
+          SoftPanel.Page = SOFT_PAGE12;
           SoftPanel_AckSoftKeyActivity();
         }
         break;
@@ -599,7 +767,8 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_5:
-        SoftPanel.Page = SOFT_PAGE50;
+        /* SYS: EEPROM format ops (Shift+KEYn); no intermediate SYSTEM page. */
+        SoftPanel.Page = SOFT_PAGE51;
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -615,37 +784,18 @@ void UI_Handle_Cfg()
     if (!(SoftPanel.Button == DIN_PAGE && Shift))
       app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE50)
-  {
-    switch (SoftPanel.Button)
-    {
-      case DIN_PAGE:
-        if (Shift)
-          SoftPanel.Page = SOFT_PAGE1;
-        break;
-
-      case SOFT_EDIT_1:
-        SoftPanel.Page = SOFT_PAGE51;
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      default:
-        break;
-    }
-    if (!(SoftPanel.Button == DIN_PAGE && !Shift))
-      app_flags.Display_DIN_Req = 1;
-  }
-  else if (SoftPanel.Page == SOFT_PAGE11)
+  else if (SoftPanel.Page == SOFT_PAGE12)
   {
     switch (SoftPanel.Button) {
 
       case DIN_PAGE:
         if (Shift)
-          break;
-        SoftPanel.Page = SOFT_PAGE12;
+          cfg_masters_exit_to_hub();
+        else
+          SoftPanel.Page = SOFT_PAGE13;
         break;
 
-      case SOFT_EDIT_1: /* Vibrato speed (matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED]) */
+      case SOFT_EDIT_1:
         DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
@@ -663,16 +813,6 @@ void UI_Handle_Cfg()
       case SOFT_EDIT_4:
         DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_5:
-        cfg_masters_key5_capture();
-        break;
-
-      case SOFT_EDIT_INC:
-        break;
-
-      case SOFT_EDIT_DEC:
         break;
 
       default:
@@ -689,83 +829,19 @@ void UI_Handle_Cfg()
         SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_SPEED_MOD_AMT], 63);
       }
       else if (SoftPanel.EditButton == Edit4) {
-        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_WAVEFORM], 5); /* Wave index: same order as main LFO (tri, d.saw, u.saw, sqr, rnd, noise). */
+        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_WAVEFORM], 5);
       }
       else return;
       cfg_masters_commit_after_edit();
     }
 
-    if (!(SoftPanel.Button == DIN_PAGE && Shift))
+    if (!(SoftPanel.Button == DIN_PAGE && Shift) && !cfg_masters_row1_temp_overlay())
       app_flags.Display_DIN_Req = 1;
-  }
-  else if (SoftPanel.Page == SOFT_PAGE12)
-  {
-    switch (SoftPanel.Button) {
-
-      case DIN_PAGE:
-        if (Shift)
-          SoftPanel.Page = SOFT_PAGE11;
-        else
-          SoftPanel.Page = SOFT_PAGE13;
-        break;
-
-      case SOFT_EDIT_1: /* vibration amp (matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP]) */
-        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_2:
-        DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_3:
-        DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_4:
-        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_5:
-        MatrixMasters_CommitEdits(true);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_INC:
-        break;
-
-      case SOFT_EDIT_DEC:
-        break;
-
-      default:
-        break;
-    }
-    if (SoftPanel.EncoderValue != 0 && !matrixMastersCapturePending) {
-      if (SoftPanel.EditButton == Edit1) {
-        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP], 63);
-      }
-      else if (SoftPanel.EditButton == Edit2) {
-        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_SRC], 2);
-      }
-      else if (SoftPanel.EditButton == Edit3) {
-        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_AMT], 63);
-      }
-      else if (SoftPanel.EditButton == Edit4) {
-        SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_BEND_RANGE], 24);
-      }
-      else return;
-      cfg_masters_commit_after_edit();
-    }
-    if (!(SoftPanel.Button == DIN_PAGE && !Shift))
-      app_flags.Display_DIN_Req = 1;
-
   }
   else if (SoftPanel.Page == SOFT_PAGE13)
   {
     switch (SoftPanel.Button) {
+
       case DIN_PAGE:
         if (Shift)
           SoftPanel.Page = SOFT_PAGE12;
@@ -779,22 +855,74 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_2:
-        cfg_masters_toggle_master_byte(MATRIX_MASTER_IDX_MIDI_OMNI);
+        DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_3:
-        cfg_masters_toggle_master_byte(MATRIX_MASTER_IDX_MIDI_CONTROLLERS);
+        DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
       case SOFT_EDIT_4:
-        cfg_masters_toggle_master_byte(MATRIX_MASTER_IDX_MIDI_PATCH_CHG);
+        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5:
-        cfg_masters_key5_capture();
+      default:
+        break;
+    }
+    if (SoftPanel.EncoderValue != 0 && !matrixMastersCapturePending) {
+      char changed = 0;
+      if (SoftPanel.EditButton == Edit1) {
+        changed = SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP], 63);
+      }
+      else if (SoftPanel.EditButton == Edit2) {
+        changed = SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_SRC], 2);
+      }
+      else if (SoftPanel.EditButton == Edit3) {
+        changed = SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_VIB_AMP_MOD_AMT], 63);
+      }
+      else if (SoftPanel.EditButton == Edit4) {
+        changed = cfg_masters_apply_bend_edit();
+      }
+      else
+        return;
+      if (changed)
+        cfg_masters_commit_after_edit();
+    }
+    if (!(SoftPanel.Button == DIN_PAGE && !Shift) && !cfg_masters_row1_temp_overlay())
+      app_flags.Display_DIN_Req = 1;
+
+  }
+  else if (SoftPanel.Page == SOFT_PAGE14)
+  {
+    switch (SoftPanel.Button) {
+      case DIN_PAGE:
+        if (Shift)
+          SoftPanel.Page = SOFT_PAGE13;
+        else
+          SoftPanel.Page = SOFT_PAGE15;
+        break;
+
+      case SOFT_EDIT_1:
+        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_2:
+        cfg_masters_toggle_flag(MATRIX_MASTER_IDX_MIDI_OMNI);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_3:
+        cfg_masters_toggle_flag(MATRIX_MASTER_IDX_MIDI_CONTROLLERS);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_4:
+        cfg_masters_toggle_flag(MATRIX_MASTER_IDX_MIDI_PATCH_CHG);
+        SoftPanel_AckSoftKeyActivity();
         break;
 
       default:
@@ -804,16 +932,17 @@ void UI_Handle_Cfg()
       SetEncoderValue(&matrixMastersRam[MATRIX_MASTER_IDX_MIDI_CHANNEL], 15);
       cfg_masters_commit_after_edit();
     }
-    app_flags.Display_DIN_Req = 1;
+    if (!cfg_masters_row1_temp_overlay())
+      app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE14)
+  else if (SoftPanel.Page == SOFT_PAGE15)
   {
     switch (SoftPanel.Button) {
       case DIN_PAGE:
         if (Shift)
-          SoftPanel.Page = SOFT_PAGE13;
+          SoftPanel.Page = SOFT_PAGE14;
         else
-          SoftPanel.Page = SOFT_PAGE1;
+          SoftPanel.Page = SOFT_PAGE16;
         break;
 
       case SOFT_EDIT_1:
@@ -834,10 +963,6 @@ void UI_Handle_Cfg()
       case SOFT_EDIT_4:
         DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_5:
-        cfg_masters_key5_capture();
         break;
 
       default:
@@ -856,7 +981,58 @@ void UI_Handle_Cfg()
         return;
       cfg_masters_commit_after_edit();
     }
-    app_flags.Display_DIN_Req = 1;
+    if (!cfg_masters_row1_temp_overlay())
+      app_flags.Display_DIN_Req = 1;
+  }
+  else if (SoftPanel.Page == SOFT_PAGE16)
+  {
+    switch (SoftPanel.Button) {
+
+      case DIN_PAGE:
+        if (Shift)
+          SoftPanel.Page = SOFT_PAGE15;
+        break;
+
+      case SOFT_EDIT_1:
+        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_2:
+        cfg_masters_toggle_flag(MATRIX_MASTER_IDX_VOLUME_INVERT);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_3:
+        cfg_masters_toggle_flag(MATRIX_MASTER_IDX_UNISON_ENABLE);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_4:
+        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      default:
+        break;
+    }
+    if (SoftPanel.EncoderValue != 0 && !matrixMastersCapturePending) {
+      char changed = 0;
+      if (SoftPanel.EditButton == Edit1) {
+        changed = cfg_masters_apply_signed6_edit(&matrixMastersRam[MATRIX_MASTER_IDX_MASTER_TUNE],
+                                                 MATRIX_MASTERS_TUNE_MAX_ABS);
+      }
+      else if (SoftPanel.EditButton == Edit4) {
+        changed = cfg_masters_apply_signed6_edit(&matrixMastersRam[MATRIX_MASTER_IDX_MASTER_TRANSPOSE],
+                                                 MATRIX_MASTERS_TRANSPOSE_MAX_ABS);
+      }
+      else
+        return;
+      if (changed)
+        cfg_masters_commit_after_edit();
+    }
+    if (!cfg_masters_row1_temp_overlay())
+      app_flags.Display_DIN_Req = 1;
   }
   else if (SoftPanel.Page == SOFT_PAGE2) { /* GLB 1/4: CH/LOC/XCC/ECC/P2D — see UI_Display_Cfg glossary */
 
@@ -940,6 +1116,11 @@ void UI_Handle_Cfg()
         break;
 
       case SOFT_EDIT_2: /* ZOn: zone split / routing enable zActive */
+        if (!zActive && ZONE_ConfigHasOverlap())
+        {
+          cfg_zone_show_overlap_rejected();
+          break;
+        }
         zActive = !zActive;
         EEPROM.update(EEPROM_Z_ACTIVE, zActive);
         SoftPanel_AckSoftKeyActivity();
@@ -966,7 +1147,11 @@ void UI_Handle_Cfg()
   {
     switch (SoftPanel.Button) {
       case DIN_PAGE:
-        ZONE_Save();
+        if (!ZONE_SaveIfValid())
+        {
+          cfg_zone_show_overlap_rejected();
+          break;
+        }
         if (Shift)
           SoftPanel.Page = SOFT_PAGE24;
         else
@@ -1010,29 +1195,7 @@ void UI_Handle_Cfg()
 
       default: break;
     }
-    if (SoftPanel.EncoderValue != 0) {
-      if (SoftPanel.EditButton == Edit3) { /* rC */
-        SetEncoderValue(&ZONE[ui_Zone][Z_RCH], 16);
-        if (ZONE[ui_Zone][Z_RCH] == 0)
-          ZONE[ui_Zone][Z_RCH] = 1;
-      } else if (SoftPanel.EditButton == Edit1) { /* Lo */
-        SetEncoderValue(&ZONE[ui_Zone][Z_LOW], 127);
-        if (ZONE[ui_Zone][Z_LOW] < 0)
-          ZONE[ui_Zone][Z_LOW] = 0;
-      } else if (SoftPanel.EditButton == Edit5) { /* Tr */
-        SetEncoderValue(&ZONE[ui_Zone][Z_TRANSPOSE], 10);
-      } else if (SoftPanel.EditButton == Edit2) { /* Hi */
-        SetEncoderValue(&ZONE[ui_Zone][Z_HIGH], 127);
-        if (ZONE[ui_Zone][Z_HIGH] < 0)
-          ZONE[ui_Zone][Z_HIGH] = 0;
-      } else if (SoftPanel.EditButton == Edit4) { /* tC */
-        SetEncoderValue(&ZONE[ui_Zone][Z_TCH], 16);
-        if (ZONE[ui_Zone][Z_TCH] == 0)
-          ZONE[ui_Zone][Z_TCH] = 1;
-      } else {
-        return;
-      }
-    }
+    cfg_zone_apply_encoder_edit(ui_Zone);
 
     if (!(SoftPanel.Button == DIN_PAGE && !Shift))
       app_flags.Display_DIN_Req = 1;
@@ -1091,8 +1254,7 @@ void UI_Handle_Cfg()
       case DIN_PAGE:
         if (Shift)
           SoftPanel.Page = SOFT_PAGE22;
-        else
-          SoftPanel.Page = SOFT_PAGE1;
+        /* GLB 4/4 (AdF/Enc): forward PAGE is terminal. */
         break;
 
       case SOFT_EDIT_1:
@@ -1188,7 +1350,8 @@ void UI_Handle_Cfg()
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE50;
+        if (Shift)
+          SoftPanel.Page = SOFT_PAGE1;
         break;
 
       case SOFT_EDIT_1:
