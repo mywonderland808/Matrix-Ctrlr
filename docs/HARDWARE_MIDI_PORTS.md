@@ -35,4 +35,3 @@ Synth **replies** (edit-buffer GET, single-patch dump, masters capture) can only
 - Build / upload: [ARDUINO_CLI_SETUP.md](../ARDUINO_CLI_SETUP.md)
 - Masters SysEx (351 vs 355, checksum, debug): [M1000_MASTERS_SYSEX.md](M1000_MASTERS_SYSEX.md)
 - Manual tests: [REGRESSION_CHECKLIST.md](../REGRESSION_CHECKLIST.md) (§1 SysEx, §15 MST, §16 GET)
-- Routing follow-ups: [FOLLOWUP_REFACTORING.md](FOLLOWUP_REFACTORING.md)

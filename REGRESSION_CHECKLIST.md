@@ -82,7 +82,7 @@ Use this checklist before release after any routing, MIDI, UI edit, or persisten
 - **Incoming Program Change, `localControl` OFF:** Matrix receives **MIDI Bank + Program Change** on the matching UART, then a **GET current edit buffer** SysEx is issued; Ctrlr RAM/name update when the dump returns. Watch for **short display mismatch** until SysEx completes.
 - **Bank Select on Core IN:** Send CC0/CC32 on each device channel (`MIDI_CHANNEL` … `+3`) and confirm **`uBank`** for **that** device updates (not only the currently selected Matrix in the UI).
 - **CFG GLB chain (SOFT_PAGE2 → 24 → 22 → 3; PAGE forward, SHIFT+PAGE back):** **KEY1** on page 1 arms **Ctrlr base MIDI channel** (`MIDI_CHANNEL`); `EEPROM_MIDI_CHANNEL` updates on **PAGE** to CLK/split, **CFG** hub, or leaving CFG. **KEY2–KEY5** (**LOC**, **XCC**, mirrors **ECC** / **P2D**) **EEPROM** immediately. **Page 24:** **CLK** / **ZOn**; `systmClock` on **PAGE** / **Shift+PAGE** / exit; **zActive** on toggle (blocked if zone overlap — §16.2). **Page 22:** zones **Lo Hi rC tC Tr**; **`ZONE_SaveIfValid`** on **PAGE** / **Shift+PAGE** (overlap blocks navigation save). **Page 3 (GLB 4/4):** **AdF** / **Enc** (`filter_ratio`, `encoder_inverted`); **PAGE** returns to CONFIGURE hub.
-- **CFG MST chain (SOFT_PAGE12 → 13 → 14 → 15 → 16 → hub):** **KEY1 MST** always **GET** from port A on entry (row 1: `GET from port A...` / `Masters GET OK`). Pages **12–16** edit **RAM only** (no EEPROM, no SysEx). **Shift+PAGE** on page **12** (or leaving CFG from any MST page) **SND** + EEPROM when edited (`Masters -> port A`).
+- **CFG MST chain (SOFT_PAGE12 → 13 → 14 → 15 → 16 → 17 → hub):** **KEY1 MST** always **GET** from port A on entry (row 1: `GET from port A...` / `Masters GET OK`). Pages **12–17** edit **RAM only** (no EEPROM, no SysEx). **Shift+PAGE** on page **12** (or leaving CFG from any MST page) **SND** + EEPROM when edited (`Masters -> port A`). Page **12**: vibrato speed/src/amt/wav. Page **13**: vibrato amp/src/amt, bend range. Page **14**: MIDI ch/omni/CC/PC. Page **15**: pedal1/2, lever2/3 CC. Page **16**: tune, volume invert, unison, transpose. Page **17**: bank lock, group mode, group units, group unit#.
 - **DAW feedback:** If Core OUT is wired back to Core IN, mirrored traffic can **loop**; use host filtering or separate virtual ports if needed.
 
 ### Optional / deferred
@@ -167,7 +167,7 @@ Do not label M1000 vibrato / MIDI / pedal bytes as “globals” in LCD or docs 
 | Action | Behavior |
 |--------|----------|
 | Boot | `MatrixMasters_BootInit()`: load @500 → RAM, **valid = false**, **no** master SysEx OUT. |
-| CONFIGURE **MST** | Hub **KEY1** → page **12**; **GET** from port A on every entry. Pages **12–16** RAM only. |
+| CONFIGURE **MST** | Hub **KEY1** → page **12**; **GET** from port A on every entry. Pages **12–17** RAM only. |
 | **GET** | Every MST entry — request from port A (**5 s** timeout). Updates RAM only (not EEPROM). Row 1: `GET from port A...`; success `Masters GET OK`. |
 | **SND** | On MST exit when edits dirty — EEPROM @500 + 351 B to port A; row 1 `Masters -> port A`. No EEPROM/SND if unchanged. |
 | Timeout | Row 1: `GET timeout port A` (had prior valid) or `No Masters received`; DAW proxy cleared. |
@@ -179,12 +179,12 @@ Do not label M1000 vibrato / MIDI / pedal bytes as “globals” in LCD or docs 
 
 | Hub key | Chain | Notes |
 |---------|-------|--------|
-| **MST** | `SOFT_PAGE12 → 13 → 14 → 15 → 16` → hub | GET every entry; RAM edits; EEPROM + SND on exit if dirty. |
+| **MST** | `SOFT_PAGE12 → 13 → 14 → 15 → 16 → 17` → hub | GET every entry; RAM edits; EEPROM + SND on exit if dirty. |
 | **GLB** | `SOFT_PAGE2 → 24 → 22 → 3` → hub | Ctrlr **CH** = `MIDI_CHANNEL` (≠ MST **Ch** in `matrixMastersRam[11]`). |
 | **DEV** | `SOFT_PAGE4` | Per-port M6/M1000; A→M6 calls `MatrixMasters_Invalidate()`. |
 | **DMP** | `SOFT_PAGE5` | **Mst** = KEY4 only (not KEY5). |
 
-Encoder/toggle on MST pages **12–16**: dirty flag only (RAM). **Exit MST**: `MatrixMasters_ExitToCfgHub()` → EEPROM + port A when dirty. DAW proxy GET still writes EEPROM immediately.
+Encoder/toggle on MST pages **12–17**: dirty flag only (RAM). **Exit MST**: `MatrixMasters_ExitToCfgHub()` → EEPROM + port A when dirty. DAW proxy GET still writes EEPROM immediately.
 
 ### DUMP, FORMAT, invalidate
 
@@ -267,6 +267,17 @@ Run after flashing a build that includes the audit fix batch. Tools: **MIDI moni
 | 1 | Select **Matrix B** (or C/D); ensure patch loaded and MIDI to that port works (SND test). | Port OK |
 | 2 | **ARP** menu: learn chord slot (per UI: chord learn on, play ≥2 notes, release). | Learn completes |
 | 3 | Play root note to trigger chord memory; monitor **port B** (not A). | Chord notes on **selected** port |
+| 4 | Power-cycle; replay same chord slot without re-learn. | Chord still plays (int EEPROM @44+) |
+
+### 16.8 Deferred bankstick + chord EEPROM (refactor batch)
+
+| Step | Action | Pass |
+|------|--------|------|
+| 1 | **PATCH** receive with STORE mode from Core IN; verify bankstick slot. | Patch stored; MIDI not stalled during I2C |
+| 2 | **100-patch bank GET** on port A; watch F1 LED progress. | All 100 slots on bankstick; no patch data misalignment |
+| 3 | Learn chord slot 1–3; power-cycle; verify recall (§16.4 step 4). | Slots persist |
+
+**Wire timeout retry:** `Memo_FlushPendingBankstickWrite` clears `memoWritePendingValid` only after all I2C writes complete. A Wire timeout mid-write leaves the flag set; the next main-loop call retries the entire slot from the snapshot. Writing the same data twice is safe (`writePage` and `PATCH_Store` are idempotent). Enable `DEBUG_eeprom` to observe flush and retry events.
 
 ### 16.5 Runtime safety net (zones)
 
@@ -298,6 +309,7 @@ Run after flashing a build that includes the audit fix batch. Tools: **MIDI moni
 - [ ] §16.1 checksum reject  
 - [ ] §16.2 zone overlap blocked + valid split saved  
 - [ ] §16.3 ARP 10 / 11th steal / no split double NoteOn  
-- [ ] §16.4 chord on selected port  
+- [ ] §16.4 chord on selected port + power-cycle recall  
+- [ ] §16.8 deferred bankstick GET + chord EEPROM  
 - [ ] §16.6 compile + boot smoke  
 - [ ] §16.7 CFG PAGE / GET / MST GET / SEQ mono / LCD temp  
