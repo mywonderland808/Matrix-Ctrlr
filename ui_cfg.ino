@@ -213,7 +213,7 @@ static char cfg_masters_apply_signed6_edit(unsigned char *packedByte, int maxAbs
 
 static void cfg_masters_lcd_onoff(unsigned char enabled)
 {
-  lcd.print((enabled != 0) ? F("On ") : F("Off"));
+  LCD_PrintOnOff(enabled != 0);
 }
 
 static void cfg_masters_toggle_flag(unsigned char masterIndex)
@@ -511,6 +511,34 @@ void UI_Display_Cfg()
         cfg_masters_lcd_onoff(matrixMastersRam[MATRIX_MASTER_IDX_UNISON_ENABLE]);
         lcd.setCursor(LCD_SOFTKEY_COL4, 1);
         LCD_DisplayMstSigned3(MatrixMasters_Packed6ToSigned(matrixMastersRam[MATRIX_MASTER_IDX_MASTER_TRANSPOSE]));
+      }
+      break;
+
+    case SOFT_PAGE17:
+      cfg_leds_patch_edit_cfg_on_only();
+      cfg_masters_begin_page_draw();
+      if (SoftPanel.IsNewPage)
+      {
+        lcd.setCursor(LCD_SOFTKEY_COL1, 0);
+        lcd.print(F("BLk"));
+        lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+        lcd.print(F("GMd"));
+        lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+        lcd.print(F("GUn"));
+        lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+        lcd.print(F("G#"));
+      }
+      if (!cfg_masters_row1_temp_overlay())
+      {
+        cfg_lcd_blank_row(1);
+        lcd.setCursor(LCD_SOFTKEY_COL1, 1);
+        cfg_masters_lcd_onoff(MatrixMasters_DecodeMsbOnlyFlag(matrixMastersRam[MATRIX_MASTER_IDX_BANK_LOCK]));
+        lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+        cfg_masters_lcd_onoff(MatrixMasters_DecodeMsbOnlyFlag(matrixMastersRam[MATRIX_MASTER_IDX_GROUP_MODE_ENABLE]));
+        lcd.setCursor(LCD_SOFTKEY_COL3, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_GROUP_NUM_UNITS]);
+        lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+        LCD_PrintBCD2(matrixMastersRam[MATRIX_MASTER_IDX_GROUP_UNIT_NUMBER]);
       }
       break;
 
@@ -991,6 +1019,8 @@ void UI_Handle_Cfg()
       case DIN_PAGE:
         if (Shift)
           SoftPanel.Page = SOFT_PAGE15;
+        else
+          SoftPanel.Page = SOFT_PAGE17;
         break;
 
       case SOFT_EDIT_1:
@@ -1025,6 +1055,88 @@ void UI_Handle_Cfg()
       else if (SoftPanel.EditButton == Edit4) {
         changed = cfg_masters_apply_signed6_edit(&matrixMastersRam[MATRIX_MASTER_IDX_MASTER_TRANSPOSE],
                                                  MATRIX_MASTERS_TRANSPOSE_MAX_ABS);
+      }
+      else
+        return;
+      if (changed)
+        cfg_masters_commit_after_edit();
+    }
+    if (!cfg_masters_row1_temp_overlay())
+      app_flags.Display_DIN_Req = 1;
+  }
+  else if (SoftPanel.Page == SOFT_PAGE17)
+  {
+    switch (SoftPanel.Button) {
+
+      case DIN_PAGE:
+        if (Shift)
+          SoftPanel.Page = SOFT_PAGE16;
+        break;
+
+      case SOFT_EDIT_1:
+        if (!matrixMastersCapturePending)
+        {
+          matrixMastersRam[MATRIX_MASTER_IDX_BANK_LOCK] = 
+              MatrixMasters_EncodeMsbOnlyFlag(!MatrixMasters_DecodeMsbOnlyFlag(matrixMastersRam[MATRIX_MASTER_IDX_BANK_LOCK]));
+          cfg_masters_commit_after_edit();
+        }
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_2:
+        if (!matrixMastersCapturePending)
+        {
+          matrixMastersRam[MATRIX_MASTER_IDX_GROUP_MODE_ENABLE] = 
+              MatrixMasters_EncodeMsbOnlyFlag(!MatrixMasters_DecodeMsbOnlyFlag(matrixMastersRam[MATRIX_MASTER_IDX_GROUP_MODE_ENABLE]));
+          cfg_masters_commit_after_edit();
+        }
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_3:
+        DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_4:
+        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      default:
+        break;
+    }
+    if (SoftPanel.EncoderValue != 0 && !matrixMastersCapturePending) {
+      char changed = 0;
+      if (SoftPanel.EditButton == Edit3) {
+        unsigned char *groupUnits = &matrixMastersRam[MATRIX_MASTER_IDX_GROUP_NUM_UNITS];
+        unsigned char oldValue = *groupUnits;
+        if (*groupUnits < 1 || *groupUnits > MATRIX_MASTERS_GROUP_UNITS_MAX)
+          *groupUnits = MATRIX_MASTERS_GROUP_UNITS_OFF;
+        
+        int newValue = (int)(*groupUnits) + (int)SoftPanel.EncoderValue;
+        if (newValue < MATRIX_MASTERS_GROUP_UNITS_OFF)
+          newValue = MATRIX_MASTERS_GROUP_UNITS_OFF;
+        if (newValue > MATRIX_MASTERS_GROUP_UNITS_MAX)
+          newValue = MATRIX_MASTERS_GROUP_UNITS_MAX;
+        
+        *groupUnits = (unsigned char)newValue;
+        changed = (*groupUnits != oldValue);
+      }
+      else if (SoftPanel.EditButton == Edit4) {
+        unsigned char *groupUnit = &matrixMastersRam[MATRIX_MASTER_IDX_GROUP_UNIT_NUMBER];
+        unsigned char oldValue = *groupUnit;
+        if (*groupUnit > MATRIX_MASTERS_GROUP_UNIT_MAX)
+          *groupUnit = 0;
+        
+        int newValue = (int)(*groupUnit) + (int)SoftPanel.EncoderValue;
+        if (newValue < 0)
+          newValue = 0;
+        if (newValue > MATRIX_MASTERS_GROUP_UNIT_MAX)
+          newValue = MATRIX_MASTERS_GROUP_UNIT_MAX;
+        
+        *groupUnit = (unsigned char)newValue;
+        changed = (*groupUnit != oldValue);
       }
       else
         return;

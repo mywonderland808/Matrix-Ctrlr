@@ -105,5 +105,7 @@ void MatrixMasters_ApplyTemplateToPortA(void);
 
 int MatrixMasters_Packed6ToSigned(unsigned char packedByte);
 unsigned char MatrixMasters_SignedToPacked6(int signedValue);
+unsigned char MatrixMasters_DecodeMsbOnlyFlag(unsigned char rawByte);
+unsigned char MatrixMasters_EncodeMsbOnlyFlag(unsigned char enabled);
 
 #endif

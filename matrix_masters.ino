@@ -141,12 +141,12 @@ static unsigned char MatrixMasters_DecodeLsbFlag(unsigned char rawByte)
   return (rawByte & 1u) ? 1 : 0;
 }
 
-static unsigned char MatrixMasters_DecodeMsbOnlyFlag(unsigned char rawByte)
+unsigned char MatrixMasters_DecodeMsbOnlyFlag(unsigned char rawByte)
 {
   return (rawByte & 0x80) ? 1 : 0;
 }
 
-static unsigned char MatrixMasters_EncodeMsbOnlyFlag(unsigned char enabled)
+unsigned char MatrixMasters_EncodeMsbOnlyFlag(unsigned char enabled)
 {
   return enabled ? (unsigned char)0x80 : 0;
 }
@@ -289,7 +289,7 @@ void MatrixMasters_Invalidate(void)
 
 bool MatrixMasters_IsCfgMstPage(unsigned char softPage)
 {
-  return (softPage >= SOFT_PAGE12 && softPage <= SOFT_PAGE16);
+  return (softPage >= SOFT_PAGE12 && softPage <= SOFT_PAGE17);
 }
 
 void MatrixMasters_MarkEditsDirty(void)
