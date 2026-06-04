@@ -167,15 +167,15 @@ static void cfg_systm_clock_retreat(void)
 static void cfg_lcd_softkey2_wall(void)
 {
   lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-  lcd.print(F("<<<"));
+  lcd.print(F("|||"));
   lcd.setCursor(LCD_SOFTKEY_COL2, 1);
-  lcd.print(F("<<<"));
+  lcd.print(F("|||"));
 }
 
 static void cfg_lcd_row_trailing_wall(unsigned char row)
 {
   lcd.setCursor(LCD_COLUMNS - 1, row);
-  lcd.write('>');
+  lcd.write('|');
 }
 
 static void cfg_ui_zone_step(signed char delta)
@@ -597,7 +597,7 @@ void UI_Display_Cfg()
       break;
 
     case SOFT_PAGE24:
-      /* GLB 2/4: K1 CLK | K2 <<< | K3 ZOn | K4 ZId | K5 >>> (zone page follows). */
+      /* GLB 2/4: K1 CLK | K2 ||| | K3 ZOn | K4 ZId | K5 --> (zone page follows). */
       cfg_prepare_cfg_display(0);
       if (SoftPanel.IsNewPage)
         LCD_Clear();
@@ -640,7 +640,7 @@ void UI_Display_Cfg()
       cfg_leds_patch_edit_cfg_on_only();
       if (SoftPanel.IsNewPage)
         LCD_Clear();
-      /* GLB 3/4: LO/HI/rC/tC/TRN; value row aligns under header; trailing > at col 19. */
+      /* GLB 3/4: LO/HI/rC/tC/TRN; value row aligns under header; trailing | at col 19. */
       cfg_lcd_blank_row(0);
       lcd.setCursor(LCD_SOFTKEY_COL1, 0);
       lcd.print(F("LO"));
