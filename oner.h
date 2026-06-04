@@ -30,6 +30,15 @@ extern unsigned char ui_Zone;
 extern void ZONE_Init(void);
 extern void ZONE_Save(void);
 extern void ZONE_Load(void);
+extern void ZONE_NormalizeAllRows(void);
+/* True if any two zones share rCH and overlapping Lo..Hi (invalid for routing). */
+bool ZONE_ConfigHasOverlap(void);
+/* 255, or peer zone A..D that conflicts with zone on rCH + pitch range. */
+unsigned char ZONE_FirstOverlappingPeer(unsigned char zone);
+/* Apply trial row; false if it would overlap another zone (ZONE[][] unchanged). */
+bool ZONE_TryCommitRow(unsigned char zone, const unsigned char trialRow[5]);
+/* Persist ZONE[][] only when valid; false leaves RAM unchanged and skips EEPROM. */
+bool ZONE_SaveIfValid(void);
 
 extern void ZoneNoteOff(byte channel, byte pitch, byte velocity);
 extern void ZoneNoteOn(byte channel, byte pitch, byte velocity);

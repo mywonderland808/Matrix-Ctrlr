@@ -91,6 +91,144 @@ void ZONE_Load(void)
   }
 
   zActive = EEPROM.read(EEPROM_Z_ACTIVE);
+
+  ZONE_NormalizeAllRows();
+  if (ZONE_ConfigHasOverlap())
+  {
+    /* Legacy EEPROM: factory zone table (disjoint rCH + full keyboard spans). */
+    for (unsigned char i = 0; i < 4; i++) {
+      for (unsigned char j = 0; j < 5; j++) {
+        ZONE[i][j] = pgm_read_byte_near(&defaultZONE[i][j]);
+      }
+    }
+    zActive = false;
+    ZONE_SaveIfValid();
+  }
+}
+
+static void ZONE_NormalizePitchRange(unsigned char *low, unsigned char *high)
+{
+  if (*low > *high)
+  {
+    const unsigned char swap = *low;
+    *low = *high;
+    *high = swap;
+  }
+}
+
+void ZONE_NormalizeAllRows(void)
+{
+  for (unsigned char zone = 0; zone < 4; ++zone)
+    ZONE_NormalizePitchRange(&ZONE[zone][Z_LOW], &ZONE[zone][Z_HIGH]);
+}
+
+static bool ZONE_PitchRangesOverlap(unsigned char lowA, unsigned char highA,
+                                    unsigned char lowB, unsigned char highB)
+{
+  ZONE_NormalizePitchRange(&lowA, &highA);
+  ZONE_NormalizePitchRange(&lowB, &highB);
+  return !(highA < lowB || highB < lowA);
+}
+
+static bool ZONE_RowsConflict(unsigned char zoneA, const unsigned char rowA[5],
+                              unsigned char zoneB, const unsigned char rowB[5])
+{
+  (void)zoneA;
+  (void)zoneB;
+  if (rowA[Z_RCH] != rowB[Z_RCH])
+    return false;
+  return ZONE_PitchRangesOverlap(rowA[Z_LOW], rowA[Z_HIGH], rowB[Z_LOW], rowB[Z_HIGH]);
+}
+
+bool ZONE_ConfigHasOverlap(void)
+{
+  ZONE_NormalizeAllRows();
+  for (unsigned char zoneA = 0; zoneA < 4; ++zoneA)
+  {
+    for (unsigned char zoneB = zoneA + 1; zoneB < 4; ++zoneB)
+    {
+      if (ZONE_RowsConflict(zoneA, ZONE[zoneA], zoneB, ZONE[zoneB]))
+        return true;
+    }
+  }
+  return false;
+}
+
+unsigned char ZONE_FirstOverlappingPeer(unsigned char zone)
+{
+  if (zone > ZONED)
+    return 255;
+
+  ZONE_NormalizeAllRows();
+  for (unsigned char peer = 0; peer < 4; ++peer)
+  {
+    if (peer == zone)
+      continue;
+    if (ZONE_RowsConflict(zone, ZONE[zone], peer, ZONE[peer]))
+      return peer;
+  }
+  return 255;
+}
+
+static void ZONE_ClampRowFields(unsigned char row[5])
+{
+  if (row[Z_RCH] < 1 || row[Z_RCH] > 16)
+    row[Z_RCH] = 1;
+  if (row[Z_TCH] < 1 || row[Z_TCH] > 16)
+    row[Z_TCH] = 1;
+  if (row[Z_LOW] > 127)
+    row[Z_LOW] = 127;
+  if (row[Z_HIGH] > 127)
+    row[Z_HIGH] = 127;
+  if (row[Z_TRANSPOSE] > 10)
+    row[Z_TRANSPOSE] = 10;
+  ZONE_NormalizePitchRange(&row[Z_LOW], &row[Z_HIGH]);
+}
+
+bool ZONE_TryCommitRow(unsigned char zone, const unsigned char trialRow[5])
+{
+  unsigned char row[5];
+
+  if (zone > ZONED)
+    return false;
+
+  for (unsigned char field = 0; field < 5; ++field)
+    row[field] = trialRow[field];
+
+  ZONE_ClampRowFields(row);
+
+  for (unsigned char peer = 0; peer < 4; ++peer)
+  {
+    if (peer == zone)
+      continue;
+    if (ZONE_RowsConflict(zone, row, peer, ZONE[peer]))
+      return false;
+  }
+
+  for (unsigned char field = 0; field < 5; ++field)
+    ZONE[zone][field] = row[field];
+
+  return true;
+}
+
+bool ZONE_SaveIfValid(void)
+{
+  ZONE_NormalizeAllRows();
+  if (ZONE_ConfigHasOverlap())
+    return false;
+
+#if DEBUG_router
+  Serial.println(F("ZONE_Save()"));
+#endif
+
+  for (unsigned char i = 0; i < 4; i++) {
+    for (unsigned char j = 0; j < 5; j++) {
+      EEPROM.update(EEPROM_ZONE + 5 * i + j, ZONE[i][j]);
+    }
+  }
+
+  EEPROM.update(EEPROM_Z_ACTIVE, zActive);
+  return true;
 }
 
 ///////////////////////////////////////////////////////////
@@ -98,17 +236,7 @@ void ZONE_Load(void)
 ///////////////////////////////////////////////////////////
 void ZONE_Save(void)
 {
-#if DEBUG_router
-  Serial.println(F("ZONE_Save()"));
-#endif
-
-  for (unsigned char i = 0; i < 4; i++) {
-    for (unsigned char j = 0; j < 5; j++) {
-      EEPROM.update(EEPROM_ZONE + 5 * i + j, ZONE[i][j] ); // 20 bytes
-    }
-  }
-
-  EEPROM.update(EEPROM_Z_ACTIVE, zActive);
+  (void)ZONE_SaveIfValid();
 }
 
 ///////////////////////////////////////////////////////////
@@ -129,6 +257,7 @@ void ZoneNoteOff(byte channel, byte pitch, byte velocity)
       {
         const byte transposedPitch = Zone_TransposedPitch(pitch, z);
         HandleNoteOff(ZONE[z][Z_TCH], transposedPitch, velocity);
+        return;
       }
     }
   }
@@ -150,9 +279,11 @@ void ZoneNoteOn(byte channel, byte pitch, byte velocity)
   if (zActive == true) {
     for (unsigned char z = ZONEA; z <= ZONED; ++z)
     {
-      if ((channel == ZONE[z][Z_RCH]) && (pitch >= ZONE[z][Z_LOW]) && (pitch <= ZONE[z][Z_HIGH]) ) { // rCH ZONEA, pitch between bounds et Zone activated
+      if ((channel == ZONE[z][Z_RCH]) && (pitch >= ZONE[z][Z_LOW]) && (pitch <= ZONE[z][Z_HIGH]) )
+      {
         const byte transposedPitch = Zone_TransposedPitch(pitch, z);
         HandleNoteOn(ZONE[z][Z_TCH], transposedPitch, velocity);
+        return;
       }
     }
   }
