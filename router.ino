@@ -9,6 +9,7 @@
 #include "arp.h"
 #include "seq.h"
 #include "oner.h"
+#include "memo.h"
 
 typedef enum {
   ROUTER_SYSEX_SRC_CORE_IN = 0,
@@ -154,7 +155,7 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
         }
         SoftPanel_ClearKeyArmOverlays();
 
-        Write_Bank_To_BS2(device, uBank[device], sysex[4]);
+        Memo_QueueBankstickWrite(device, uBank[device], sysex[4], MEMO_BS_WRITE_META);
 
         //last patch received :
         // reset receivig bank status
@@ -197,7 +198,7 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
 
         if (MIDI_PatchReceiveMode == MIDI_PATCH_RX_STORE)
         {
-          Write_Bank_To_BS(device, uBank[device], sysex[4]); // write received patch without setting its number bankpatch in internal EEPROM !
+          Memo_QueueBankstickWrite(device, uBank[device], sysex[4], MEMO_BS_WRITE_FULL);
         }
         // Arduino Wire.h was not fast enough for this function in v0.96: introduced a 300ms delay during upload
         // fixed in 1.00c with MINIBUFFER 128 and delay(1). improved again with extra trick in 1.02
@@ -551,6 +552,86 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
 ///////////////////////////////////////////////////////////
 // routing midi note on msg
 ///////////////////////////////////////////////////////////
+static bool Router_TrySeqRoute(byte pitch, byte velocity, byte channel)
+{
+  if (!(ui_seqRec || ui_seqPlay))
+    return false;
+
+  if (ui_seqRec)
+  {
+    Rec_Seq(pitch, velocity, channel, 0);
+    MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
+
+#if DEBUG_SEQ
+    Serial.println(F("we are in Rec_Seq() inside router"));
+#endif
+    return true;
+  }
+
+  seqTriggerKeyNote = pitch;
+  seqTriggerActive = true;
+  SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, seqTriggerActive);
+
+#if DEBUG_SEQ
+  Serial.println(F("we are in SEQ_SetTriggerFromKeyEvent() inside router"));
+  Serial.print(F("pitch/velo/chnl : $"));
+  Serial.print(pitch, HEX);
+  Serial.print(F(" "));
+  Serial.print(velocity, HEX);
+  Serial.print(F(" "));
+  Serial.println(channel, HEX);
+  Serial.println();
+#endif
+  return true;
+}
+
+static bool Router_TryArpRoute(byte pitch, byte velocity, byte channel)
+{
+  if (!arpRoutingEnabled)
+    return false;
+
+  ARP_UpdateNoteStack(pitch, velocity, channel, 1);
+  ARP_UpdateTriggerState(pitch, velocity, channel, 1);
+
+#if DEBUG_ARP
+  Serial.println(F("ArpegiateOption TRUE"));
+#endif
+  return true;
+}
+
+static void Router_NoteOnCoreChannel(byte pitch, byte velocity, byte channel)
+{
+  routerSplitZoneMode = ui_SetAB;
+  aSplit = ui_aSplit;
+
+  if (routerSplitZoneMode == ROUTER_SPLIT_FULL_KEYBED)
+  {
+    if (Router_TrySeqRoute(pitch, velocity, channel))
+      return;
+    if (Router_TryArpRoute(pitch, velocity, channel))
+      return;
+    MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
+    return;
+  }
+
+  if (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
+  {
+    if ((pitch > aSplit) && Router_TryArpRoute(pitch, velocity, channel))
+      return;
+    if ((pitch <= aSplit) && Router_TrySeqRoute(pitch, velocity, channel))
+      return;
+    MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
+    return;
+  }
+
+  /* ROUTER_SPLIT_ARP_BELOW_SPLIT (S/A) */
+  if ((pitch <= aSplit) && Router_TryArpRoute(pitch, velocity, channel))
+    return;
+  if ((pitch > aSplit) && Router_TrySeqRoute(pitch, velocity, channel))
+    return;
+  MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
+}
+
 void HandleNoteOn(byte channel, byte pitch, byte velocity)
 {
   if (inTest)
@@ -603,168 +684,8 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
   {
     if (channel == MIDI_CHANNEL)
     {
-      // update split point:
-      routerSplitZoneMode = ui_SetAB;
-      aSplit = ui_aSplit;
-      //      TrspA = ui_TrspA; // 3
-      //      pitchA = pitch + ((TrspA << 2) + (TrspA << 3) - 36); // 12*x = 4*x+8*x = x<<2 + x<<3
-
-      if (routerSplitZoneMode == ROUTER_SPLIT_FULL_KEYBED)
-      {
-        if (ui_seqRec || ui_seqPlay)
-        {
-          if (ui_seqRec)
-          {
-            Rec_Seq(pitch, velocity, channel, 0);
-            MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
-
-#if DEBUG_SEQ
-            Serial.println(F("we are in Rec_Seq() inside router"));
-#endif
-
-            return;
-          }
-
-          seqTriggerKeyNote = pitch;
-          seqTriggerActive = true;
-          SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, seqTriggerActive);
-
-#if DEBUG_SEQ
-          Serial.println(F("we are in SEQ_SetTriggerFromKeyEvent() inside router"));
-          Serial.print(F("pitch/velo/chnl : $"));
-          Serial.print(pitch, HEX);
-          Serial.print(F(" "));
-          Serial.print(velocity, HEX);
-          Serial.print(F(" "));
-          Serial.println(channel, HEX);
-          Serial.println();
-#endif
-          return;
-        }
-
-        if (arpRoutingEnabled)
-        {
-          ARP_UpdateNoteStack(pitch, velocity, channel, 1);
-          ARP_UpdateTriggerState(pitch, velocity, channel, 1);
-
-#if DEBUG_ARP
-          Serial.println(F("ArpegiateOption TRUE"));
-#endif
-          return;
-        }
-
-        MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
-        return;
-      }
-
-      if (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
-      {
-        if ((pitch > aSplit) && arpRoutingEnabled)
-        {
-          ARP_UpdateNoteStack(pitch, velocity, channel, 1);
-          ARP_UpdateTriggerState(pitch, velocity, channel, 1);
-
-#if DEBUG_ARP
-          Serial.println(F("ArpegiateOption TRUE"));
-#endif
-          return;
-        }
-        if ((pitch <= aSplit) && ((ui_seqRec == 1) || (ui_seqPlay == 1)))
-        {
-          if (ui_seqRec) // if we record a seq
-          {
-            Rec_Seq(pitch, velocity, channel, 0);       // opt = 0 for the moment TO IMPROVE
-            MatrixDevice_SendNoteOn(device, pitch, velocity, channel); // to listen what you rec !
-
-#if DEBUG_SEQ
-            Serial.println(F("we are in Rec_Seq() inside router"));
-#endif
-
-            return;
-          }
-
-          /* Any new NoteOn while sequence plays steals the trigger and restarts from step 0.
-             The previous trigger key's NoteOff is harmlessly ignored (pitch != seqTriggerKeyNote). */
-          if (ui_seqPlay)
-          {
-            seqTriggerKeyNote = pitch; // key you just pushed to trigger the sequence
-            seqTriggerActive = true; // trig the sequence
-            SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, seqTriggerActive);
-
-#if DEBUG_SEQ
-            Serial.println(F("we are in SEQ_SetTriggerFromKeyEvent() inside router"));
-            Serial.print(F("pitch/velo/chnl : $"));
-            Serial.print(pitch, HEX);
-            Serial.print(F(" "));
-            Serial.print(velocity, HEX);
-            Serial.print(F(" "));
-            Serial.println(channel, HEX);
-            Serial.println();
-#endif
-            return; // stop here and return
-          }
-
-#if DEBUG_ARP
-          Serial.println(F("arpegiateOption FALSE"));
-#endif
-        }
-        else // normal behabviour : play notes
-          MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
-
-        return;
-      }
-      else
-      {
-        if ((pitch <= aSplit) && arpRoutingEnabled)
-        {
-          ARP_UpdateNoteStack(pitch, velocity, channel, 1);
-          ARP_UpdateTriggerState(pitch, velocity, channel, 1);
-
-#if DEBUG_ARP
-          Serial.println(F("ArpegiateOption TRUE"));
-#endif
-          return;
-        }
-        if ((pitch > aSplit) && ((ui_seqRec == 1) || (ui_seqPlay == 1)))
-        {
-          if (ui_seqRec) // if we record a seq
-          {
-            Rec_Seq(pitch, velocity, channel, 0);       // opt = 0 for the moment TO IMPROVE
-            MatrixDevice_SendNoteOn(device, pitch, velocity, channel); // to listen what you rec !
-
-#if DEBUG_SEQ
-            Serial.println(F("we are in Rec_Seq() inside router"));
-#endif
-            return;
-          }
-
-          /* Any new NoteOn while sequence plays steals the trigger and restarts from step 0. */
-          if (ui_seqPlay)
-          {
-            seqTriggerKeyNote = pitch; // key you just pushed to trigger the sequence
-            seqTriggerActive = true; // trig the sequence
-            SEQ_SetTriggerFromKeyEvent(pitch, velocity, channel, seqTriggerActive);
-
-#if DEBUG_SEQ
-            Serial.println(F("we are in SEQ_SetTriggerFromKeyEvent() inside router"));
-            Serial.print(F("pitch/velo/chnl : $"));
-            Serial.print(pitch, HEX);
-            Serial.print(F(" "));
-            Serial.print(velocity, HEX);
-            Serial.print(F(" "));
-            Serial.println(channel, HEX);
-            Serial.println();
-#endif
-            return; // stop here and return
-          }
-#if DEBUG_ARP
-          Serial.println(F("arpegiateOption FALSE"));
-#endif
-        }
-        else // normal behabviour : play notes
-          MatrixDevice_SendNoteOn(device, pitch, velocity, channel);
-        return;
-      }
+      Router_NoteOnCoreChannel(pitch, velocity, channel);
+      return;
     }
     if (channel == (MIDI_CHANNEL + 1))
       MIDI2.sendNoteOn(pitch, velocity, channel);
@@ -1255,7 +1176,9 @@ void HandleSysEx_CoreIn(byte *sysex, unsigned int length)
 #endif
 
   router_sysex_rx_src = ROUTER_SYSEX_SRC_CORE_IN;
-  /* Parse without disabling MIDI callbacks or flushing Serial — legacy attempts were unnecessary (NRT path stable since ~2016). */
+  /* Core IN uses MatrixCtrlrSettings: Use1ByteParsing=false, SysExMaxSize=384 — the library
+     delivers one complete F0..F7 frame per callback (no app-level reassembly needed).
+     Matrix port A keeps HandleSysEx_MatrixPort_In reassembly for UART chunking on GET. */
   HandleReceivedSysEx(sysex, length);
 
   Router_SetActivityLed(DOUT_ACTIVITY, 0); // midi led Off
@@ -1464,8 +1387,13 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           return sysex[3];
         break;
 
-      case 52:                // SystemCfg
-        if (sysex[3] == 0x0f) // // SystemCfg
+      case 52:                /* SystemCfg F0 10 06 0F … F7 — 52 bytes (SendCtrlrSystemCfg layout):
+                                 sysex[4]=MIDI_CHANNEL, [5]=FilterSustain, [6..7]=bank/patch A,
+                                 [8..9]=B, [10..11]=C, [12..13]=D, [14]=device, [15..18]=models,
+                                 [19]=encoder_inverted, [20]=mThru_XCc, [21]=reserved,
+                                 [22..41]=zones×4×5, [42]=zActive, [43]=localControl,
+                                 [44]=coreMirrorFlags, [45]=CORE_MIRROR marker, [46..50]=reserved, [51]=F7 */
+        if (sysex[3] == 0x0f) // SystemCfg
         {
           Router_SetActivityLed(DOUT_CFG, 1);
 

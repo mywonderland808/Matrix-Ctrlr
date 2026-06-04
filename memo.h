@@ -43,6 +43,25 @@ unsigned char PATCH_Store(unsigned char bank, unsigned char patch, bool fast);
 extern void Read_Patch_From_BS(unsigned char device, unsigned char bank, unsigned char patch);
 extern void Write_Patch_To_BS(unsigned char device, unsigned char bank, unsigned char patch);
 extern void Write_Bank_To_BS(unsigned char device, unsigned char bank, unsigned char patch);
+
+#define MEMO_BS_WRITE_FULL 0u /* PATCH_Store: tone + metadata page */
+#define MEMO_BS_WRITE_META 1u /* bank GET: tone page + metadata only */
+
+typedef struct
+{
+  unsigned char device;
+  unsigned char bank;
+  unsigned char patch;
+  unsigned char writeMode;
+  unsigned char editBuffer[134];
+  unsigned char unisonDetune;
+  unsigned char arpParams[20];
+  unsigned char seq[32][2];
+} MemoWritePending;
+
+void Memo_QueueBankstickWrite(unsigned char device, unsigned char bank, unsigned char patch,
+                              unsigned char writeMode);
+void Memo_ServicePendingBankstickWrite(void);
 extern void Store_LastBankPatch_to_EEPROM(unsigned char device, unsigned char bank, unsigned char patch);
 extern void Recall_LastBankPatch_from_EEPROM(unsigned char device);
 

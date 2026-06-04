@@ -512,22 +512,147 @@ static void Write_Bankstick_MetadataFromEditBuffer(unsigned char device, unsigne
     mem_3.writePage(patch + ((bank - 5) * 100), dataPage);
 }
 
-void Write_Bank_To_BS2(unsigned char device, unsigned char bank, unsigned char patch)
+static MemoWritePending memoWritePending;
+static bool memoWritePendingValid;
+
+static void Memo_SnapshotDeviceIntoPending(unsigned char deviceIndex, MemoWritePending *pending)
 {
-  if (!Memo_DeviceIndexValid(device))
-    return;
+  unsigned char byteIndex;
+
+  for (byteIndex = 0; byteIndex < 134; ++byteIndex)
+    pending->editBuffer[byteIndex] = EditBuffer[deviceIndex][byteIndex];
+
+#if GliGliON
+  pending->unisonDetune = UnisonDetune[deviceIndex];
+#else
+  pending->unisonDetune = 0;
+#endif
+
+  for (byteIndex = 0; byteIndex < 20; ++byteIndex)
+    pending->arpParams[byteIndex] = ArpParameters[deviceIndex][byteIndex];
+
+  for (byteIndex = 0; byteIndex < 32; ++byteIndex)
+  {
+    pending->seq[byteIndex][0] = sequence[byteIndex][0];
+    pending->seq[byteIndex][1] = sequence[byteIndex][1];
+  }
+}
+
+static void Memo_WriteMetadataPageFromPending(const MemoWritePending *pending)
+{
+  unsigned char byteIndex;
+  unsigned char bank = pending->bank;
+  unsigned char patch = pending->patch;
 
   Memo_ClampBankPatch(&bank, &patch);
 
-  for (unsigned char i = 8; i < 134; i++)
-    dataPage[i - 8] = EditBuffer[device][i]; // data of EditBuffer[device]
+  for (byteIndex = 0; byteIndex < 8; ++byteIndex)
+    dataPage[byteIndex] = pending->editBuffer[byteIndex];
+
+#if GliGliON
+  dataPage[8] = pending->editBuffer[8];
+#else
+  dataPage[8] = 0;
+#endif
+
+  for (byteIndex = 0; byteIndex < 20; ++byteIndex)
+    dataPage[byteIndex + 9] = pending->arpParams[byteIndex];
+
+  for (byteIndex = 0; byteIndex < 32; ++byteIndex)
+  {
+    dataPage[byteIndex + 29] = pending->seq[byteIndex][0];
+    dataPage[byteIndex + 29 + 32] = pending->seq[byteIndex][1];
+  }
+
+  dataPage[126] = SEQ_PRESET_BANKSTICK_LAYOUT_MARKER;
+  dataPage[127] = ROUTER_SPLIT_BANKSTICK_LAYOUT_MARKER;
 
   if (bank < 5)
-    mem_0.writePage(patch + (bank * 100), dataPage );
+    mem_1.writePage(patch + (bank * 100), dataPage);
   else
-    mem_2.writePage(patch +  ((bank - 5) * 100), dataPage );
+    mem_3.writePage(patch + ((bank - 5) * 100), dataPage);
+}
 
-  Write_Bankstick_MetadataFromEditBuffer(device, bank, patch);
+static void Memo_FlushPendingBankstickWrite(void)
+{
+  unsigned char byteIndex;
+  unsigned char bank;
+  unsigned char patch;
+
+  if (!memoWritePendingValid)
+    return;
+
+  /* Flag is cleared AFTER the I2C writes below, not before.
+     If Wire times out mid-write, the flag stays set and Memo_ServicePendingBankstickWrite
+     retries on the next main-loop pass. Writing the same snapshot twice is safe: both
+     writePage calls and PATCH_Store are idempotent for identical data.
+     If a new Memo_QueueBankstickWrite arrives before the retry, it overwrites the struct
+     and resets the flag — the newer request supersedes the failed one (last-write-wins). */
+  bank = memoWritePending.bank;
+  patch = memoWritePending.patch;
+  Memo_ClampBankPatch(&bank, &patch);
+
+  if (memoWritePending.writeMode == MEMO_BS_WRITE_FULL)
+  {
+    for (byteIndex = 0; byteIndex < 134; ++byteIndex)
+      EditBufferOrig[byteIndex] = memoWritePending.editBuffer[byteIndex];
+
+    UnisonDetuneOrig = memoWritePending.unisonDetune;
+
+    for (byteIndex = 0; byteIndex < 20; ++byteIndex)
+      ArpParametersOrig[byteIndex] = memoWritePending.arpParams[byteIndex];
+
+    for (byteIndex = 0; byteIndex < 32; ++byteIndex)
+    {
+      sequenceOrig[byteIndex][0] = memoWritePending.seq[byteIndex][0];
+      sequenceOrig[byteIndex][1] = memoWritePending.seq[byteIndex][1];
+    }
+
+    PATCH_Store(bank, patch, PAGING);
+  }
+  else
+  {
+    for (byteIndex = 8; byteIndex < 134; ++byteIndex)
+      dataPage[byteIndex - 8] = memoWritePending.editBuffer[byteIndex];
+
+    if (bank < 5)
+      mem_0.writePage(patch + (bank * 100), dataPage);
+    else
+      mem_2.writePage(patch + ((bank - 5) * 100), dataPage);
+
+    Memo_WriteMetadataPageFromPending(&memoWritePending);
+  }
+
+  memoWritePendingValid = false;
+
+#if DEBUG_eeprom
+  Serial.print(F("Memo_FlushPendingBankstickWrite mode="));
+  Serial.print(memoWritePending.writeMode, DEC);
+  Serial.print(F(" bank="));
+  Serial.print(bank, DEC);
+  Serial.print(F(" patch="));
+  Serial.println(patch, DEC);
+#endif
+}
+
+void Memo_QueueBankstickWrite(unsigned char deviceIndex, unsigned char bank, unsigned char patch,
+                              unsigned char writeMode)
+{
+  if (!Memo_DeviceIndexValid(deviceIndex))
+    return;
+
+  Memo_ClampBankPatch(&bank, &patch);
+  memoWritePending.device = deviceIndex;
+  memoWritePending.bank = bank;
+  memoWritePending.patch = patch;
+  memoWritePending.writeMode = writeMode;
+  Memo_SnapshotDeviceIntoPending(deviceIndex, &memoWritePending);
+  memoWritePendingValid = true;
+}
+
+void Memo_ServicePendingBankstickWrite(void)
+{
+  Memo_FlushPendingBankstickWrite();
 }
 
 /////////////////////////////////////////////////////////////////////////////
