@@ -12,26 +12,24 @@
 
 typedef enum {
   ROUTER_SYSEX_SRC_CORE_IN = 0,
-  ROUTER_SYSEX_SRC_MATRIX_A_IN = 1,
+  ROUTER_SYSEX_SRC_MATRIX_IN = 1,
 } router_sysex_rx_src_t;
 
 static router_sysex_rx_src_t router_sysex_rx_src = ROUTER_SYSEX_SRC_CORE_IN;
 
-/* Set when a full patch/edit-buffer SysEx was merged; Matrix DIN handler uses this to avoid
-   restoring UI `device`/`INTERFACE_SERIAL` away from port A after a GET. */
-static unsigned char router_mx_a_patch_merged;
+/* Set when a full patch/edit-buffer SysEx was merged on a Matrix DIN port; handler uses this
+   to keep UI `device`/`INTERFACE_SERIAL` on that port after GET. */
+static unsigned char router_mx_patch_merged;
 
 static void Router_OnPatchDumpMergedIntoRam(void)
 {
-  if (router_sysex_rx_src == ROUTER_SYSEX_SRC_MATRIX_A_IN)
-    router_mx_a_patch_merged = 1;
+  if (router_sysex_rx_src == ROUTER_SYSEX_SRC_MATRIX_IN)
+    router_mx_patch_merged = 1;
 
   UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
 
-  /* Intentionally switches the UI active-device selection to Matrix A: the patch data
-     arrived on port A, so the LCD and all subsequent edits must reflect device A. */
-  if (router_sysex_rx_src == ROUTER_SYSEX_SRC_MATRIX_A_IN)
-    Show_Selected_Device(MATRIX_DEVICE_A);
+  if (router_sysex_rx_src == ROUTER_SYSEX_SRC_MATRIX_IN)
+    Show_Selected_Device(device);
 
   SoftPanel_DisplayHandler();
 
@@ -44,6 +42,83 @@ static void Router_OnPatchDumpMergedIntoRam(void)
 #define MATRIX_VOICE_SYSEX_MIN_LENGTH (5 + 2 * 134 + 1)
 #define MATRIX_ARP_SYSEX_MIN_LENGTH 142 /* arp sysex (max byte index 141) */
 
+/* M1000 masters dump: cmd 03 03; wire 351 or 355 B (172 vs 174 packed bytes); port A IN skips checksum like PATCH GET. */
+static bool Router_IsMastersPackedDump(const byte *sysex, unsigned int length)
+{
+  if (length < 7 || sysex[length - 1] != 0xF7)
+    return false;
+
+  unsigned int hdrIndex = (sysex[0] == 0xF0) ? 1u : 0u;
+  if (hdrIndex + 4 >= length)
+    return false;
+
+  return (sysex[hdrIndex] == 0x10 && sysex[hdrIndex + 1] == 0x06
+          && sysex[hdrIndex + 2] == 0x03 && sysex[hdrIndex + 3] == 0x03);
+}
+
+static unsigned int HandleMatrixMastersDumpSysEx(byte *sysex, unsigned int length)
+{
+  if (!Router_IsMastersPackedDump(sysex, length))
+  {
+#if DEBUG_master
+    if (matrixMastersCapturePending && length >= 7 && sysex[0] == 0xF0
+        && sysex[1] == 0x10 && sysex[2] == 0x06)
+      MatrixMasters_DebugAnalyzeWireFrame(F("router:not03"), sysex, length);
+#endif
+    return 0;
+  }
+
+#if DEBUG_master
+  if (matrixMastersCapturePending)
+  {
+    Serial.println(F("MST router: 03 03 frame"));
+    MatrixMasters_DebugAnalyzeWireFrame(F("router:okhdr"), sysex, length);
+  }
+#endif
+
+  if (!(matrixMastersCapturePending || matrixMastersDawProxyPending))
+    return 350;
+
+  bool validateChecksum = (router_sysex_rx_src == ROUTER_SYSEX_SRC_CORE_IN);
+  if (!MatrixMasters_TryImportIncomingSysex(sysex, length, validateChecksum, matrixMastersDawProxyPending))
+  {
+    if (matrixMastersCapturePending)
+    {
+      if (length < MATRIX_MASTERS_SYSEX_WIRE_MIN || length > MATRIX_MASTERS_SYSEX_WIRE_MAX)
+        MatrixMasters_ShowCaptureStatus(F("GET bad length"));
+      else if (validateChecksum)
+        MatrixMasters_ShowCaptureStatus(F("GET chk bad"));
+      else
+        MatrixMasters_ShowCaptureStatus(F("GET rejected"));
+    }
+#if DEBUG_master
+    MatrixMasters_DebugAnalyzeWireFrame(F("router:import"), sysex, length);
+#endif
+    return 0;
+  }
+
+  Router_SetActivityLed(DOUT_SHIFT, 1);
+  Router_SetActivityLed(DOUT_CFG, 1);
+  MatrixMasters_OnImported();
+  Router_SetActivityLed(DOUT_SHIFT, 0);
+  Router_SetActivityLed(DOUT_CFG, 0);
+  return 3;
+}
+
+/* Matrix voice SysEx: sum of 134 packed bytes, 7-bit checksum immediately before F7. */
+static bool Router_ValidateMatrixVoiceChecksum(const byte *sysex, unsigned int length)
+{
+  if (length < MATRIX_VOICE_SYSEX_MIN_LENGTH + 1 || sysex[length - 1] != 0xF7)
+    return false;
+
+  unsigned char checksum = 0;
+  for (unsigned char byteIndex = 0; byteIndex < 134; ++byteIndex)
+  {
+    checksum += (sysex[5 + 2 * byteIndex + 1] << 4) + (sysex[5 + 2 * byteIndex] & 0x0f);
+  }
+  return sysex[length - 2] == (checksum & 0x7f);
+}
+
 /* Single-program / edit-buffer voice dumps: documented length is often 275 bytes, but host stacks may deliver 273–350 bytes with identical nibbled payload before F7. */
 static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
 {
@@ -55,6 +130,11 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
 #endif
 
   if (length < MATRIX_VOICE_SYSEX_MIN_LENGTH) /* 134 voice bytes nibbled + header + checksum */
+    return 0;
+
+  /* Matrix A IN only (B/C/D have no hardware RX). Trust A UART GET replies; checksum on Core IN. */
+  if (router_sysex_rx_src == ROUTER_SYSEX_SRC_CORE_IN
+      && !Router_ValidateMatrixVoiceChecksum(sysex, length))
     return 0;
 
   switch (sysex[3])
@@ -104,9 +184,7 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
 
         // print temp message on display
         //LCD_Clear();
-        lcd.setCursor(0, 1);
-        lcd.print(F("Patch received : "));
-        LCD_PrintBCD3(sysex[4]); //lcd.print(F(" "));
+        LCD_PrintTempRow(1, F("Patch received OK"));
         elapsedTime = 0;         //reset tmpMessage
 
         Router_OnPatchDumpMergedIntoRam();
@@ -184,8 +262,7 @@ static unsigned int HandleMatrixVoiceDumpSysEx(byte *sysex, unsigned int length)
       UpdateDinStates();
 
       // print temp message on display
-      lcd.setCursor(0, 1);
-      lcd.print(F("EditBuffer received "));
+      LCD_PrintTempRow(1, F("EditBuffer received"));
       elapsedTime = 0; //reset tmpMessage
 
       Router_OnPatchDumpMergedIntoRam();
@@ -282,9 +359,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
       if (ui_seqPlay && seqTriggerKeyHeld && (pitch != seqTriggerKeyNote))
         return;
 
-      if (ARP_HoldMechanismActive() && arpRoutingEnabled)
-        ARP_CaptureLatchNoteOff(pitch, velocity, channel);
-      else
+      if (!(ARP_HoldMechanismActive() && arpRoutingEnabled))
         MatrixDevice_SendNoteOff(device, pitch, velocity, channel);
 
       if (ui_seqRec || ui_seqPlay)
@@ -325,13 +400,11 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
     if (ui_seqPlay && seqTriggerKeyHeld && (pitch != seqTriggerKeyNote) && Router_IsPitchInSeqZone(pitch))
       return;
 
-    // holds notesOff or pass thru:
-    if (ARP_HoldMechanismActive() && (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT) && (pitch > aSplit))
-      ARP_CaptureLatchNoteOff(pitch, velocity, channel);
-    else if (ARP_HoldMechanismActive() && (routerSplitZoneMode == ROUTER_SPLIT_ARP_BELOW_SPLIT) && (pitch < aSplit))
-      ARP_CaptureLatchNoteOff(pitch, velocity, channel);
-    else                                           //   if(1)// ((arpNoteCount >= 7-1)||(arpNoteCount==0))
-      MatrixDevice_SendNoteOff(device, pitch, velocity, channel); // let pass last noteOff after arpegio ***
+    /* ARP hold latches NoteOff in ARP_UpdateNoteStack; do not duplicate CaptureLatch here. */
+    if (!(ARP_HoldMechanismActive() && arpRoutingEnabled
+          && (((routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT) && (pitch > aSplit))
+              || ((routerSplitZoneMode == ROUTER_SPLIT_ARP_BELOW_SPLIT) && (pitch < aSplit)))))
+      MatrixDevice_SendNoteOff(device, pitch, velocity, channel);
 
     if (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
     {
@@ -569,7 +642,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
           return;
         }
 
-        if (arpRoutingEnabled && (arpNoteCount < ARP_MAX_NOTES))
+        if (arpRoutingEnabled)
         {
           ARP_UpdateNoteStack(pitch, velocity, channel, 1);
           ARP_UpdateTriggerState(pitch, velocity, channel, 1);
@@ -586,8 +659,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
 
       if (routerSplitZoneMode == ROUTER_SPLIT_ARP_ABOVE_SPLIT)
       {
-        // ARPEGIO
-        if ((pitch > aSplit) && (arpRoutingEnabled) && (arpNoteCount < ARP_MAX_NOTES)) // was only 'if(active_arp)'
+        if ((pitch > aSplit) && arpRoutingEnabled)
         {
           ARP_UpdateNoteStack(pitch, velocity, channel, 1);
           ARP_UpdateTriggerState(pitch, velocity, channel, 1);
@@ -595,9 +667,9 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
 #if DEBUG_ARP
           Serial.println(F("ArpegiateOption TRUE"));
 #endif
+          return;
         }
-        // SEQUENCER
-        else if ((pitch <= aSplit) && ((ui_seqRec == 1) || (ui_seqPlay == 1)))
+        if ((pitch <= aSplit) && ((ui_seqRec == 1) || (ui_seqPlay == 1)))
         {
           if (ui_seqRec) // if we record a seq
           {
@@ -643,8 +715,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
       }
       else
       {
-        // ARPEGIO
-        if ((pitch <= aSplit) && (arpRoutingEnabled) && (arpNoteCount < ARP_MAX_NOTES)) // was only 'if(active_arp)'
+        if ((pitch <= aSplit) && arpRoutingEnabled)
         {
           ARP_UpdateNoteStack(pitch, velocity, channel, 1);
           ARP_UpdateTriggerState(pitch, velocity, channel, 1);
@@ -652,9 +723,9 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
 #if DEBUG_ARP
           Serial.println(F("ArpegiateOption TRUE"));
 #endif
+          return;
         }
-        // SEQUENCER
-        else if ((pitch > aSplit) && ((ui_seqRec == 1) || (ui_seqPlay == 1)))
+        if ((pitch > aSplit) && ((ui_seqRec == 1) || (ui_seqPlay == 1)))
         {
           if (ui_seqRec) // if we record a seq
           {
@@ -916,11 +987,6 @@ void HandleControlChange(byte channel, byte controlNumber, byte value)
           if (coreMirrorFlags & CORE_MIRROR_INCOMING_CC)
             MIDI3.sendControlChange(controlNumber, value, channel);
         }
-        // legacy code :
-        //        MIDI_SendVoiceParam(channel - MIDI_CHANNEL + 1, pgm_read_word_near(&singlePatchDataFormatX[controlNumber][2]), value, false); // WORKING !!! 0.99r
-        //        update_EditBuffer(device, pgm_read_word_near(&singlePatchDataFormatX[controlNumber][3]), value);
-        //        //EditBuffer[device][pgm_read_word_near(&singlePatchDataFormatX[controlNumber][3])] = value; // update the edit buffer ! ^^
-        //        UpdateDinStates();
         break;
 
 #if DEBUG_router
@@ -1101,10 +1167,12 @@ void HandleClock(void)
     else
       DOUT_PinSet(DOUT_ACTIVITY2, 1);
   }
-#if DEBUG_router
-  Serial.print(F("midi Clock handled. "));
-  Serial.print(F("mClock = "));
-  Serial.println(mClock);
+#if DEBUG_CLOCK
+  /* One line per quarter-note tick (mClock wrap), not every 0xF8 (~24×/quarter). */
+  if (systmClock == MIDCLK && mClock == 0)
+  {
+    Serial.println(F("midi Clock qtr"));
+  }
 #endif
 }
 
@@ -1118,11 +1186,9 @@ void HandleStart(void)
   {
     mClock = -1; // reset bar (= 255)
   }
-#if DEBUG_router
-  Serial.print(F("midi Start handled. "));
-  Serial.print(F("mClock = "));
+#if DEBUG_CLOCK
+  Serial.print(F("midi Start mClock="));
   Serial.println(mClock);
-  Serial.println();
 #endif
 }
 
@@ -1137,11 +1203,9 @@ void HandleStop(void)
     mClock = 24;              // end bar
     DOUT_PinSet(DOUT_ARP, 0); // light off Arp LED
   }
-#if DEBUG_router
-  Serial.print(F("midi Stop handled. "));
-  Serial.print(F("mClock = "));
+#if DEBUG_CLOCK
+  Serial.print(F("midi Stop mClock="));
   Serial.println(mClock);
-  Serial.println();
 #endif
 }
 /////////////////////////////////////////////////////////////////////////
@@ -1153,11 +1217,8 @@ void HandleContinue(void)
 
   // ... what to do :/ ??? nop
 
-#if DEBUG_router
-  Serial.print(F("midi Continue handled. "));
-  Serial.print(F("mClock = "));
-  Serial.println(mClock);
-  Serial.println();
+#if DEBUG_CLOCK
+  Serial.println(F("midi Continue"));
 #endif
 }
 
@@ -1200,82 +1261,101 @@ void HandleSysEx_CoreIn(byte *sysex, unsigned int length)
   Router_SetActivityLed(DOUT_ACTIVITY, 0); // midi led Off
 }
 
-/*
-  Matrix port A DIN (Serial3 / MIDI1): incoming patch dumps always belong to
-  MATRIX_DEVICE_A hardware path; do not rely on UI `device` (may point elsewhere).
-*/
-void HandleSysEx_MatrixA_In(byte *sysex, unsigned int length)
+/* One reassembly buffer for all Matrix DIN ports (only one dump in flight at a time). */
+#define MATRIX_PORT_SYSEX_REASM_SIZE 384u /* M1000 masters = 351 B; margin vs MIDI SysExMaxSize */
+static byte matrix_port_sysex_buf[MATRIX_PORT_SYSEX_REASM_SIZE];
+static unsigned int matrix_port_sysex_len = 0;
+
+static void HandleSysEx_MatrixPort_In(byte *sysex, unsigned int length, unsigned char matrixPortDevice)
 {
-  /* Primary defence: SERIAL_RX_BUFFER_SIZE 256 prevents most UART overflow.
-     Secondary defence: reassemble across callbacks in case a main-loop stall
-     still causes the 275-byte dump to be split into two or more chunks. */
-  static byte   matrix_a_buf[351]; // = SysExMaxSize; shared with Matrix1000Settings
-  static unsigned int matrix_a_len = 0;
+  if (matrixPortDevice > MATRIX_DEVICE_D)
+    return;
+
+  byte *frameBuf = matrix_port_sysex_buf;
+  unsigned int *frameLen = &matrix_port_sysex_len;
 
 #if DEBUG_router
-  Serial.print(F("GET trace: MatrixA callback len="));
+  Serial.print(F("GET trace: Matrix port "));
+  Serial.print(matrixPortDevice, DEC);
+  Serial.print(F(" callback len="));
   Serial.println(length, DEC);
-#endif
-
-#if DEBUG_sysexhandler
-  Serial.println(millis());
-  Serial.println(F("HandleSysEx_MatrixA_In : "));
-  for (unsigned int i = 0; i < length; ++i)
-  {
-    Serial.print(sysex[i], HEX);
-    Serial.print(F(" "));
-  }
-  Serial.println(F("EOX "));
-  Serial.print(F("length = "));
-  Serial.println(length, DEC);
-  Serial.println();
 #endif
 
   Router_SetActivityLed(DOUT_ACTIVITY, 1);
 
-  /* New F0 → start fresh accumulation regardless of any prior partial state. */
   if (length > 0 && sysex[0] == 0xF0)
-    matrix_a_len = 0;
+    *frameLen = 0;
 
-  /* Append bytes to local buffer, guarding against overflow. */
   for (unsigned int i = 0; i < length; ++i)
   {
-    if (matrix_a_len < sizeof(matrix_a_buf))
-      matrix_a_buf[matrix_a_len++] = sysex[i];
+    if (*frameLen < MATRIX_PORT_SYSEX_REASM_SIZE)
+      frameBuf[(*frameLen)++] = sysex[i];
   }
 
-  /* Process only when a complete F0…F7 frame has been accumulated. */
-  if (matrix_a_len < 2
-      || matrix_a_buf[0] != 0xF0
-      || matrix_a_buf[matrix_a_len - 1] != 0xF7)
+  if (*frameLen < 2
+      || frameBuf[0] != 0xF0
+      || frameBuf[*frameLen - 1] != 0xF7)
   {
+#if DEBUG_master
+    if (matrixMastersCapturePending && *frameLen >= 4
+        && frameBuf[1] == 0x10 && frameBuf[2] == 0x06)
+    {
+      Serial.print(F("MST reasm incomplete len="));
+      Serial.println(*frameLen, DEC);
+    }
+#endif
     Router_SetActivityLed(DOUT_ACTIVITY, 0);
     return;
   }
+
+#if DEBUG_master
+  if (matrixMastersCapturePending && *frameLen >= 7
+      && frameBuf[1] == 0x10 && frameBuf[2] == 0x06
+      && frameBuf[3] == 0x03 && frameBuf[4] == 0x03)
+  {
+    Serial.print(F("MST reasm complete len="));
+    Serial.println(*frameLen, DEC);
+    MatrixMasters_DebugAnalyzeWireFrame(F("reasm:complete"), frameBuf, *frameLen);
+  }
+#endif
 
   unsigned char saved_dev   = device;
   unsigned char saved_iface = INTERFACE_SERIAL;
   bool          saved_mod   = matrix_model;
 
-  device           = MATRIX_DEVICE_A;
-  INTERFACE_SERIAL = INTERFACE_SERIAL1;
-  matrix_model    = matrix_model_A;
-
-  router_mx_a_patch_merged = 0;
-  router_sysex_rx_src      = ROUTER_SYSEX_SRC_MATRIX_A_IN;
-  HandleReceivedSysEx(matrix_a_buf, matrix_a_len);
-
-  /* Patch merged into EditBuffer[A]: keep UI/device pinned to Matrix A. */
-  if (!router_mx_a_patch_merged)
+  device = matrixPortDevice;
+  INTERFACE_SERIAL = Device_MatrixUart(matrixPortDevice);
+  switch (matrixPortDevice)
   {
-    device           = saved_dev;
-    INTERFACE_SERIAL = saved_iface;
-    matrix_model    = saved_mod;
+    case MATRIX_DEVICE_A: matrix_model = matrix_model_A; break;
+    case MATRIX_DEVICE_B: matrix_model = matrix_model_B; break;
+#if SOFTSERIAL_ENABLED
+    case MATRIX_DEVICE_C: matrix_model = matrix_model_C; break;
+    case MATRIX_DEVICE_D: matrix_model = matrix_model_D; break;
+#endif
+    default: break;
   }
-  router_mx_a_patch_merged = 0;
-  matrix_a_len = 0; // ready for next message
+
+  router_mx_patch_merged = 0;
+  router_sysex_rx_src = ROUTER_SYSEX_SRC_MATRIX_IN;
+  HandleReceivedSysEx(frameBuf, *frameLen);
+
+  if (!router_mx_patch_merged)
+  {
+    device = saved_dev;
+    INTERFACE_SERIAL = saved_iface;
+    matrix_model = saved_mod;
+  }
+  router_mx_patch_merged = 0;
+  *frameLen = 0;
 
   Router_SetActivityLed(DOUT_ACTIVITY, 0);
+}
+
+/* Matrix A DIN only — ports B/C/D are TX-only on hardware (docs/HARDWARE_MIDI_PORTS.md). */
+void HandleSysEx_MatrixA_In(byte *sysex, unsigned int length)
+{
+  HandleSysEx_MatrixPort_In(sysex, length, MATRIX_DEVICE_A);
 }
 
 ///////////////////////////////////////////////////////
@@ -1294,6 +1374,12 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
         && (sysex[3] == 0x01 || sysex[3] == 0x0d))
     {
       return HandleMatrixVoiceDumpSysEx(sysex, length);
+    }
+
+    {
+      unsigned int mastersResult = HandleMatrixMastersDumpSysEx(sysex, length);
+      if (mastersResult)
+        return mastersResult;
     }
 
     switch (length)
@@ -1323,45 +1409,6 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           MIDI_SendVoiceParam(INTERFACE_SERIAL, sysex[4], sysex[5], mThru_XCc);
         }
         return sysex[3];
-        break;
-
-      case 351:
-        if ((sysex[3] == 0x03) && (sysex[4] == 0x03))
-        {
-          Router_SetActivityLed(DOUT_SHIFT, 1); // shift led ON
-          Router_SetActivityLed(DOUT_CFG, 1);
-          //SR.Led_Pin_Write(DOUT_MATRIXMOD, 1);
-          if ((matrixMastersCapturePending || matrixMastersDawProxyPending)
-              && MatrixMasters_TryImportPackedSysex(sysex))
-          {
-            MatrixMasters_OnImported();
-
-#if DEBUG_sysexhandler
-            Serial.println(F("Master Parameters[ ] = { "));
-            for (unsigned char byteIndex = 0; byteIndex < MATRIX_MASTERS_SIZE; byteIndex++)
-            {
-              Serial.print(matrixMastersRam[byteIndex], DEC);
-              Serial.print(F(", "));
-            }
-            Serial.println(F(" }"));
-#endif
-            LCD_Clear();
-            lcd.setCursor(0, 1);
-            lcd.print(F("Master received     "));
-            elapsedTime = 0;
-
-            Router_SetActivityLed(DOUT_SHIFT, 0);
-            Router_SetActivityLed(DOUT_CFG, 0);
-            return 3;
-          }
-
-          Router_SetActivityLed(DOUT_SHIFT, 0);
-          Router_SetActivityLed(DOUT_CFG, 0);
-          return 350;
-        }
-        else
-          return 350;
-
         break;
 
       case 6:
@@ -1498,11 +1545,13 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           for (unsigned char i = 0; i < 4; ++i)
           {
             for (unsigned char j = 0; j < 5; ++j)
-            {
               ZONE[i][j] = rx_zone[i][j];
-            }
           }
-          zActive = rx_z_active;
+          ZONE_NormalizeAllRows();
+          if (ZONE_ConfigHasOverlap())
+            zActive = false;
+          else
+            zActive = rx_z_active;
           localControl = rx_local_control;
           coreMirrorFlags = rx_core_mirror_flags;
 
@@ -1541,7 +1590,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           EEPROM.update(EEPROM_MATRIX_MODEL_D, matrix_model_D);
           EEPROM.update(EEPROM_ENCODER_INVERTED, encoder_inverted);
           EEPROM.update(EEPROM_MTHRU_XCC, mThru_XCc);
-          ZONE_Save();
+          ZONE_SaveIfValid();
           EEPROM.update(EEPROM_LOCAL_CONTROL, localControl);
           EEPROM.update(EEPROM_CORE_MIRROR, coreMirrorFlags);
           EEPROM.update(EEPROM_CORE_MIRROR_MARKER, CORE_MIRROR_EEPROM_MARKER);
