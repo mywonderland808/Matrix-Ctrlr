@@ -85,6 +85,7 @@
 #include "softpanel.h"
 #include "oner.h"
 #include "hostlink.h"
+#include "chords.h"
 
 #define firmware "1.42 "
 
@@ -489,6 +490,8 @@ void loop()
   /* Second pass: drain MIDI queued during UI/ADC work; run uClock tick deferred from ISR. */
   poll_midi_and_internal_clock();
   MatrixMasters_PollCapture();
+  Memo_ServicePendingBankstickWrite();
+  ChordEeprom_ServicePendingSave();
   HostLink_Service();
 
   InitFlag = 0;
