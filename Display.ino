@@ -6,6 +6,7 @@
 #include "ui_arp.h"
 #include "ui_patch.h"
 #include "hostlink.h"
+#include "matrix_masters.h"
 
 app_flags_t app_flags;
 
@@ -82,6 +83,15 @@ void LCD_Display(void)
 
 void UI_Softpanel_PollTimedDisplays(void)
 {
+  static bool uiTempMessageWasActive;
+
   UI_Arp_PollBpmDisplay();
   UI_Patch_PollScrollPreview();
+
+  /* MST GET/SND status uses row 1; redraw MST values after the overlay expires. */
+  bool uiTempMessageActive = UI_TempMessageActive();
+  if (uiTempMessageWasActive && !uiTempMessageActive
+      && SoftPanel.Mode == Cfg && MatrixMasters_IsCfgMstPage(SoftPanel.Page))
+    app_flags.Display_DIN_Req = 1;
+  uiTempMessageWasActive = uiTempMessageActive;
 }

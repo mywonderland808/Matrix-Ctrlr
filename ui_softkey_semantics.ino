@@ -91,8 +91,9 @@ unsigned char SoftPanel_EncoderArmPinAllowed(unsigned char din_pin)
     case Cfg:
       if (SoftPanel.Page == SOFT_PAGE3)
         return (unsigned char)(din_pin == DIN_OSCILLATORS);
-      if (SoftPanel.Page == SOFT_PAGE11 || SoftPanel.Page == SOFT_PAGE12
-          || SoftPanel.Page == SOFT_PAGE13 || SoftPanel.Page == SOFT_PAGE14)
+      if (SoftPanel.Page == SOFT_PAGE12
+          || SoftPanel.Page == SOFT_PAGE13 || SoftPanel.Page == SOFT_PAGE14
+          || SoftPanel.Page == SOFT_PAGE15 || SoftPanel.Page == SOFT_PAGE16)
         return (unsigned char)(din_pin != DIN_MATRIX);
       if (SoftPanel.Page == SOFT_PAGE2)
         return (unsigned char)(din_pin == DIN_OSCILLATORS);
@@ -148,8 +149,8 @@ signed char SoftPanel_IncDecAsEncoderStep(unsigned char din_pin)
     case Cfg:
       if (SoftPanel.Page == SOFT_PAGE22 || SoftPanel.Page == SOFT_PAGE24)
         return 0;
-      if (SoftPanel.Page == SOFT_PAGE1 || SoftPanel.Page == SOFT_PAGE50
-          || SoftPanel.Page == SOFT_PAGE3 || SoftPanel.Page == SOFT_PAGE51)
+      if (SoftPanel.Page == SOFT_PAGE1 || SoftPanel.Page == SOFT_PAGE3
+          || SoftPanel.Page == SOFT_PAGE51)
         return 0;
       return step;
 

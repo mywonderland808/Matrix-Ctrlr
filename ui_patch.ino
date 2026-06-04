@@ -50,7 +50,7 @@ static unsigned char ui_patch_name_disp_bank = 255;
 static unsigned char ui_patch_name_disp_patch = 255;
 
 /* Reads the global `device`; callers must ensure `device` is set to the intended
-   context before calling (it is pinned to MATRIX_DEVICE_A inside HandleSysEx_MatrixA_In). */
+   context before calling (GET reply is handled on the replying Matrix UART). */
 bool UI_Patch_RamSyncedWithDisplayedSlot(void)
 {
   if (!ui_patch_slot_sync_valid[device])
@@ -224,8 +224,11 @@ void UI_Display_Patch (void)
 
       UI_Patch_RedrawPage1Row0();
 
-      lcd.setCursor(0, 1);
-      lcd.print(F("GET SND SBUF RST SAV"));
+      if (!UI_TempMessageActive())
+      {
+        lcd.setCursor(0, 1);
+        lcd.print(F("GET SND SBUF RST SAV"));
+      }
 
       break;
 
@@ -583,6 +586,16 @@ void UI_Handle_Patch(void)
         break;
 
       case SOFT_EDIT_1: // request current Matrix edit buffer only (no bank/program selection)
+        if (!Device_MatrixPortHasMidiIn(device))
+        {
+          LCD_PrintTempRow(1, F("GET needs Matrix A IN"));
+          elapsedTime = 0;
+          SoftPanel_AckSoftKeyActivity();
+          break;
+        }
+        if (Device_MatrixIs6(device))
+          MIDI_EnterRemoteEditMode(INTERFACE_SERIAL);
+        MIDI_SetPatchReceiveMode(MIDI_PATCH_RX_TRANSIENT);
         MIDI_RequestCurrentEditBuffer(device, INTERFACE_SERIAL);
         SoftPanel_AckSoftKeyActivity();
         break;

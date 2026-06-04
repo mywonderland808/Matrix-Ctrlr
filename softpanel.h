@@ -8,10 +8,11 @@
 #define SOFT_PAGE5 4
 #define SOFT_PAGE6 5
 
-#define SOFT_PAGE11 11
 #define SOFT_PAGE12 12
 #define SOFT_PAGE13 13
 #define SOFT_PAGE14 14
+#define SOFT_PAGE15 15
+#define SOFT_PAGE16 16
 #define SOFT_PAGE22 22
 #define SOFT_PAGE23 23
 #define SOFT_PAGE24 24
@@ -19,8 +20,8 @@
 #define SOFT_PAGE32 32
 #define SOFT_PAGE41 41
 #define SOFT_PAGE42 42
-#define SOFT_PAGE50 50  /* system hub (FORMAT entry); keep with 51+ advanced pages */
-#define SOFT_PAGE51 51
+#define SOFT_PAGE50 50  /* legacy id; CONFIGURE SYS uses SOFT_PAGE51 directly */
+#define SOFT_PAGE51 51  /* EEPROM format / maintenance (CFG KEY5 SYS) */
 #define SOFT_PAGE52 52
 #define SOFTPANEL_PIN_NONE 255
 

@@ -290,6 +290,11 @@ unsigned char Device_MatrixUart(unsigned char matrix_device)
   }
 }
 
+bool Device_MatrixPortHasMidiIn(unsigned char matrix_device)
+{
+  return matrix_device == MATRIX_DEVICE_A;
+}
+
 bool Device_MatrixIs6(unsigned char matrix_device)
 {
   switch (matrix_device)

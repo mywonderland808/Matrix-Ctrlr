@@ -2,8 +2,9 @@
 #define device_h
 
 // declare the Oberheim matrix hardware :
-/* Port A (MATRIX_DEVICE_A / Serial1): M1000 masters capture, MST CFG edits, DUMP Mst template/sync.
-   B/C/D are patch UARTs only for masters; fan-out uses DUMP Mst or per-port CFG DEV model. */
+/* Hardware DIN: Core (MIDI3/Serial1) and Matrix A (MIDI1/Serial3) are IN+OUT; B/C/D are OUT-only.
+   See docs/HARDWARE_MIDI_PORTS.md. Port A: M1000 masters capture, MST, GET reply path.
+   B/C/D: outbound patch/MIDI only; DUMP Mst fan-out via per-port CFG DEV model. */
 #define MATRIX_DEVICE_A 0 //0x0a // matrix connected to Serial1 
 #define MATRIX_DEVICE_B 1 //0x0b // matrix connected to Serial2
 #define MATRIX_DEVICE_C 2 //0x0c // matrix connected to Serial4
@@ -61,6 +62,9 @@ extern void Router_Arp(unsigned char evnt0, unsigned char evnt1, unsigned char e
 /** Matrix MIDI UART (`INTERFACE_SERIAL*`) that drives this device (not Core). */
 extern unsigned char Device_MatrixUart(unsigned char matrix_device);
 extern bool Device_MatrixIs6(unsigned char matrix_device);
+
+/** True only for MATRIX_DEVICE_A (only Matrix UART with hardware DIN RX on this PCB). */
+extern bool Device_MatrixPortHasMidiIn(unsigned char matrix_device);
 
 //extern matrix_model_t matrix_model;
 

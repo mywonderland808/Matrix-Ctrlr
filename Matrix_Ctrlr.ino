@@ -104,8 +104,7 @@ const unsigned char PS_32 = (1 << ADPS2) | (1 << ADPS0);
 const unsigned char PS_64 = (1 << ADPS2) | (1 << ADPS1);
 const unsigned char PS_128 = (1 << ADPS2) | (1 << ADPS1) | (1 << ADPS0);
 
-// Set DEBUG to 1 to enable debug messages of the specific debug #defines below,
-// set to 0 to disable debug messages.
+// Set DEBUG to 1 to enable debug messages of the specific debug #defines below.
 #define DEBUG 0
 
 #if DEBUG
@@ -255,7 +254,8 @@ USING_NAMESPACE_MIDI;
 struct MatrixCtrlrSettings : public MIDI_NAMESPACE::DefaultSettings
 {
   static const bool Use1ByteParsing = false; // set to false to process long sysex
-  static const unsigned SysExMaxSize = 351;
+  /* Masters dump is 351 bytes including F0/F7; leave headroom so the parser does not truncate F7. */
+  static const unsigned SysExMaxSize = 384;
   static const long BaudRate = 31250;
   static const bool UseSenderActiveSensing = true;
   static const uint16_t SenderActiveSensingPeriodicity = 1000;
@@ -263,7 +263,7 @@ struct MatrixCtrlrSettings : public MIDI_NAMESPACE::DefaultSettings
 struct Matrix1000Settings : public MIDI_NAMESPACE::DefaultSettings
 {
   static const bool Use1ByteParsing = false; // set to false to process long sysex
-  static const unsigned SysExMaxSize = 351;
+  static const unsigned SysExMaxSize = 384;
   static const long BaudRate = 31250;
 };
 struct smallSysEx : public MIDI_NAMESPACE::DefaultSettings
@@ -272,15 +272,14 @@ struct smallSysEx : public MIDI_NAMESPACE::DefaultSettings
   static const long BaudRate = 31250;
 };
 
-MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial1, MIDI3,  MatrixCtrlrSettings); // CORE DIN Midi
-MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial3, MIDI1,  Matrix1000Settings); // A DIN Midi
-//MIDI_CREATE_INSTANCE(HardwareSerial, Serial3, MIDI1); // RX3 TX3 port A
-MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial2, MIDI2, smallSysEx); // port B DIN
+MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial1, MIDI3,  MatrixCtrlrSettings); // Core DIN IN+OUT (Serial1)
+MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial3, MIDI1,  Matrix1000Settings); // Matrix A IN+OUT (Serial3)
+MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial2, MIDI2, smallSysEx); // Matrix B OUT only (Serial2 TX)
 // MIDI_CREATE_CUSTOM_INSTANCE(HardwareSerial, Serial, midiUSB, Matrix1000Settings); // USB with HIDuino on m16u2 !
 
 #if SOFTSERIAL_ENABLED // additional midi ports
-MIDI_CREATE_CUSTOM_INSTANCE(SoftwareSerial, mSerial4, MIDI4, smallSysEx); // TX4 port C out
-MIDI_CREATE_CUSTOM_INSTANCE(SoftwareSerial, mSerial5, MIDI5, Matrix1000Settings); // TX5 port D out
+MIDI_CREATE_CUSTOM_INSTANCE(SoftwareSerial, mSerial4, MIDI4, smallSysEx); // Matrix C OUT only
+MIDI_CREATE_CUSTOM_INSTANCE(SoftwareSerial, mSerial5, MIDI5, Matrix1000Settings); // Matrix D OUT only
 #endif
 
 //#if ALTSOFTSERIAL_ENABLED // additional midi ports
@@ -378,7 +377,7 @@ void setup()
   if (DIGITAL_INPUTS_ACTIVE)
     ReadDigital_BootStabilize();
 
-  // init midi ports
+  /* B/C/D: begin() for TX only; no MIDI2/4/5.read() — no hardware DIN RX (see docs/HARDWARE_MIDI_PORTS.md). */
   MIDI1.begin(MIDI_CHANNEL_OMNI);
   MIDI2.begin(MIDI_CHANNEL_OMNI);
   MIDI3.begin(MIDI_CHANNEL_OMNI);
@@ -416,7 +415,7 @@ void setup()
 
 static void poll_midi_and_internal_clock(void)
 {
-  /* first, read midi ! NRT : stable 2/4/2016 */
+  /* Only Core + Matrix A have hardware DIN RX; do not read MIDI2/4/5. */
   MIDI3.read(); // Core IN
   MIDI1.read(); // Matrix A IN
   ServiceInternalClockFromMain();

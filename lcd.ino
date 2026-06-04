@@ -264,7 +264,7 @@ void LCD_Init()
   // https://github.com/arduino/Arduino/wiki/1.6-Frequently-Asked-Questions
   // https://github.com/hjgode/sunrise_alarm_clock/blob/master/sunrise_alarm_clock.ino
   // https://github.com/hjgode/sunrise_alarm_clock/blob/master/SpechialChars.h
-  // complicated ! finally without any bug on display 5/mars/2017 v0.99s :
+  // Custom character bitmaps must be loaded before any lcd.print() call.
 
   byte customChar[8];
 
@@ -409,6 +409,15 @@ void LCD_PrintRow(unsigned char row, const __FlashStringHelper *text)
   lcd.print(text);
 }
 
+void LCD_PrintTempRow(unsigned char row, const __FlashStringHelper *text)
+{
+  unsigned char column;
+
+  lcd.setCursor(0, row);
+  column = (unsigned char)lcd.print(text);
+  LCD_PadRow(row, column);
+}
+
 void LCD_PadRow(unsigned char row, unsigned char column)
 {
   lcd.setCursor(column, row);
@@ -448,7 +457,7 @@ void LCD_PrintRowBankPatch(unsigned char row, unsigned char bank, unsigned char 
 void LCD_DisplayBarGraph(unsigned char bartype, unsigned char value, unsigned char startColumn,
                          unsigned char segmentCount)
 {
-  // N.B. DO NOT TOUCH THIS ANYMORE, IT WORKS PERFECTLY!!! v6.3
+  /* Bar graph pixel map is calibrated for 20-column display; do not change column layout. */
   if (UI_BootUiSettleActive())
     return;
 
@@ -523,8 +532,7 @@ void LCD_DisplayBarGraph(unsigned char bartype, unsigned char value, unsigned ch
       break;
   }
 
-  // this function should be improved because it uses 800 bytes of RAM!!! PROGMEM -> done on 4.4.2016
-  // https://www.arduino.cc/en/Reference/PROGMEM
+  /* barmap_* arrays moved to PROGMEM (was ~800 B RAM); pgm_read_byte_near() used above. */
 
 #if DEBUG_bargraph
   Serial.print(F("solid bars = ")); Serial.print(solid_bars, DEC); Serial.print(F(" tiny_bars = ")); Serial.println(tiny_bars, DEC);
@@ -573,4 +581,31 @@ void display6BitSigned(unsigned char value)
     lcd.print('-');
     LCD_PrintBCD2(32 - (value & 0x1f)); // 0x1f
   }
+}
+
+/////////////////////////////////////////////////////////////////////////////
+//  Three columns for MST globals: "  0", " +1", "+31", " -1", "-31"
+/////////////////////////////////////////////////////////////////////////////
+void LCD_DisplayMstSigned3(int signedValue)
+{
+  if (signedValue == 0)
+  {
+    lcd.print(F("  0"));
+    return;
+  }
+  if (signedValue > 0)
+  {
+    if (signedValue < 10)
+      lcd.print(F(" +"));
+    else
+      lcd.print('+');
+    lcd.print(signedValue, DEC);
+    return;
+  }
+  int magnitude = -signedValue;
+  if (magnitude < 10)
+    lcd.print(F(" -"));
+  else
+    lcd.print('-');
+  lcd.print(magnitude, DEC);
 }

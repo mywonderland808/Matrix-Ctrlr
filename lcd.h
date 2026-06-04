@@ -36,6 +36,8 @@ extern void LCD_DisplayParamValueDescription( char *str); // live panel value de
 
 extern void LCD_DisplayPatchSelect(void);
 extern void LCD_PrintRow(unsigned char row, const __FlashStringHelper *text);
+/* Row text plus spaces through column 19 (clears leftover chars from longer prior text). */
+extern void LCD_PrintTempRow(unsigned char row, const __FlashStringHelper *text);
 extern void LCD_PadRow(unsigned char row, unsigned char column);
 extern void LCD_PrintRowBankPatch(unsigned char row, unsigned char bank, unsigned char patch,
                                   const __FlashStringHelper *labelPrefix);
@@ -45,5 +47,7 @@ extern void LCD_DisplayBarGraph(unsigned char bartype, unsigned char value,
 
 extern void LCD_DisplayEditModePrompt(void);
 extern void LCD_Display7BitSigned(unsigned char value);
+/* Three columns: "  0", " +1", "+31", " -1", "-31" (MST fine tune / transpose). */
+extern void LCD_DisplayMstSigned3(int signedValue);
 
 #endif

@@ -126,6 +126,10 @@ void SoftPanel_DisplayHandler()
   const unsigned char transitioned_mode_or_page =
       (unsigned char)(SoftPanel.Mode != SoftPanel.LastMode || SoftPanel.LastPage != SoftPanel.Page);
 
+  /* Menu change must paint immediately; stale row-1 temp text from the previous mode blocks PATCH keys. */
+  if (transitioned_mode_or_page)
+    elapsedTime = ELAPSED_TEMP_MESSAGE_EXPIRED_MS;
+
   if (SoftPanel.Mode != SoftPanel.LastMode || SoftPanel.LastPage != SoftPanel.Page)
   {
     SoftPanel.IsNewPage = 1;
@@ -137,12 +141,14 @@ void SoftPanel_DisplayHandler()
   }
   if (SoftPanel.IsNewPage)
     clear_softkey_overlay_leds();
-  /* Dropping Edit1..5 on every LCD refresh breaks CFG: hub KEY* jumps (page change) still use the
-     same DIN as SOFT_EDIT_1..5, and scan_edit_buttons latched Edit* before this runs. Preserve the
-     arm when the key column is encoder-eligible on the *new* page; PAGE / non-row pins still clear. */
+  /* Hub KEY1..5 change SoftPanel.Page; scan_edit_buttons() latches Edit* on the same pin.
+     Clear arm on page change — user re-taps a column key on the destination page to arm encoder/+/-.
+     Same-page soft-key press keeps arm (CH on GLB page 2, VIB Spd on MST page 12, etc.). */
   if (transitioned_mode_or_page)
   {
     if (SoftPanel.Mode != Cfg)
+      SoftPanel.EditButton = Edit0;
+    else if (SoftPanel.LastPage != SoftPanel.Page)
       SoftPanel.EditButton = Edit0;
     else
     {
@@ -429,15 +435,13 @@ static unsigned char cfg_plain_page_advances(void)
 {
   switch (SoftPanel.Page)
   {
-    case SOFT_PAGE1:    /* hub -> advanced / hidden index */
-    case SOFT_PAGE11:   /* MST vibrato 1 -> 2 */
-    case SOFT_PAGE12:   /* MST vibrato 2 -> MIDI row */
-    case SOFT_PAGE13:   /* MST MIDI -> pedals */
+    case SOFT_PAGE12:   /* MST vibrato speed -> amp */
+    case SOFT_PAGE13:   /* MST vibrato amp -> MIDI */
+    case SOFT_PAGE14:   /* MST MIDI -> pedals */
+    case SOFT_PAGE15:   /* MST pedals -> misc globals */
     case SOFT_PAGE2:    /* GLB hub -> CLK / zones */
     case SOFT_PAGE24:   /* CLK -> keyboard zones */
     case SOFT_PAGE22:   /* zones -> MISC (AdF/Enc) */
-    case SOFT_PAGE3:    /* MISC -> CONFIGURE hub */
-    case SOFT_PAGE51:   /* FORMAT -> return to hub secrets */
       return 1;
     default:
       return 0;
@@ -449,13 +453,15 @@ static unsigned char cfg_shift_page_can_go_back(void)
 {
   switch (SoftPanel.Page)
   {
-    case SOFT_PAGE12:   /* -> MST vibrato 1 */
-    case SOFT_PAGE13:   /* -> MST vibrato 2 */
-    case SOFT_PAGE14:   /* -> MST Ch/Om/Ctl/Pch */
+    case SOFT_PAGE12:   /* -> CONFIGURE hub */
+    case SOFT_PAGE13:   /* -> vibrato speed */
+    case SOFT_PAGE14:   /* -> vibrato amp */
+    case SOFT_PAGE15:   /* -> MIDI */
+    case SOFT_PAGE16:   /* -> pedals */
     case SOFT_PAGE24:   /* back to GLB CH/LOC/… hub */
     case SOFT_PAGE22:   /* back to CLK / split */
     case SOFT_PAGE3:    /* back to keyboard zones */
-    case SOFT_PAGE50:   /* system / format entry; KEY1 -> SOFT_PAGE51 */
+    case SOFT_PAGE51:   /* EEPROM ops -> CONFIGURE hub */
       return 1;
     default:
       return 0;
