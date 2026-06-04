@@ -7,8 +7,13 @@
 #include "ui_patch.h"
 #include "hostlink.h"
 #include "matrix_masters.h"
+#include <elapsedMillis.h>
 
 app_flags_t app_flags;
+
+static elapsedMillis livePanelBlinkElapsed;
+
+#define LIVEPANEL_BLINK_INTERVAL_MS 20u /* ~50 Hz, was Timer3 period */
 
 ///////////////////////////////////////////////////////////
 // firmware startup display
@@ -67,6 +72,13 @@ void Display_Tick(void) {
   }
 
   UI_Softpanel_PollTimedDisplays();
+
+  if (livePanelBlinkElapsed >= LIVEPANEL_BLINK_INTERVAL_MS)
+  {
+    livePanelBlinkElapsed = 0;
+    LivePanel_BlinkLEDs();
+    LivePanel_BlinkLFOs();
+  }
 
   // Commit LED layers once per display tick to avoid multi-writer races.
   LED_Commit();

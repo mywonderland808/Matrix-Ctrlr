@@ -266,12 +266,29 @@ void LivePanel_DisplayDin (unsigned char pin) // , unsigned char value
 }
 
 /////////////////////////////////////////////////////////////////////////////
+//  MIDI activity LED only — safe from Timer3 ISR (shadow register; no LED_Commit).
+/////////////////////////////////////////////////////////////////////////////
+void LivePanel_BlinkMidiActivityLed(void)
+{
+  if (MIDI_Incoming)
+  {
+    DOUT_PinSet(DOUT_ACTIVITY, DIN_STATE_ON);
+    MIDI_Incoming = 0;
+  }
+  else if (DOUT_PinGet(DOUT_ACTIVITY) == DIN_STATE_ON)
+  {
+    DOUT_PinSet(DOUT_ACTIVITY, DIN_STATE_OFF);
+  }
+}
+
+/////////////////////////////////////////////////////////////////////////////
 //  Blink the LFO LEDs to a close aproximation of their current LFO parameter speed
 /////////////////////////////////////////////////////////////////////////////
 void LivePanel_BlinkLFOs(void)
 {
   static unsigned char lfo1_blinkcounter;
   static unsigned char lfo2_blinkcounter;
+  const unsigned char blinkDevice = device;
 
   if (inTest)
     return;
@@ -280,7 +297,7 @@ void LivePanel_BlinkLFOs(void)
   LED_SetWriteLayer(LED_LAYER_ACTIVITY);
 
   // lfo 1
-  if (lfo1_blinkcounter < 62 - EditBuffer[device][EB_LFO1_SPEED])
+  if (lfo1_blinkcounter < 62 - EditBuffer[blinkDevice][EB_LFO1_SPEED])
   {
     lfo1_blinkcounter++;
   }
@@ -291,7 +308,7 @@ void LivePanel_BlinkLFOs(void)
   }
 
   // lfo 2
-  if (lfo2_blinkcounter < 62 - EditBuffer[device][EB_LFO2_SPEED])
+  if (lfo2_blinkcounter < 62 - EditBuffer[blinkDevice][EB_LFO2_SPEED])
   {
     lfo2_blinkcounter++;
   }
@@ -314,48 +331,13 @@ void LivePanel_BlinkLEDs(void)
   static bool blink;
   static bool dco2_noise_blink;
   static bool sync_blink_state;
+  const unsigned char blinkDevice = device;
 
   if (inTest)
     return;
 
   unsigned char previous_layer = LED_GetWriteLayer();
   LED_SetWriteLayer(LED_LAYER_ACTIVITY);
-
-  // Is there a MIDI message incoming ?
-  // MIDI ACTIVITY LED On/Off : OK :)
-  if (MIDI_Incoming)
-  {
-    DOUT_PinSet(DOUT_ACTIVITY, DIN_STATE_ON);
-    MIDI_Incoming = 0;
-  }
-  else if (DOUT_PinGet(DOUT_ACTIVITY) == DIN_STATE_ON)
-  {
-    DOUT_PinSet(DOUT_ACTIVITY, DIN_STATE_OFF);
-  }
-  else
-  {
-    // nope
-  }
-
-//  --> managed in the interrupt now (fw 1.12)
-// // external trigger TR707 
-//  if (trigger && (systmClock == TRGCLK))
-//  {
-//    DOUT_PinSet(DOUT_ACTIVITY2, DIN_STATE_ON);
-//    //DOUT_PinSet(DOUT_ARP, DIN_STATE_ON); // hurts readability
-//
-//    trigger = 0;
-//  }
-//  else if ((DOUT_PinGet(DOUT_ACTIVITY2) == DIN_STATE_ON) && (systmClock == TRGCLK))
-//  {
-//    DOUT_PinSet(DOUT_ACTIVITY2, DIN_STATE_OFF);
-//    //DOUT_PinSet(DOUT_ARP, DIN_STATE_OFF); // hurts readability
-//
-//  }
-//  else
-//  {
-//    // nope
-//  }
 
   // SHIFT BUTTON LED (On if Pressed, Off when released)
   if (Shift)
@@ -379,7 +361,7 @@ void LivePanel_BlinkLEDs(void)
   // blink the LEDs below at the same speed
   if (led_blinkcounter > LED_BLINK_SPEED)
   {
-    if (EditBuffer[device][EB_OSC2_WAVEFORM] > 3)
+    if (EditBuffer[blinkDevice][EB_OSC2_WAVEFORM] > 3)
     {
       // In any noise mode (4..7), both OSC2 waveform LEDs blink together.
       dco2_noise_blink = !dco2_noise_blink;
@@ -406,10 +388,10 @@ void LivePanel_BlinkLEDs(void)
 
   // Sync LED 4 states:
   // 0 = off (base layer), 1 = on (base layer), 2 = slow blink, 3 = fast blink
-  if (EditBuffer[device][EB_OSC_SYNCMODE] > 1)
+  if (EditBuffer[blinkDevice][EB_OSC_SYNCMODE] > 1)
   {
     unsigned char sync_threshold = LED_BLINK_SPEED; // state 2: slow
-    if (EditBuffer[device][EB_OSC_SYNCMODE] > 2)
+    if (EditBuffer[blinkDevice][EB_OSC_SYNCMODE] > 2)
       sync_threshold = (LED_BLINK_SPEED >> 1); // state 3: fast
 
     if (sync_blinkcounter > sync_threshold)

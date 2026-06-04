@@ -514,9 +514,7 @@ void loop()
 /// --------------------------
 void timer3Isr()
 {
-  // Toggle LED
-  LivePanel_BlinkLEDs();
-  LivePanel_BlinkLFOs();
+  LivePanel_BlinkMidiActivityLed();
 }
 
 /////////////////////////////////////////////////////////////////////////////

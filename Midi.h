@@ -1,7 +1,7 @@
 #ifndef midi_h
 #define midi_h
 
-extern volatile bool MIDI_Incoming; /* cleared in timer3Isr; set from MIDI callbacks */
+extern volatile bool MIDI_Incoming; /* cleared in timer3Isr (activity LED); set from MIDI callbacks */
 extern bool MIDI_ReceivingEditBuffer;
 extern bool MIDI_ReceivingBank;
 extern byte MIDI_PatchReceiveMode;
