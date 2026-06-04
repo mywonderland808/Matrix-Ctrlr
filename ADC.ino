@@ -10,14 +10,9 @@
 ///////////////////////////////////////////////////////////
 unsigned int Analog[NBR_POT] = {0};
 unsigned int Previous_Analog[NBR_POT] = {0};
-bool Analog_Debug[NBR_POT] = {0}; // permet de supprimer un potard
+bool Analog_Debug[NBR_POT] = {0}; // set HIGH to exclude a pot from AIN_NotifyChange
 unsigned int Analog_Mapped[NBR_POT] = {0};
 unsigned int Previous_Analog_Mapped[NBR_POT] = {0};
-//int Analog[NBR_POT] = {0};
-//int Previous_Analog[NBR_POT] = {0};
-//bool Analog_Debug[NBR_POT] = {0}; // permet de supprimer un potard
-//unsigned char Analog_Mapped[NBR_POT] = {0};
-//unsigned char Previous_Analog_Mapped[NBR_POT] = {0};
 
 unsigned int filter_ratio; // = 1 to 9 value, filtering digital noise from PSU by Exponential Moving Average (EMA) technic
 
@@ -58,7 +53,7 @@ void ADC_PrimePotScan(void)
 }
 
 ///////////////////////////////////////////////////////////
-// lecture des potards - scanner
+// Pot scanner — reads one MUX column per call
 ///////////////////////////////////////////////////////////
 void ReadAnalog()
 {
@@ -69,13 +64,14 @@ void ReadAnalog()
   //    24, 25, 26, 27, 28, 29, 30, 31
   //  };
 
-  static unsigned char i; // i increment on each mainloop (iteration) to fasten mainloop (472 microsec !!!)
+  /* Advance one MUX column per call so the main loop stays fast (~472 µs/loop). */
+  static unsigned char i;
   setPin(i);
-  // Each 'nop' statement executes in one machine cycle (at 16 MHz) yielding a 62.5 ns (nanosecond) delay (tPHL 150 ns). http://playground.arduino.cc/Main/AVR
-  //__asm__("nop\n\t");
-  delayMicroseconds (20);
+  /* MUX settle: tPHL ~150 ns (62.5 ns/nop at 16 MHz); 20 µs covers all MUX variants.
+     http://playground.arduino.cc/Main/AVR */
+  delayMicroseconds(20);
 
-  // we read pots 8 by 4 on each loop ;)
+  /* 4 ADC channels × 8 MUX positions = 32 pots scanned across 8 calls. */
   Analog[i]       = (Analog[i] * (10 - filter_ratio) + analogRead(A0) * filter_ratio) / 10; // new in 1.10c: digital noise filtering!!
   Analog[i + 8]   = (Analog[i + 8] * (10 - filter_ratio) + analogRead(A1) * filter_ratio) / 10; // (c) soundforce.nl -> EMA filtering (exponential mean average)
   Analog[i + 16]  = (Analog[i + 16] * (10 - filter_ratio) + analogRead(A2) * filter_ratio) / 10; // https://www.norwegiancreations.com/2015/10/tutorial-potentiometers-with-arduino-and-filtering/
@@ -95,7 +91,6 @@ void AIN_NotifyChange()
   if (hostlink_import_active)
     return;
 
-  //  if (timer_analog > AnalogSamplingPeriod) { // inutile
   for (int i = 0; i < NBR_POT; i++) {
     if (Analog_Debug[i] == LOW) {
       if (abs(Previous_Analog[i] - Analog[i]) > AnalogThreshold) { //ensure value changed more than our threshold

@@ -12,9 +12,9 @@
 #define LCD_Offset 0
 
 //#define INTERFACE_SERIAL INTERFACE_SERIAL1
-#define INTERFACE_SERIAL1 1
-#define INTERFACE_SERIAL2 2
-#define INTERFACE_SERIAL3 3
+#define INTERFACE_SERIAL1 1 /* Matrix A UART (Serial3); only Matrix port with hardware DIN RX */
+#define INTERFACE_SERIAL2 2 /* Matrix B OUT only */
+#define INTERFACE_SERIAL3 3 /* Core IN+OUT (Serial1) */
 
 #if SOFTSERIAL_ENABLED
 #define INTERFACE_SERIAL4 4

@@ -166,14 +166,9 @@ void Boot(void)
   MIDI5.sendControlChange(123, 0, MIDI_CHANNEL + 3);
 #endif
 
-  // PUT THESE 3 lines in a function accessible from the ARP page to initialize ARP&SEQ: done above
-  //  ArpParameters_Init(); // set default arp parameters
-  //  ARP_ResetChordStack();
-  //  Init_Seq();
-
   delay(200);
 
-  // Match browse cursor to loaded patch (tBank/tPatch are otherwise 0 at cold boot → garbage "preview").
+  /* tBank/tPatch default to 0; align browse cursor with the patch loaded from bankstick. */
   UI_Patch_SyncScrollSlotsFromLoaded();
 
   LCD_Clear();
