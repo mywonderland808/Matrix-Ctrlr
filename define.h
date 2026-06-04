@@ -120,9 +120,7 @@
 
 #define EEPROM_LOCAL_CONTROL 39
 #define EEPROM_FILTER_RATIO 40
-/* TODO: Persist voice group (`ui_groupMode` / `groupMode`, DEV page, 0..5): pick a free
-   internal EEPROM byte, load in Boot with legacy default, save on KEY5/encoder change and/or
-   `UI_Cfg_FlushOnExitCfg` when exiting CFG from SOFT_PAGE4. */
+/* Voice group EEPROM byte TBD — see TODO.md */
 #define EEPROM_SYS_CLK 41
 #define EEPROM_CORE_MIRROR 42 /*!< bit0=t echo Core-port CC mirror; bit1=patch/bank announces (MIDI_SendPatchNumber) */
 #define EEPROM_CORE_MIRROR_MARKER 43
@@ -135,7 +133,8 @@
 
 /* Chord memory slots 1–3 (global, not per-patch): magic + 3×(count + 6 rel pitch + 6 vel) = 40 B. */
 #define EEPROM_CHORD_MAGIC   44
-#define CHORD_EEPROM_MAGIC   0x43
+#define CHORD_EEPROM_MAGIC_LEGACY 0x43  /* stored note-60; load migrates to relative intervals */
+#define CHORD_EEPROM_MAGIC        0x44
 #define EEPROM_CHORD_BASE    45  /* ..83 inclusive */
 
 extern unsigned char coreMirrorFlags;

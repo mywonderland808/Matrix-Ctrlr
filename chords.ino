@@ -58,7 +58,8 @@ void ChordEeprom_Load(void)
   unsigned char slotAddress;
   unsigned char noteCount;
 
-  if (EEPROM.read(EEPROM_CHORD_MAGIC) != CHORD_EEPROM_MAGIC)
+  unsigned char magic = EEPROM.read(EEPROM_CHORD_MAGIC);
+  if (magic != CHORD_EEPROM_MAGIC && magic != CHORD_EEPROM_MAGIC_LEGACY)
     return;
 
   for (slotIndex = 0; slotIndex < 3; ++slotIndex)
@@ -75,7 +76,18 @@ void ChordEeprom_Load(void)
       chordsMemoArray[slotIndex][noteIndex][0] = EEPROM.read(slotAddress + 1 + noteIndex);
       chordsMemoArray[slotIndex][noteIndex][1] = EEPROM.read(slotAddress + 7 + noteIndex);
     }
+
+    /* Legacy 0x43 stored note-60; convert to semitone offsets from lowest. */
+    if (magic == CHORD_EEPROM_MAGIC_LEGACY && noteCount > 0)
+    {
+      unsigned char rootPitch = chordsMemoArray[slotIndex][0][0];
+      for (noteIndex = 0; noteIndex < noteCount; ++noteIndex)
+        chordsMemoArray[slotIndex][noteIndex][0] -= rootPitch;
+    }
   }
+
+  if (magic == CHORD_EEPROM_MAGIC_LEGACY)
+    EEPROM.update(EEPROM_CHORD_MAGIC, CHORD_EEPROM_MAGIC);
 }
 
 void ChordEeprom_ServicePendingSave(void)
@@ -182,31 +194,27 @@ void LEARN_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem
       }
     }
 #if DEBUG_CHORDM
-    //print whole array sorted :
     Serial.println(F("sorted chordsMemoArray[] : "));
     for (unsigned char i = 0; i < chordSize[chordSlotIndex]; i++) {
       Serial.print(F("cm")); Serial.print(chordmem, DEC); Serial.print(F(" ")); Serial.print(F("/chordPosition = ")); Serial.print(i, DEC); Serial.print(F(" ")); Serial.print(F("/pitch = ")); Serial.print(chordsMemoArray[chordSlotIndex][i][0], DEC); Serial.print(F(" ")); Serial.print(F("/velocity = ")); Serial.println(chordsMemoArray[chordSlotIndex][i][1], DEC);
     }
 #endif
 
-    // Roland Juno2 method: rebase all notes relative to C4 (60) so playback transposes from the trigger key.
-    // Loop must iterate exactly chordSize times (indices chordSize-1 down to 0); +1 was an off-by-one that
-    // wrote one past the end of chordsMemoArray[slot] when chordSize == 6, corrupting adjacent memory.
-    signed char transposition = 60 - chordsMemoArray[chordSlotIndex][0][0]; // bring lowest note to C4
-    for (unsigned char i = chordSize[chordSlotIndex]; i > 0; --i) {
-      unsigned char newPitch = chordsMemoArray[chordSlotIndex][i - 1][0] - chordsMemoArray[chordSlotIndex][0][0];
-      chordsMemoArray[chordSlotIndex][i - 1][0] = newPitch - transposition;
+    /* Semitone offsets from lowest note; PLAY_CHORD adds trigger pitch (Juno-style). */
+    if (chordSize[chordSlotIndex] > 0)
+    {
+      unsigned char rootPitch = chordsMemoArray[chordSlotIndex][0][0];
+      for (unsigned char i = 0; i < chordSize[chordSlotIndex]; i++)
+        chordsMemoArray[chordSlotIndex][i][0] -= rootPitch;
     }
-    
+
 #if DEBUG_CHORDM
-    //print whole array sorted :
-    Serial.println(F("sorted chordsMemoArray[] -> rapport harmonique : "));
+    Serial.println(F("sorted chordsMemoArray[] -> intervals : "));
     for (unsigned char i = 0; i < chordSize[chordSlotIndex]; i++) {
       Serial.print(F("cm")); Serial.print(chordmem, DEC); Serial.print(F(" ")); Serial.print(F("/chordPosition = ")); Serial.print(i, DEC); Serial.print(F(" ")); Serial.print(F("/pitch = ")); Serial.print(chordsMemoArray[chordSlotIndex][i][0], DEC); Serial.print(F(" ")); Serial.print(F("/velocity = ")); Serial.println(chordsMemoArray[chordSlotIndex][i][1], DEC);
     }
 #endif
 
-    transposition = 0; // reset
     chordPosition = 0;
     chordLearnSaveSlot = chordSlotIndex;
     chordLearnSavePending = true;
