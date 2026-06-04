@@ -720,9 +720,6 @@ void SendPatchInit(unsigned char  interface)
   // for matrix 6
   if (matrix_model == MATRIX_6)
   {
-    // enter remote edit mode matrix 6
-    // TO DO -> NO not necessary
-
     sysex[0] = 0xf0; // begin sysex header
     sysex[1] = 0x10; // mfg
     sysex[2] = 0x06; // device

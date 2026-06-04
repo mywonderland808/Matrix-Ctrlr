@@ -660,9 +660,7 @@ void ARP_PlayFromClockTick(void)
       // sort aChord
       ARP_BuildPlayableChord(aPattern, aStepMax, TrspA);
       // set the step
-      // what to play ? aChordPlay ! new version with aChordsorted (0.99i)
-      // to modulate by pattern : TO DO
-      /* Fill aChordPlay from aChordSorted (pattern modulation: TODO) */
+      /* aChordPlay from aChordSorted; pattern modulation not implemented */
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
           for (unsigned char i = 0; i < arpNoteCount; ++i)
@@ -846,9 +844,7 @@ void ARP_PlayFromGateEdge(bool gateHigh)
       // sort aChord
       ARP_BuildPlayableChord(aPattern, aStepMax, TrspA);
 
-      // what to play ? aChordPlay ! new version with aChordsorted (0.99i)
-      // to modulate by pattern : TO DO
-      /* Fill aChordPlay from aChordSorted (pattern modulation: TODO) */
+      /* aChordPlay from aChordSorted; pattern modulation not implemented */
       for (unsigned char j = 0; j <= aOctave; ++j) {
         for (unsigned char k = 1; k <= aMltp ; ++k) { // nbr of repeat
           for (unsigned char i = 0; i < arpNoteCount; ++i)

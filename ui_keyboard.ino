@@ -63,8 +63,6 @@ void UI_Display_Keyboard()
   }
 }
 
-/// TODO: Need 3rd keyboard page
-
 /*
 
     KEYBOARD PAGE 1

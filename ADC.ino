@@ -72,7 +72,7 @@ void ReadAnalog()
   delayMicroseconds(20);
 
   /* 4 ADC channels × 8 MUX positions = 32 pots scanned across 8 calls. */
-  Analog[i]       = (Analog[i] * (10 - filter_ratio) + analogRead(A0) * filter_ratio) / 10; // new in 1.10c: digital noise filtering!!
+  Analog[i]       = (Analog[i] * (10 - filter_ratio) + analogRead(A0) * filter_ratio) / 10;
   Analog[i + 8]   = (Analog[i + 8] * (10 - filter_ratio) + analogRead(A1) * filter_ratio) / 10; // (c) soundforce.nl -> EMA filtering (exponential mean average)
   Analog[i + 16]  = (Analog[i + 16] * (10 - filter_ratio) + analogRead(A2) * filter_ratio) / 10; // https://www.norwegiancreations.com/2015/10/tutorial-potentiometers-with-arduino-and-filtering/
   Analog[i + 24]  = (Analog[i + 24] * (10 - filter_ratio) + analogRead(A3) * filter_ratio) / 10; // https://en.wikipedia.org/wiki/Moving_average#Exponential_moving_average

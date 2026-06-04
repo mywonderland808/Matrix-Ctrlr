@@ -432,8 +432,6 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
 
         if (ui_seqPlay && seqTriggerKeyHeld && (pitch == seqTriggerKeyNote)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
         {
-          // play notesOff from the sequence following midi clock and gate time and pattern and speed :
-          // TO DO : it' done in SEQ() of seq.ino
           if (SEQ_LatchMechanismActive())
           {
             seqTriggerKeyHeld = false;
@@ -487,8 +485,6 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
 
         if (ui_seqPlay && seqTriggerKeyHeld && (pitch == seqTriggerKeyNote)) // if we play a seq and release the NoteOn key used to trigger sequence // WORKS REALLY WELL! :)
         {
-          // play notesOff from the sequence following midi clock and gate time and pattern and speed :
-          // TO DO : it' done in SEQ() of seq.ino
           if (SEQ_LatchMechanismActive())
           {
             seqTriggerKeyHeld = false;
