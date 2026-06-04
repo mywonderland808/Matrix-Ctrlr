@@ -610,6 +610,22 @@ void LCD_DisplayMstSigned3(int signedValue)
   lcd.print(magnitude, DEC);
 }
 
+void LCD_PrintSigned2(int signedValue)
+{
+  if (signedValue == 0)
+    lcd.print(F(" 0"));
+  else if (signedValue > 0)
+  {
+    lcd.print('+');
+    lcd.print(signedValue, DEC);
+  }
+  else
+  {
+    lcd.print('-');
+    lcd.print(-signedValue, DEC);
+  }
+}
+
 void LCD_PrintOnOff(bool enabled)
 {
   if (enabled)

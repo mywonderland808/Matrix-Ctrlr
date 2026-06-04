@@ -164,6 +164,30 @@ static void cfg_systm_clock_retreat(void)
     --systmClock;
 }
 
+static void cfg_lcd_softkey2_wall(void)
+{
+  lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+  lcd.print(F("<<<"));
+  lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+  lcd.print(F("<<<"));
+}
+
+static void cfg_lcd_row_trailing_wall(unsigned char row)
+{
+  lcd.setCursor(LCD_COLUMNS - 1, row);
+  lcd.write('>');
+}
+
+static void cfg_ui_zone_step(signed char delta)
+{
+  int zoneIndex = (int)ui_Zone + (int)delta;
+  if (zoneIndex < 0)
+    zoneIndex = 0;
+  if (zoneIndex > 3)
+    zoneIndex = 3;
+  ui_Zone = (unsigned char)zoneIndex;
+}
+
 static void cfg_persist_systm_clock(void)
 {
   EEPROM.update(EEPROM_SYS_CLK, systmClock);
@@ -573,16 +597,20 @@ void UI_Display_Cfg()
       break;
 
     case SOFT_PAGE24:
-      /* GLB 2/4: CLK cycles systmClock; ZOn toggles zActive; INC/DEC also step CLK. */
+      /* GLB 2/4: K1 CLK | K2 <<< | K3 ZOn | K4 ZId | K5 >>> (zone page follows). */
       cfg_prepare_cfg_display(0);
       if (SoftPanel.IsNewPage)
         LCD_Clear();
-      /* Row0 CLK/ZOn; row1 clock tag + split Y/N under K2. */
       cfg_lcd_blank_row(0);
       lcd.setCursor(LCD_SOFTKEY_COL1, 0);
       lcd.print(F("CLK"));
-      lcd.setCursor(LCD_SOFTKEY_COL2, 0);
+      cfg_lcd_softkey2_wall();
+      lcd.setCursor(LCD_SOFTKEY_COL3, 0);
       lcd.print(F("ZOn"));
+      lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+      lcd.print(F("ZId"));
+      lcd.setCursor(LCD_SOFTKEY_COL5, 0);
+      lcd.print(F("-->"));
       cfg_lcd_blank_row(1);
       lcd.setCursor(LCD_SOFTKEY_COL1, 1);
       /* Tags: INT uClock; Mid UART F8; s24 jack; Trg gate; mTg; Sys EEPROM legacy; ??? = corrupt/unknown. */
@@ -596,15 +624,23 @@ void UI_Display_Cfg()
         case SYSCLK: lcd.print(F("Sys")); break;
         default: lcd.print(F("???")); break;
       }
-      lcd.setCursor(LCD_SOFTKEY_COL2, 1);
+      cfg_lcd_softkey2_wall();
+      lcd.setCursor(LCD_SOFTKEY_COL3, 1);
       LCD_PrintOnOff(zActive != 0);
+      lcd.setCursor(LCD_SOFTKEY_COL4 + 1, 1);
+      lcd.print((char)((unsigned char)'A' + ui_Zone));
+      if (zActive && ZONE_FirstOverlappingPeer(ui_Zone) != 255)
+      {
+        lcd.setCursor(LCD_SOFTKEY_COL4 + 2, 1);
+        lcd.print(F("!"));
+      }
       break;
 
     case SOFT_PAGE22:
       cfg_leds_patch_edit_cfg_on_only();
       if (SoftPanel.IsNewPage)
         LCD_Clear();
-      /* GLB 3/4: LO/HI keys, rC in ch, tC out ch, TRN octaves; trailing A-D = ui_Zone (see block comment above). */
+      /* GLB 3/4: LO/HI/rC/tC/TRN; value row aligns under header; trailing > at col 19. */
       cfg_lcd_blank_row(0);
       lcd.setCursor(LCD_SOFTKEY_COL1, 0);
       lcd.print(F("LO"));
@@ -614,10 +650,9 @@ void UI_Display_Cfg()
       lcd.print(F("rC"));
       lcd.setCursor(LCD_SOFTKEY_COL4, 0);
       lcd.print(F("tC"));
-      lcd.setCursor(LCD_SOFTKEY_COL5, 0);
+      lcd.setCursor(LCD_SOFTKEY_COL5 - 1, 0);
       lcd.print(F("TRN"));
-      lcd.setCursor(19, 0);
-      lcd.print((char)((unsigned char)'A' + ui_Zone));
+      cfg_lcd_row_trailing_wall(0);
       cfg_lcd_blank_row(1);
       lcd.setCursor(LCD_SOFTKEY_COL1, 1);
       lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ZONE[ui_Zone][1]]))));
@@ -627,13 +662,14 @@ void UI_Display_Cfg()
       LCD_PrintBCD2(ZONE[ui_Zone][0]);
       lcd.setCursor(LCD_SOFTKEY_COL4, 1);
       LCD_PrintBCD2(ZONE[ui_Zone][4]);
-      lcd.setCursor(LCD_SOFTKEY_COL5, 1);
-      LCD_Display7BitSigned(ZONE[ui_Zone][2] - 5);
+      lcd.setCursor(LCD_SOFTKEY_COL5 - 1, 1);
+      LCD_PrintSigned2((int)ZONE[ui_Zone][2] - (int)Z_TRANSPOSE_MIDDLE);
       if (zActive && ZONE_FirstOverlappingPeer(ui_Zone) != 255)
       {
-        lcd.setCursor(18, 1);
+        lcd.setCursor(LCD_COLUMNS - 2, 1);
         lcd.print(F("!"));
       }
+      cfg_lcd_row_trailing_wall(1);
       break;
 
     case SOFT_PAGE3:
@@ -1205,7 +1241,7 @@ void UI_Handle_Cfg()
     if (!(SoftPanel.Button == DIN_PAGE && Shift))
       app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE24) /* GLB 2/4: CLK + ZOn (zActive); INC/DEC = CLK */
+  else if (SoftPanel.Page == SOFT_PAGE24) /* GLB 2/4: CLK/ZId arm; ZOn toggle; encoder/INC/DEC step armed field */
   {
     switch (SoftPanel.Button)
     {
@@ -1222,12 +1258,12 @@ void UI_Handle_Cfg()
         }
         break;
 
-      case SOFT_EDIT_1: /* CLK: advance systmClock */
-        cfg_systm_clock_advance();
+      case SOFT_EDIT_1: /* CLK: arm → encoder / INC/DEC step systmClock */
+        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2: /* ZOn: zone split / routing enable zActive */
+      case SOFT_EDIT_3: /* ZOn: zone split / routing enable zActive */
         if (!zActive && ZONE_ConfigHasOverlap())
         {
           cfg_zone_show_overlap_rejected();
@@ -1238,13 +1274,8 @@ void UI_Handle_Cfg()
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_INC:
-        cfg_systm_clock_advance();
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_DEC:
-        cfg_systm_clock_retreat();
+      case SOFT_EDIT_4: /* ZId: arm → encoder / INC/DEC step ui_Zone A..D */
+        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -1252,10 +1283,23 @@ void UI_Handle_Cfg()
         break;
     }
 
+    if (SoftPanel.EncoderValue != 0)
+    {
+      if (SoftPanel.EditButton == Edit1)
+      {
+        if (SoftPanel.EncoderValue > 0)
+          cfg_systm_clock_advance();
+        else
+          cfg_systm_clock_retreat();
+      }
+      else if (SoftPanel.EditButton == Edit4)
+        cfg_ui_zone_step(SoftPanel.EncoderValue);
+    }
+
     app_flags.Display_DIN_Req = 1;
   }
 
-  else if (SoftPanel.Page == SOFT_PAGE22) /* GLB 3/4: zone split Lo/Hi/rC/tC/Tr; ±/+ zone with INC/DEC */
+  else if (SoftPanel.Page == SOFT_PAGE22) /* GLB 3/4: zone Lo/Hi/rC/tC/TRN; zone id on page 24 */
   {
     switch (SoftPanel.Button) {
       case DIN_PAGE:
@@ -1293,16 +1337,6 @@ void UI_Handle_Cfg()
       case SOFT_EDIT_5: /* Tr → Z_TRANSPOSE */
         DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
         SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_INC: /* next zone A→D */
-        ++ui_Zone;
-        if (ui_Zone > 3) ui_Zone = 3;
-        break;
-
-      case SOFT_EDIT_DEC: /* previous zone */
-        --ui_Zone;
-        if (ui_Zone == 255) ui_Zone = 0;
         break;
 
       default: break;

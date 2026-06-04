@@ -49,6 +49,8 @@ extern void LCD_DisplayEditModePrompt(void);
 extern void LCD_Display7BitSigned(unsigned char value);
 /* Three columns: "  0", " +1", "+31", " -1", "-31" (MST fine tune / transpose). */
 extern void LCD_DisplayMstSigned3(int signedValue);
+/* Two columns: " 0", "+3", "-5". Caller must ensure |signedValue| <= 9 to stay in 2 columns. */
+extern void LCD_PrintSigned2(int signedValue);
 /* Menu boolean: exactly 3 columns — "On " or "Off". */
 extern void LCD_PrintOnOff(bool enabled);
 
