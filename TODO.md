@@ -38,7 +38,6 @@ Extend [docs/DEAD_CODE_REVIEW_REPORT.md](docs/DEAD_CODE_REVIEW_REPORT.md) per re
 
 - `ADC.ino`, `router.ino` — `Globales variables` → English section headers
 - `seq.ino` ~523 — `liaison` → “tie”
-- `xxxdoc.ino` — large legacy doc block; archive to `docs/` or remove per repo policy
 
 ### 4. User manual
 
@@ -59,7 +58,7 @@ If RAM/flash become tight:
 - `SOFTSERIAL_ENABLED` — ~1 KB for two extra MIDI ports (`Matrix_Ctrlr.ino` ~46)
 - Four `EditBuffer` + ARP/SEQ/chord state — quantify before morph
 - PROGMEM vs RAM for LCD / factory tables
-- Candidates to gate: `xxxdoc.ino`, debug flags, duplicate macros (`define.h` vs `chaosmatrix.h`)
+- Candidates to gate: debug flags, duplicate macros (`define.h` vs `chaosmatrix.h`)
 
 Run `arduino-cli compile --fqbn arduino:avr:mega .` and review RAM/flash report before dropping features.
 
@@ -75,7 +74,6 @@ Smaller implementation gaps not covered above. Hardware QA steps stay in [docs/R
 | EDIT **KEYBOARD** — possible UI additions (see list below) | Today: portamento + keyboard mode only (`ui_keyboard.ino` pages 1–2); all `EB_*` voice fields for this group are already exposed |
 | Consolidate overlapping macros `define.h` vs `chaosmatrix.h` | Dedicated pass; avoid semantic drift ([docs/DEAD_CODE_REVIEW_REPORT.md](docs/DEAD_CODE_REVIEW_REPORT.md)) |
 | Drop committed `Matrix_Ctrlr.ino.*.hex` if repo is source-only | Artifacts present at repo root |
-| `xxxdoc.ino`: move spec to `docs/` or exclude from sketch | Not referenced by build logic; still compiled with sketch |
 
 ### EDIT KEYBOARD — possible future additions
 
@@ -83,5 +81,5 @@ Smaller implementation gaps not covered above. Hardware QA steps stay in [docs/R
 
 **Synth parameters not in EDIT today (candidates):**
 
-- **Spillover** (Matrix master **M13**, `spillover_enable` in packed masters ~byte 29) — voice-stealing when poly is full; documented in `xxxdoc.ino`; not in `EditBuffer` or current MST pages 12–17. Could live here for user workflow, or on **CFG → MST** with omni/mono.
+- **Spillover** (Matrix master **M13**, `spillover_enable` in packed masters ~byte 29) — voice-stealing when poly is full; documented in [docs/MATRIX6_MIDI_SYSEX.md](docs/MATRIX6_MIDI_SYSEX.md); not in `EditBuffer` or current MST pages 12–17. Could live here for user workflow, or on **CFG → MST** with omni/mono.
 - **MIDI mono / related globals** — overlap with **MST page 14** (`CH`, omni, CC, PC); avoid duplicating unless EDIT should mirror a subset for patch-editing context.

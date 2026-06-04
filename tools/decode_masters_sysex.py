@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-# Oberheim master map (bytes 0..171); see youngmonkey.ca M1000 MIDI spec / xxxdoc.ino.
+# Oberheim master map (bytes 0..171); see docs/M1000_MASTERS_SYSEX.md (M1000; not Matrix-6).
 MASTER_NAMES = {
     0: "reserved",
     1: "vibrato_speed",
