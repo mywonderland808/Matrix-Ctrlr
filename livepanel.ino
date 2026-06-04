@@ -1,5 +1,6 @@
 #include <avr/pgmspace.h>
 #include "chaosmatrix.h"
+#include "device.h"
 #include "pots.h"
 #include "lcd.h"
 #include "define.h"
@@ -526,7 +527,7 @@ void LivePanel_HandleAin(unsigned char pin , unsigned char pin_value)
 unsigned char getparam(unsigned char pin)
 {
   unsigned char param = 0;
-  param = PotConfigMap[pin + Alt * 32].param; // be careful not to put this in MIDI_Sendvoiceparam()!!! // use + ALT*32 here
+  param = PotConfigMap[pin + Alt * 32].param; // Alt selects upper half of PotConfigMap; do not apply this offset inside MIDI_SendVoiceParam
   return param;
 }
 
@@ -577,6 +578,9 @@ void update_EditBuffer(unsigned char device, unsigned char param, unsigned char 
   Serial.print(param, DEC); Serial.print(F(", "));
   Serial.print(value, DEC); Serial.println(F(")"));
 #endif
+
+  if (device > MATRIX_DEVICE_D)
+    return;
 
   switch (param)
   {
@@ -717,7 +721,7 @@ void LivePanel_DisplayAin( char param, byte value)
   }
   LCD_DisplayParamValue(ain_val, valtype);
 
-  LCD_DisplayBarGraph(valtype, ain_val); // uses 0.8 KB RAM!!! https://zestedesavoir.com/tutoriels/374/gestion-de-la-memoire-sur-arduino/  : already using the F() macro in Serial.print
+  LCD_DisplayBarGraph(valtype, ain_val); // bar graph uses ~0.8 KB RAM; Serial.print uses F() to keep strings in flash
 
 #if DEBUG_bargraph
   Serial.print(F("valtype = ")); Serial.print(valtype, DEC); Serial.print(F(" ain_val = ")); Serial.println(ain_val, DEC);

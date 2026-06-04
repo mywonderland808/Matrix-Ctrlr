@@ -7,7 +7,7 @@
 #include "ui_patch.h"
 #include <EEPROM.h>
 
-bool MIDI_Incoming;
+volatile bool MIDI_Incoming;
 bool MIDI_ReceivingEditBuffer;
 bool MIDI_ReceivingBank;
 byte MIDI_PatchReceiveMode;
@@ -195,7 +195,7 @@ void MIDI_RequestSinglePatch(unsigned char interface, unsigned char number)
 }
 
 /////////////////////////////////////////////////////////////////////////////
-//  Send request for Global Parameters 352 bytes (see Matrix 1000 manual page 54)
+//  Request M1000 masters dump; reply 351 or 355 B wire (172/174 packed B; manual ~352 w/o F0)
 /////////////////////////////////////////////////////////////////////////////
 void MIDI_RequestMastersParameters(unsigned char interface)
 {

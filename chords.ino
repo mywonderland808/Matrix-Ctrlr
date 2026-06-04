@@ -3,6 +3,8 @@
    3 memories available, picth & velocity are saved
 
 */
+#include "Midi.h"
+#include "device.h"
 
 unsigned char defaultChord[6][2] = {
   {0, 100}, // C
@@ -177,7 +179,7 @@ void PLAY_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem,
   switch (noteType) {
     case ON:
       for (unsigned char i = 0; i < chordSize[chordSlotIndex]; i++) {
-        MIDI1.sendNoteOn (pitch + chordsMemoArray[chordSlotIndex][i][0], velocity, channel); // fixed velocity + chordsMemoArray[chordSlotIndex][i][1]
+        MatrixDevice_SendNoteOn(device, pitch + chordsMemoArray[chordSlotIndex][i][0], velocity, channel);
       }
 
 #if DEBUG_CHORDM
@@ -191,7 +193,7 @@ void PLAY_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem,
 
     case OFF:
       for (unsigned char i = 0; i < chordSize[chordSlotIndex]; i++) {
-        MIDI1.sendNoteOff(chordsMemoArray[chordSlotIndex][i][0] + pitch, velocity, channel);
+        MatrixDevice_SendNoteOff(device, pitch + chordsMemoArray[chordSlotIndex][i][0], velocity, channel);
       }
 
 #if DEBUG_CHORDM

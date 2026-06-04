@@ -1,7 +1,7 @@
 #ifndef midi_h
 #define midi_h
 
-extern bool MIDI_Incoming;
+extern volatile bool MIDI_Incoming; /* cleared in timer3Isr; set from MIDI callbacks */
 extern bool MIDI_ReceivingEditBuffer;
 extern bool MIDI_ReceivingBank;
 extern byte MIDI_PatchReceiveMode;
@@ -37,7 +37,7 @@ void MatrixDevice_SendNoteOff(unsigned char matrixDevice, byte pitch, byte veloc
 void MIDI_SendCC(unsigned char pin, unsigned int pin_value);
 void MIDI_EnterRemoteEdit(unsigned char interface);
 
-// void MIDI_SendSysex(unsigned char interface, byte *sysex); NE MARCHE PAS !
+// void MIDI_SendSysex(unsigned char interface, byte *sysex); // unused — removed
 
 extern void MIDI_SendControlMessages(unsigned char deviceCC, unsigned char param, unsigned char value);
 extern void MIDI_Control2Sysex( unsigned char evnt0, unsigned char param, unsigned char evnt2);
