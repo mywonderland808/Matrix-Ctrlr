@@ -20,8 +20,24 @@ unsigned char BankNumberReq;
 unsigned char BankNumberDump;
 
 // not enough memory so a single 128 bytes buffer for copy/paste :
+/* [0..133]=patch, [134]=unisonDetune, [135]=type tag (1=EB 2=Arp 3=Seq) */
 unsigned char copyBuffer[136];
 static bool copy, paste;
+
+static bool UI_Patch_PasteGuard(unsigned char expectedType)
+{
+  if (copyBuffer[135] != expectedType)
+  {
+#if DEBUG_patch
+    Serial.print(F("UI_Patch_PasteGuard reject type="));
+    Serial.print(copyBuffer[135], DEC);
+    Serial.print(F(" expected="));
+    Serial.println(expectedType, DEC);
+#endif
+    return false;
+  }
+  return true;
+}
 
 static void UI_Patch_MirrorPatchNavToCore(unsigned char bank, unsigned char patch)
 {
@@ -922,7 +938,7 @@ void UI_Handle_Patch(void)
           SoftPanel_AckSoftKeyActivity();
         }
 
-        if (paste && (copyBuffer[135] == 1))        //pasting
+        if (paste && UI_Patch_PasteGuard(1))        //pasting
         {
           for (unsigned char i = 0; i < 134; i++)
           {
@@ -949,7 +965,7 @@ void UI_Handle_Patch(void)
           SoftPanel_AckSoftKeyActivity();
         }
 
-        if (paste && (copyBuffer[135] == 2))        //pasting
+        if (paste && UI_Patch_PasteGuard(2))        //pasting
         {
           for (unsigned char i = 0; i < 20; i++)
           {
@@ -976,7 +992,7 @@ void UI_Handle_Patch(void)
           SoftPanel_AckSoftKeyActivity();
         }
 
-        if (paste && (copyBuffer[135] == 3))        //pasting
+        if (paste && UI_Patch_PasteGuard(3))        //pasting
         {
           for (unsigned char i = 0; i < 32; i++)
           {
