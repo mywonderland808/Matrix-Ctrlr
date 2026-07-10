@@ -4,10 +4,12 @@
 #include "oner.h"
 #include "ui_patch.h"
 #include "ui_arp.h"
+#include "arp.h"
 #include "define.h"
 #include "din.h"
 #include "matrix_masters.h"
 #include "chords.h"
+#include "arpseq_presets.h"
 
 ///////////////////////////////////////////////////////////
 // Boot sequence
@@ -67,8 +69,11 @@ void Boot(void)
     EEPROM.update(EEPROM_CORE_MIRROR, coreMirrorFlagsFromEeprom);
     EEPROM.update(EEPROM_CORE_MIRROR_MARKER, CORE_MIRROR_EEPROM_MARKER);
   }
-  coreMirrorFlagsFromEeprom &= (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV);
+  coreMirrorFlagsFromEeprom &= CORE_MIRROR_ALL;
   coreMirrorFlags = coreMirrorFlagsFromEeprom;
+  /* N2D (arp+seq notes to Core OUT) is a global mirror bit; keep the runtime bool the arp/seq engines
+     read in sync. Units whose stored flags predate this bit read bit2 = 0, i.e. N2D defaults OFF. */
+  arp_send_notes = (coreMirrorFlags & CORE_MIRROR_ARPSEQ_NOTES) != 0;
 
   delayMicroseconds (50);
   for (unsigned char k = 0; k < 128; k++)
@@ -150,6 +155,11 @@ void Boot(void)
   UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
   UI_Arp_ResetRuntime();
   ARP_ResetChordStack();
+  /* ARP/SEQ are global presets, not per-patch: recall the last-used ARP+SEQ preset. */
+  ArpSeqPreset_BootRecall();
+  /* Point the ARP hub selection at the recalled slots so the displayed number matches live state
+     (otherwise the hub shows slot 1 while activation plays the last-used slot). */
+  UI_Arp_SyncPresetSelToLastUsed();
   initChords();
   ChordEeprom_Load();
   delay(200);

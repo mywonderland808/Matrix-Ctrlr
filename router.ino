@@ -662,8 +662,9 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
       MIDI3.sendNoteOn(pitch, velocity, channel + 4);
   }
 
-  // learn split pitch A/S if we are in ARP menu page4 :
-  if ( ui_aSplitLearning && channel == MIDI_CHANNEL && SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE4) {
+  // learn split pitch A/S while armed on the Shared Setup page (SPL key). SOFT_PAGE3 since the ARP
+  // reorg moved split off the removed page 4.
+  if ( ui_aSplitLearning && channel == MIDI_CHANNEL && SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE3) {
     ui_aSplit = pitch; // pitch note on received learned
     UI_Display_Arp(); // update displayed value
     ui_aSplitLearning = false; // stop learning
@@ -964,7 +965,6 @@ void HandleProgramChange(byte channel, byte program)
       Read_Patch_From_BS(device, uBank[device], uPatch[device]);
       UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
       UI_Arp_ResetRuntime();
-      ArpParameters_Load(device);
       UpdateDinStates();
       SendEditBuffer(device, mxUart);
       MIDI_Send_UNISONDETUNE(mxUart, UnisonDetune[device]);
@@ -979,7 +979,6 @@ void HandleProgramChange(byte channel, byte program)
       MIDI_SendPatchProgram(mxUart, program);
       UI_Patch_InvalidateRamSlotSync(device);
       MIDI_RequestCurrentEditBuffer(device, mxUart);
-      ArpParameters_Load(device);
     }
 
     SoftPanel.Mode = Patch;
@@ -1445,7 +1444,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
           unsigned char rx_local_control = sysex[43] ? 1 : 0;
           unsigned char rx_core_mirror_flags = (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV);
           if (sysex[45] == CORE_MIRROR_EEPROM_MARKER)
-            rx_core_mirror_flags = sysex[44] & (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV);
+            rx_core_mirror_flags = sysex[44] & CORE_MIRROR_ALL;
 
           // update system cfg parameters in RAM
           MIDI_CHANNEL = rx_midi_channel;
@@ -1478,6 +1477,7 @@ unsigned int HandleReceivedSysEx(byte *sysex, unsigned int length)
             zActive = rx_z_active;
           localControl = rx_local_control;
           coreMirrorFlags = rx_core_mirror_flags;
+          arp_send_notes = (coreMirrorFlags & CORE_MIRROR_ARPSEQ_NOTES) != 0; // N2D global mirror bit -> runtime bool
 
 #if DEBUG_sysexhandler
           Serial.println(F("SystemCfg msg received "));

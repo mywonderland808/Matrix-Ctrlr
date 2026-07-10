@@ -635,7 +635,6 @@ void UI_Handle_Patch(void)
         UI_Patch_InvalidateRamSlotSync(device);
         Read_Patch_From_BS(device, tBank, tPatch);
         UI_Arp_ResetRuntime();
-        ArpParameters_Load(device);
         UI_Patch_MirrorPatchNavToCore(uBank[device], uPatch[device]);
         UI_Display_Patch();
 
@@ -659,7 +658,6 @@ void UI_Handle_Patch(void)
         UI_Patch_InvalidateRamSlotSync(device);
         Read_Patch_From_BS(device, tBank, tPatch);
         UI_Arp_ResetRuntime();
-        ArpParameters_Load(device);
         UI_Patch_MirrorPatchNavToCore(uBank[device], uPatch[device]);
         UI_Display_Patch();
 
@@ -692,7 +690,6 @@ void UI_Handle_Patch(void)
         }
         Read_Patch_From_BS(device, uBank[device], uPatch[device]);
         UI_Arp_ResetRuntime();
-        ArpParameters_Load(device);
         UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
         ui_patch_name_disp_bank = 255;
         ui_patch_name_disp_patch = 255;

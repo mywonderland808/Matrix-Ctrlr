@@ -311,17 +311,9 @@ void Read_Patch_From_BS(unsigned char device, unsigned char bank, unsigned char 
   UnisonDetune[device] = UnisonDetuneOrig = 0;
 #endif
 
-  // arp parameters copied from Orig
-  for ( j = 0; j < 20; j++)
-    ArpParameters[device][j] = ArpParametersOrig[j];
-
-  for ( j = 0; j < 32; j++)
-  {
-    sequence[j][0] = sequenceOrig[j][0];
-    sequence[j][1] = sequenceOrig[j][1];
-  }
-
-  ArpParameters_Load(device);
+  /* ARP/SEQ are global performance presets (arpseq_presets), not per-patch: do NOT push the
+     patch's arp/seq bytes into the live ui_ and sequence state. ArpParametersOrig/sequenceOrig
+     stay loaded (above, via PATCH_Load) only for bankstick round-trip + legacy migration. */
 
 
   //	Recall_LastBankPatch_from_EEPROM(); // <-- do not enable this here, it creates a loop on uBS uPatch[device]

@@ -139,15 +139,14 @@ void Device_Select(unsigned char pin)  // unsigned char Device_Select(unsigned c
 
   if (previousDevice != device)
   {
-    ArpParameters_Store(previousDevice);
     Write_Patch_To_BS(previousDevice, uBank[previousDevice], uPatch[previousDevice]);
     UI_Patch_CancelBrowsePreview();
   }
 
   ChooseEditBufferOrig(device);
   UI_Patch_MarkRamSyncedWithDisplayedSlot(device);
+  /* ARP/SEQ are global presets now: device switch clears transport but keeps musical state. */
   UI_Arp_ResetRuntime();
-  ArpParameters_Load(device);
 
   // store in eeprom which device is edited -> NO, only when a patch is saved , don't use too much write.eeprom
 

@@ -122,13 +122,16 @@
 #define EEPROM_FILTER_RATIO 40
 /* Voice group EEPROM byte TBD — see TODO.md */
 #define EEPROM_SYS_CLK 41
-#define EEPROM_CORE_MIRROR 42 /*!< bit0=t echo Core-port CC mirror; bit1=patch/bank announces (MIDI_SendPatchNumber) */
+#define EEPROM_CORE_MIRROR 42 /*!< bit0=inbound CC mirror; bit1=patch/bank announce; bit2=arp+seq notes to Core OUT */
 #define EEPROM_CORE_MIRROR_MARKER 43
 #define CORE_MIRROR_EEPROM_MARKER 0x42
 
 /** Core OUT mirror policy bits (orthogonal to localControl): stored as EEPROM_CORE_MIRROR. */
 #define CORE_MIRROR_INCOMING_CC 0x01 /*!< router: echo non-translated inbound CC toward Core DIN out */
 #define CORE_MIRROR_PATCH_NAV  0x02 /*!< ui_patch: INC/DEC/encoder announce bank+prog on Core OUT */
+#define CORE_MIRROR_ARPSEQ_NOTES 0x04 /*!< arp+seq engine notes echoed to Core DIN out (CFG N2D; was per-patch arp_send_notes/ASd) */
+/* Full set of valid mirror bits; use when clamping the stored flag byte (adding a new bit requires updating this). */
+#define CORE_MIRROR_ALL (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV | CORE_MIRROR_ARPSEQ_NOTES)
 //#define EEPROM_SYS_BPM 44
 
 /* Chord memory slots 1–3 (global, not per-patch): magic + 3×(count + 6 rel pitch + 6 vel) = 40 B. */
@@ -142,6 +145,26 @@ extern unsigned char coreMirrorFlags;
 /* M1000 SysEx master block in int EEPROM (not Ctrlr MIDI channel / zones / CLK). */
 #define EEPROM_MATRIX_MASTERS 500   /* ..671 inclusive (172 bytes) */
 #define MATRIX_MASTERS_SIZE   172
+
+/* Global ARP/SEQ performance presets — decoupled from patches (int EEPROM tail).
+   FORMAT_Memory(4) wipes 672..end to 0, so the magic byte is absent after a factory
+   init and ArpSeqPreset_InitEepromIfNeeded() rewrites the factory presets at boot.
+   Presets are read/written byte-by-byte from EEPROM (RAM is tight, no RAM banks). */
+#define EEPROM_ARPSEQ_PRESET_MAGIC   700
+#define ARPSEQ_PRESET_EEPROM_MAGIC   0x52 /* bump on layout change: 0x51 (8 slots) -> 0x52 (16 slots, demo/user + used flag) */
+#define EEPROM_ARPSEQ_LAST_ARP       701 /* last ARP preset loaded/saved (boot recall) */
+#define EEPROM_ARPSEQ_LAST_SEQ       702 /* last SEQ preset loaded/saved (boot recall) */
+#define ARP_PRESET_COUNT             16   /* slots 0-7 demo (factory-filled), 8-15 user (empty at init) */
+#define SEQ_PRESET_COUNT             16
+#define ARP_PRESET_BYTES             12   /* bytes 8/9 reserved (split MODE/NOTE are per-patch/shared, not per preset), byte 10 reserved (was bpm), byte 11 = used flag */
+#define SEQ_PRESET_BYTES             68   /* byte 67 = used flag */
+#define ARPSEQ_PRESET_USED_MAGIC     0xA5 /* value in the per-slot used-flag byte for a filled slot */
+#define ARP_PRESET_USED_OFFSET       11
+#define SEQ_PRESET_USED_OFFSET       67
+#define ARP_PRESET_DEMO_COUNT        8    /* first 8 slots seeded with factory demos */
+#define SEQ_PRESET_DEMO_COUNT        8
+#define EEPROM_ARP_PRESET_BASE       704  /* 16 x 12 = 192 -> ..895 */
+#define EEPROM_SEQ_PRESET_BASE       896  /* 16 x 68 = 1088 -> ..1983 */
 // lots of cells after ...
 
 /*
