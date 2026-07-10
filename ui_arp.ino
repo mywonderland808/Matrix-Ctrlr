@@ -8,29 +8,77 @@
 #include "arp.h"
 #include "memo.h"
 #include "seq.h"
+#include "arpseq_presets.h"
 
 #define BPM_Max 230 // less than 255
 #define BPM_min 20 // more than 0
 #define ui_aGate_Max 1024
 #define aMltp_MAX 4
 
-// array to correspond ui_aSpeed and musical beat denominations
+/* ARP step period in clock ticks per arp_div_index, at 24 PPQN (quarter note = 24 ticks). This is the
+   live timing table: ARP_PlayFromClockTick sets aDiv = arp_div[arp_div_index] and advances a step every
+   aDiv ticks. DIV label switch on the perform page must map by INDEX (see there). Values fit unsigned
+   char (aDiv/aTik), so max is the dotted whole (144). "T" = triplet, "." = dotted. */
 const unsigned int arp_div[14] = { // for 24ppqn
-  0,  // 64:4 = 16:1 = thirty-second note (16 plays per quarter note)
-  2,  // 12:1 = dotted thirty-second note
-  3, // 32:4 = 8:1 = sixteenth note
-  4, // 6:1 = dotted sixteenth note
-  6, // 16:4 = 4:1 = eighth note
-  8, // 3:1 = 3 play per 1 black
-  12, // 8:4 = 2:1 = quarter note
-  16, // 3:2 = dotted eighth note
-  24, // 1:1 = quarter note (24 ppqn)
-  36, // 2:3 = dotted quarter note
-  48, // 1:2 = half note
-  72, // 3:4 dotted half note (lasts 3 beats in 4/4)
-  96, // 1:4 = whole note (lasts 4 beats in 4/4)
-  144,// dotted whole note
+  0,   // 0  trg  free/fastest (aTik==aDiv every tick)
+  2,   // 1  32nd triplet
+  3,   // 2  1/32
+  4,   // 3  16th triplet
+  6,   // 4  1/16
+  8,   // 5  eighth triplet
+  12,  // 6  1/8
+  16,  // 7  quarter triplet
+  24,  // 8  1/4
+  36,  // 9  dotted 1/4
+  48,  // 10 1/2
+  72,  // 11 dotted 1/2
+  96,  // 12 1/1 (whole)
+  144, // 13 dotted whole
 };
+
+/* SEQ SPD musical grid. seqSpeed is stored raw (preset byte 65) as a HALF-step tick count: one step =
+   2*seqSpeed ticks @ 24 PPQN (NoteOn at seqTick 0, loop reset at 2*sGate). So the note value for a
+   given seqSpeed = arp_div-equivalent/2. The encoder snaps through these values instead of sweeping
+   every integer 1..96 (most of which produced non-musical speeds shown as raw numbers). Kept as raw
+   values (not an index) so existing SEQ presets need no migration. Mirrors arp_div minus 1/32 (3 ticks
+   is not an even half-count). Labels: "T" = triplet, "." = dotted. PROGMEM: UI-only (read in
+   UI_Seq_StepSpeedGrid), so no need to spend scarce RAM on it. */
+const unsigned char seq_speed_div[14] PROGMEM = {
+  1,   // 0  32nd triplet (2t)
+  2,   // 1  16th triplet (4t)
+  3,   // 2  1/16 (6t)
+  4,   // 3  eighth triplet (8t)
+  6,   // 4  1/8 (12t)
+  8,   // 5  quarter triplet (16t)
+  9,   // 6  dotted 1/8 (18t)
+  12,  // 7  1/4 (24t)
+  18,  // 8  dotted 1/4 (36t)
+  24,  // 9  1/2 (48t)
+  36,  // 10 dotted 1/2 (72t)
+  48,  // 11 1/1 whole (96t)
+  72,  // 12 dotted whole (144t)
+  96,  // 13 2/1 two bars (192t)
+};
+
+/* Step seqSpeed one entry along the musical grid (dir = +1 / -1). Snaps a legacy off-grid value to the
+   nearest grid cell at or below it first, so the very next turn lands cleanly on a musical division. */
+void UI_Seq_StepSpeedGrid(signed char dir)
+{
+  unsigned char idx = 0;
+  for (unsigned char i = 0; i < 14; ++i)
+  {
+    if (pgm_read_byte_near(&seq_speed_div[i]) <= seqSpeed)
+      idx = i;
+    else
+      break;
+  }
+  int next = (int)idx + dir;
+  if (next < 0)
+    next = 0;
+  if (next > 13)
+    next = 13;
+  seqSpeed = pgm_read_byte_near(&seq_speed_div[next]);
+}
 
 ////////// explain note in a musical way instead of unsigned char :
 const char pitchNotation0[] PROGMEM = {"C-1 "};
@@ -309,12 +357,21 @@ static bool cc64ArpSustainActive;
 static bool cc64SeqLatchActive;
 static bool cc64SeqLatchPedalHeld;
 unsigned char ui_aSplit;
-unsigned char ui_TrspA;
-unsigned char ui_TrspB;
+/* Transpose is performance-only: not stored in patches or presets, so it must default to the
+   center value 3 (display maps ui_Trsp - 3, i.e. 3 => 0). Without this it boots at 0 => -3,
+   since ArpParameters_Load() no longer seeds it after ARP/SEQ were decoupled from patch data. */
+unsigned char ui_TrspA = 3;
+unsigned char ui_TrspB = 3;
 
 // Encoder-parameter focus for soft keys (survives LED_ClearLayer in SoftPanel_DisplayHandler).
 static enum EditButton_t arp_encoder_focus = Edit0;
 static unsigned char arp_snap_page = 255;
+
+// PRESET page (SOFT_PAGE6): dual-column ARP/SEQ manager.
+//   arp_preset_active_side: 0 = ARP column (K1), 1 = SEQ column (K5) — LOAD/SAVE act on it.
+//   arp_preset_sel[side]: browsed slot per side (0..15). K1/K5 arm the slot-select encoder.
+static unsigned char arp_preset_active_side = 0;
+static unsigned char arp_preset_sel[2] = {0, 0};
 
 // BPM field on ARP setup page: show numeric value while turning (and briefly after); idle shows
 // external clock labels (Mid, s24, …). INT is internal clock — no separate label, show BPM when idle.
@@ -355,7 +412,7 @@ static void UI_Arp_DisarmSeqRouting(void)
   ui_seqRec = false;
   playSeqTrigger[0] = 0;
   playSeqTrigger[1] = 0;
-  playSeqTrigger[3] = true;
+  SEQ_ClearTriggerReleasePending();
 }
 
 static void UI_Arp_ClearSeqRoutingState(void)
@@ -392,6 +449,32 @@ void UI_Arp_OnSeqRoutingEnabled(void)
     return;
   if (ui_seqRec || ui_seqPlay)
     UI_Arp_ClearArpRoutingState();
+}
+
+/* Activation is WYSIWYG with the ARP hub: turning ARP/SEQ on (re)loads the hub-selected preset for
+   that side, so it always plays the slot shown on the hub (fixes the case where live state and the
+   displayed slot had diverged — e.g. right after boot, before touching the encoder). Empty user
+   slots are a no-op inside *_LoadToLive, so the "record/edit then SAVE to an empty slot" workflow
+   still works (park on an empty slot while recording and activation won't clobber the take). */
+static void UI_Arp_LoadSelectedArpPreset(void)
+{
+  ArpPreset_LoadToLive(arp_preset_sel[0]);
+}
+
+static void UI_Arp_LoadSelectedSeqPreset(void)
+{
+  SeqPreset_LoadToLive(arp_preset_sel[1]);
+}
+
+/* Boot: BootRecall loads the last-used ARP/SEQ slots into live state but leaves the hub selection at
+   0/0. Point the hub selection at those same slots so the displayed number matches what is loaded
+   (and what activation will play). */
+void UI_Arp_SyncPresetSelToLastUsed(void)
+{
+  unsigned char arpSlot = ArpSeqPreset_LastArpSlot();
+  unsigned char seqSlot = ArpSeqPreset_LastSeqSlot();
+  arp_preset_sel[0] = (arpSlot < ARP_PRESET_COUNT) ? arpSlot : 0;
+  arp_preset_sel[1] = (seqSlot < SEQ_PRESET_COUNT) ? seqSlot : 0;
 }
 
 /* F1/F2: ACT/PLAY (steady LED). Shift+F1/F2: hold/latch (blink). CC64: same routing as hold/latch
@@ -446,19 +529,107 @@ void UI_Arp_ToggleArpRouting(void)
     UI_Arp_DisarmArpRouting();
   arpRoutingEnabled = !arpRoutingEnabled;
   if (arpRoutingEnabled)
+  {
+    UI_Arp_LoadSelectedArpPreset();  // play the slot shown on the hub
     UI_Arp_OnArpRoutingEnabled(1);
+  }
   ArpParameters[device][16] = arpRoutingEnabled;
   ArpParametersOrig[16] = arpRoutingEnabled;
 }
 
+/* Commit an in-progress recording so playback starts from the finished take. seqLength already
+   tracks the true (grow-only) length; just clamp, store, and leave REC. */
+static void UI_Seq_CommitRecTakeForPlay(void)
+{
+  if (seqLength > 32)
+    seqLength = 32;
+  ArpParameters[device][19] = seqLength;
+  ui_seqRec = false;
+}
+
+/* On REC off: where should playback resume?
+   - Normal (not latched): step 0 — audition the full take from the top (32-step workflow).
+   - Latched (Shift+F2 / CC64): sync play cursor to the record cursor so a self-running loop
+     continues from the edit position, consistent with latch never resetting on key release.
+   Any idle scrubbed play cue (F2 on, no key) is overridden here — REC exit defines the resume point. */
+static void UI_Seq_SetPlayCursorOnRecExit(void)
+{
+  if (SEQ_LatchMechanismActive())
+  {
+    unsigned char span = (seqLength == 0) ? 32 : seqLength;
+    if (span == 0)
+    {
+      seqPlayStep = 0;
+      return;
+    }
+    unsigned char idx = seqRecStep;
+    if (idx >= span)
+      idx = (unsigned char)(span - 1); /* append slot (== length) -> last step in the loop */
+    seqPlayStep = idx;
+  }
+  else
+  {
+    seqPlayStep = 0;
+    seqPingDir = 1;
+  }
+  skipSeqStep = 0;
+}
+
+/* Resize the loop to newLen (0..32) via the LN key. NON-DESTRUCTIVE: only the loop boundary moves —
+   sequence[] is never overwritten — so shortening a pattern to test a section and then enlarging it
+   again restores the original notes exactly. (A freshly recorded take shorter than the buffer still
+   shows the leftover buffer steps past the recording until they are overwritten.)
+   Keeps the live play cursor inside the new span so the step counter/notes stay valid when the loop
+   is shortened during playback (mirrors SeqPlaybackSteps(): length 0 == full 32-step row). */
+static void UI_Seq_SetLength(unsigned char newLen)
+{
+  if (newLen > 32)
+    newLen = 32;
+  seqLength = newLen;
+  ArpParameters[device][19] = seqLength;
+
+  unsigned char span = (newLen == 0) ? 32 : newLen;
+  if (seqPlayStep >= span)
+    seqPlayStep = 0;
+}
+
 void UI_Arp_ToggleSeqPlay(void)
 {
+  /* F2 while recording = one-press REC->PLAY handoff (K3 PLAY was removed): commit the take, leave
+     REC, and make sure SEQ is ENGAGED so it plays on resume. Since REC no longer clears ui_seqPlay,
+     this must not toggle an already-engaged SEQ off — always finish into PLAY. Don't reload the hub
+     slot (would clobber the just-recorded take). */
+  if (ui_seqRec)
+  {
+    UI_Seq_CommitRecTakeForPlay(); // ui_seqRec = false, commit length
+    UI_Seq_SetPlayCursorOnRecExit();
+    seqTick = 0;
+    SEQ_ClearTriggerReleasePending();
+    if (!ui_seqPlay)
+    {
+      ui_seqPlay = true;
+      UI_Arp_OnSeqRoutingEnabled();
+    }
+    ArpParameters[device][17] = ui_seqPlay;
+    ArpParametersOrig[17] = ui_seqPlay;
+    ArpParameters[device][15] = ui_seqLatch;
+    ArpParametersOrig[15] = ui_seqLatch;
+    return;
+  }
+
+  unsigned char turningOn = (unsigned char)!ui_seqPlay;
+
   if (ui_seqPlay)
     UI_Arp_DisarmSeqRouting();
-  ui_seqPlay = !ui_seqPlay;
+
+  ui_seqPlay = turningOn;
   seqTick = 0;
   if (ui_seqPlay)
+  {
+    UI_Arp_LoadSelectedSeqPreset(); // WYSIWYG: play the hub-selected slot
     UI_Arp_OnSeqRoutingEnabled();
+    SEQ_ClearTriggerReleasePending();
+  }
   ArpParameters[device][17] = ui_seqPlay;
   ArpParametersOrig[17] = ui_seqPlay;
   ArpParameters[device][15] = ui_seqLatch;
@@ -470,6 +641,7 @@ void UI_Arp_ShiftF1Hold(void)
   if (!arpRoutingEnabled)
   {
     arpRoutingEnabled = true;
+    UI_Arp_LoadSelectedArpPreset();  // enabling ARP here plays the hub-selected slot too
     UI_Arp_OnArpRoutingEnabled(1);
     ArpParameters[device][16] = arpRoutingEnabled;
     ArpParametersOrig[16] = arpRoutingEnabled;
@@ -479,10 +651,28 @@ void UI_Arp_ShiftF1Hold(void)
 
 void UI_Arp_ShiftF2Latch(void)
 {
-  if (!ui_seqPlay)
+  if (ui_seqRec)
+  {
+    /* Finish the take into PLAY (same handoff as F2) before toggling latch; don't reload the slot. */
+    UI_Seq_CommitRecTakeForPlay();
+    seqTick = 0;
+    if (!ui_seqPlay)
+    {
+      ui_seqPlay = true;
+      UI_Arp_OnSeqRoutingEnabled();
+      ArpParameters[device][17] = ui_seqPlay;
+      ArpParametersOrig[17] = ui_seqPlay;
+    }
+    UI_Arp_ToggleSeqLatch();
+    UI_Seq_SetPlayCursorOnRecExit(); /* after latch toggle — latched exit syncs to record cursor */
+    SEQ_ClearTriggerReleasePending();
+    return;
+  }
+  else if (!ui_seqPlay)
   {
     ui_seqPlay = true;
     seqTick = 0;
+    UI_Arp_LoadSelectedSeqPreset();  // enabling SEQ here plays the hub-selected slot too
     UI_Arp_OnSeqRoutingEnabled();
     ArpParameters[device][17] = ui_seqPlay;
     ArpParametersOrig[17] = ui_seqPlay;
@@ -571,11 +761,13 @@ static void UI_Arp_UpdateEncoderFocusFromSelection(void)
         arp_encoder_focus = Edit5;
       break;
     case SOFT_PAGE3:
-      if (SoftPanel.EditButton == Edit1 || SoftPanel.EditButton == Edit4)
+      // Shared Setup: K2 SPL, K3 BPM, K4 TrA, K5 TrS are encoder-armed (K1 MOD is a toggle).
+      if (SoftPanel.EditButton >= Edit2 && SoftPanel.EditButton <= Edit5)
         arp_encoder_focus = SoftPanel.EditButton;
       break;
-    case SOFT_PAGE4:
-      if (SoftPanel.EditButton >= Edit2 && SoftPanel.EditButton <= Edit5)
+    case SOFT_PAGE6:
+      // K2 arms ARP slot, K4 arms SEQ slot (both drive the slot-select encoder).
+      if (SoftPanel.EditButton == Edit2 || SoftPanel.EditButton == Edit4)
         arp_encoder_focus = SoftPanel.EditButton;
       break;
     default:
@@ -597,6 +789,27 @@ static void UI_Arp_ApplyEncoderFocusLeds(void)
   }
   LED_SetWriteLayer(LED_LAYER_SELECTION);
   DOUT_PinSet_Keypanel(k1, k2, k3, k4, k5, 0);
+}
+
+// SOFT_PAGE6 slot field: 3 chars "NN?" where ? is '*' for an empty user slot, else ' '.
+// side 0 = ARP, side 1 = SEQ; slots are shown 1-based (1..16).
+static void UI_Arp_PrintPresetSlot(unsigned char side)
+{
+  unsigned char sel    = arp_preset_sel[side ? 1 : 0];
+  unsigned char number = sel + 1;
+  unsigned char empty  = side ? SeqPreset_IsEmpty(sel) : ArpPreset_IsEmpty(sel);
+
+  if (number < 10)
+  {
+    lcd.print(' ');
+    lcd.print((char)('0' + number));
+  }
+  else
+  {
+    lcd.print((char)('0' + number / 10));
+    lcd.print((char)('0' + number % 10));
+  }
+  lcd.print(empty ? '*' : ' ');
 }
 
 /////////////////////////////////////////////////////////////////////////////
@@ -667,7 +880,7 @@ void UI_Display_Arp()
           break;
 
         case 6:
-          lcd.print(F("1>>3"));
+          lcd.print(F("Conv"));
           break;
 
         case 7:
@@ -679,7 +892,7 @@ void UI_Display_Arp()
           break;
 
         case 9:
-          lcd.print(F("1<<3"));
+          lcd.print(F("Divg"));
           break;
 
         default:
@@ -687,67 +900,28 @@ void UI_Display_Arp()
           break;
       }
 
-      // ui_aSpeed :
+      /* DIV label per arp_div_index (0..13). Must key on the INDEX, not the tick count: aDiv now =
+         arp_div[index] ticks {0,2,3,4,6,8,12,16,24,36,48,72,96,144} @ 24 PPQN. "T" = triplet,
+         "." = dotted. The old switch keyed on tick-1 values, so most indices fell through to a raw
+         number and the fractions sat on the wrong steps. */
       lcd.setCursor(4, 1);
-      switch (arp_div_index) // 24PPQN (24 pulses per quarter note)
+      switch (arp_div_index)
       {
-        // case a : lcd.print("b/c") // (a+1) x c = 24*b
-        case 0:
-          //lcd.print(F("1/24")); // 0+1 x24 = 24*1
-          lcd.print(F("trg "));
-          break;
-
-        case 1:
-          lcd.print(F("1/12")); // (1+1) x12 = 24*1
-          break;
-
-        case 2:
-          lcd.print(F("1/8 ")); // (2+1) x8 = 24*1
-          break;
-
-        case 3:
-          lcd.print(F("1/6 ")); // (3+1) x6 = 24*1
-          break;
-
-        case 5:
-          lcd.print(F("1/4 ")); // (5+1) x4 = 24*1
-          break;
-
-        case 7:
-          lcd.print(F("1/3 ")); // (7+1) x3 = 24*1
-          break;
-
-        case 11:
-          lcd.print(F("1/2 ")); // 11+1 x2 = 24*1
-          break;
-
-        case 23:
-          lcd.print(F("1/1 ")); // 23+1 x1 = 24*1 // quarter note
-          break;
-
-        case 35:
-          lcd.print(F("3/2 ")); // 35+1 dotted quarter note
-          break;
-
-        case 47:
-          lcd.print(F("2/1 ")); // 47+1 = 24*2
-          break;
-
-        case 71:
-          lcd.print(F("3/1 ")); // 71+1 = 24*3
-          break;
-
-        case 95:
-          lcd.print(F("1Mes")); // 95 + 1 = 24*4
-          break;
-
-        case 191:
-          lcd.print(F("2Mes")); // 191+1 = 24*8
-          break;
-
-        default:
-          LCD_PrintBCD3(arp_div_index);
-          break;
+        case 0:  lcd.print(F("trg ")); break; // free/fastest
+        case 1:  lcd.print(F("32T ")); break; // 2t  32nd triplet
+        case 2:  lcd.print(F("1/32")); break; // 3t
+        case 3:  lcd.print(F("16T ")); break; // 4t  16th triplet
+        case 4:  lcd.print(F("1/16")); break; // 6t
+        case 5:  lcd.print(F("1/8T")); break; // 8t  eighth triplet
+        case 6:  lcd.print(F("1/8 ")); break; // 12t
+        case 7:  lcd.print(F("1/4T")); break; // 16t quarter triplet
+        case 8:  lcd.print(F("1/4 ")); break; // 24t
+        case 9:  lcd.print(F("1/4.")); break; // 36t dotted quarter
+        case 10: lcd.print(F("1/2 ")); break; // 48t
+        case 11: lcd.print(F("1/2.")); break; // 72t dotted half
+        case 12: lcd.print(F("1/1 ")); break; // 96t whole
+        case 13: lcd.print(F("1/1.")); break; // 144t dotted whole
+        default: LCD_PrintBCD3(arp_div_index); break;
       }
 
       // multiplicate
@@ -766,11 +940,20 @@ void UI_Display_Arp()
 
     case SOFT_PAGE2:
       /*
-        ARP sequencer page (SOFT_PAGE2).
-        SPD = clock div (KEY1 + encoder). REC / PLAY = record & play (KEY2/3).
-        PLAY column: play glyphs when armed; latch = F2 LED blink only (no LCD tag).
-        NOTE = Rest / Tie / pitch (4 chars, cols 13–16) while rec/play; idle blanks.
-        Len: idle=Arp[19] (0 empty); REC=seqRecStep; PLAY= cur/total e.g. 4/32 (cols 15–19); R/T 3ch during play.
+        ARP sequencer page (SOFT_PAGE2):  SPD  REC  NOTE  R/T  LN
+        K1 SPD  clock div (encoder).
+        K2 REC  record toggle. Plain = arm to overdub/replace from the cursor (pattern kept);
+                Shift+REC = start a fresh pattern (Init). REC off commits the take length. REC does
+                NOT disengage SEQ (F2 stays on): it only suspends playback (notes released), which
+                resumes on REC off if the SEQ is engaged + triggered/latched.
+        K3 NOTE step readout only (cols 8–11) — PLAY moved to F2 (as ARP ON/OFF moved to F1).
+                REC shows the step at the cursor; PLAY shows the sounding/stored step.
+        K4      REC: R/T — insert Rest ([R]) / Tie ([T], Shift) at the cursor. Not REC (idle/play):
+                DIR — cycles play direction Fwd→Rev→PnP→Rnd (forward-only, like MOD); stored per preset.
+        K5 LN   loop length. LN armed (idle OR play): encoder or -/+ resize the loop non-destructively
+                (only the boundary moves; re-enlarge restores notes); REC: shows the TOTAL length.
+        Data keys -/+ while REC move the cursor through steps to review/replace; they do NOT change LN.
+        PLAY with LN NOT armed: encoder or -/+ nudge the running play position one step (LN armed wins).
       */
 
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
@@ -782,61 +965,30 @@ void UI_Display_Arp()
       {
         LCD_Clear(); //
         lcd.setCursor(0, 0);
-        lcd.print(F("SPD REC PLAY NOTE LN"));
+        lcd.print(F("SPD REC NOTE R/T  LN"));
       }
 
-      // 2nd line
+      /* SPD label by seqSpeed (raw half-step tick count; step = 2*seqSpeed ticks @ 24 PPQN). The
+         encoder snaps to seq_speed_div[] so only these musical values occur; a stray legacy value
+         falls through to a raw number. "T" = triplet, "." = dotted. */
       lcd.setCursor(0, 1);
       switch (seqSpeed)
       {
-        case 0:
-          lcd.print(F("trg "));
-          break;
-
-        case 1:
-          lcd.print(F("1/6 "));
-          break;
-
-        case 3:
-          lcd.print(F("1/4 "));
-          break;
-
-        case 4:
-          lcd.print(F("1/3 "));
-          break;
-
-        case 6:
-          lcd.print(F("1/2 "));
-          break;
-
-        case 8:
-          lcd.print(F("3/2 "));
-          break;
-
-        case 12: // gate+gate = 12+12 = 24 ppqn
-          lcd.print(F("1/1 "));
-          break;
-
-        case 24:
-          lcd.print(F("2/1 "));
-          break;
-
-        case 48:
-          lcd.print(F("4/1 "));
-          break;
-
-        case 96:
-          lcd.print(F("8/1 "));
-          break;
-
-        case 192:
-          lcd.print(F("16/1"));
-          break;
-
-        default:
-          LCD_PrintBCD3(seqSpeed);
-          lcd.print(F(" "));
-          break;
+        case 1:  lcd.print(F("32T ")); break; // 2t
+        case 2:  lcd.print(F("16T ")); break; // 4t
+        case 3:  lcd.print(F("1/16")); break; // 6t
+        case 4:  lcd.print(F("1/8T")); break; // 8t
+        case 6:  lcd.print(F("1/8 ")); break; // 12t
+        case 8:  lcd.print(F("1/4T")); break; // 16t
+        case 9:  lcd.print(F("1/8.")); break; // 18t
+        case 12: lcd.print(F("1/4 ")); break; // 24t
+        case 18: lcd.print(F("1/4.")); break; // 36t
+        case 24: lcd.print(F("1/2 ")); break; // 48t
+        case 36: lcd.print(F("1/2.")); break; // 72t
+        case 48: lcd.print(F("1/1 ")); break; // 96t whole
+        case 72: lcd.print(F("1/1.")); break; // 144t dotted whole
+        case 96: lcd.print(F("2/1 ")); break; // 192t two bars
+        default: LCD_PrintBCD3(seqSpeed); lcd.print(F(" ")); break;
       }
       /* REC column (4 chars): step while rec/play; "End" when buffer full; idle dots. */
       lcd.setCursor(4, 1);
@@ -857,43 +1009,34 @@ void UI_Display_Arp()
       else
         lcd.print(F(" .  "));
 
+      /* NOTE column (K3, cols 8–11): step readout only — PLAY moved to F2 (like ARP ON/OFF -> F1).
+         REC: the step under the cursor (the one KEY4/keyboard will replace); at the end/empty show
+         "End"/"---". PLAY: the sounding/stored step. */
       lcd.setCursor(8, 1);
-      if (ui_seqPlay)
+      if (ui_seqRec)
       {
-        lcd.write(254);
-        lcd.write((byte)0);
-        lcd.write(254);
-        lcd.write(254);
-      }
-      else
-        lcd.print(F(" .  "));
-
-      /* NOTE column: max 4 chars (13–16) so LN column is never overwritten. */
-      lcd.setCursor(13, 1);
-      if (ui_seqRec && seqRecStep > 31)
-        lcd.print(F("    "));
-      else if (ui_seqRec && seqRecStep >= 1 && seqRecStep <= 31)
-      {
-        unsigned char typ = sequence[seqRecStep - 1][1];
-        if (typ == 0)
-          lcd.print(F("Rst "));
-        else if (typ == 128)
-          lcd.print(F("Tie "));
+        if (seqRecStep >= 32)
+          lcd.print(F("End "));
+        else if (seqLength == 0)
+          lcd.print(F("--- "));
         else
         {
-          const char *s = strcpy_P(bufferProgmem,
-              (PGM_P)pgm_read_word(&(pitchNotation[sequence[seqRecStep - 1][0]])));
-          for (unsigned char i = 0; i < 4 && s[i]; ++i)
-            lcd.print((char)s[i]);
+          unsigned char idx = (seqRecStep < seqLength) ? seqRecStep : (unsigned char)(seqLength - 1);
+          if (idx > 31)
+            idx = 31;
+          unsigned char typ = sequence[idx][1];
+          if (typ == 0)
+            lcd.print(F("Rst "));
+          else if (typ == 128)
+            lcd.print(F("Tie "));
+          else
+            UI_PrintPitchNotationWidth4(sequence[idx][0]);
         }
       }
       else if (ui_seqPlay)
       {
-        /* NOTE during PLAY: output pitch (transpose/trigger) when trigger holds a sounding note; else stored step. */
-        lcd.setCursor(13, 1);
-        lcd.print(F("    "));
-        lcd.setCursor(13, 1);
-        unsigned char typ = sequence[seqPlayStep][1];
+        unsigned char idx = (seqPlayStep > 31) ? 0 : seqPlayStep;
+        unsigned char typ = sequence[idx][1];
         if (typ == 0)
           lcd.print(F("Rst "));
         else if (seqTriggerActive && seqLastSoundingNote != 255)
@@ -901,26 +1044,36 @@ void UI_Display_Arp()
         else if (typ == 128)
           lcd.print(F("Tie "));
         else
-          UI_PrintPitchNotationWidth4(sequence[seqPlayStep][0]);
+          UI_PrintPitchNotationWidth4(sequence[idx][0]);
       }
       else
         lcd.print(F("    "));
 
-      /* Pad NOTE cell to 4 chars when pitch name is shorter than 4 (rec only). */
-      if (ui_seqRec && seqRecStep >= 1 && seqRecStep <= 31
-          && sequence[seqRecStep - 1][1] != 0 && sequence[seqRecStep - 1][1] != 128)
+      /* K4 header + column are mode-dependent (cols 13–15). REC: header "R/T", insert Rest ([R]) /
+         Tie ([T], Shift) at the cursor — [R] flips to [T] while Shift is held (discoverable). Not REC
+         (idle OR play): header "DIR", K4 cycles the play direction (Fwd/Rev/PnP/Rnd) which is stored
+         per SEQ preset — so pressing a note or R/T no longer double-duties here during play. */
+      lcd.setCursor(13, 0);
+      lcd.print(ui_seqRec ? F("R/T") : F("DIR"));
+
+      lcd.setCursor(13, 1);
+      if (ui_seqRec)
+        lcd.print(Shift ? F("[T]") : F("[R]"));
+      else
       {
-        unsigned char slen = 0;
-        while (slen < 16 && bufferProgmem[slen])
-          ++slen;
-        unsigned char pcount = (slen > 4) ? 4 : slen;
-        for (; pcount < 4; ++pcount)
-          lcd.print(' ');
+        switch (seqPlayDir)
+        {
+          case SEQ_DIR_REV:      lcd.print(F("Rev")); break;
+          case SEQ_DIR_PINGPONG: lcd.print(F("PnP")); break;
+          case SEQ_DIR_RANDOM:   lcd.print(F("Rnd")); break;
+          case SEQ_DIR_FWD:
+          default:               lcd.print(F("Fwd")); break;
+        }
       }
 
       if (ui_seqPlay)
       {
-        /* LN during PLAY: show loop length only (cols 18–19), keep NOTE at cols 13–16. */
+        /* LN during PLAY: length at cols 18–19 only; leaves the K4 DIR label (13–15) intact. */
         unsigned char denom = UI_SeqEffectiveLoopLengthForDisplay();
 
         /* Clear cols 17–19, then render PLAY length in cols 18–19. */
@@ -939,7 +1092,8 @@ void UI_Display_Arp()
           unsigned char lenvis;
           if (ui_seqRec)
           {
-            lenvis = seqRecStep;
+            /* Total recorded length, independent of the cursor: -/+ browse steps without changing LN. */
+            lenvis = seqLength;
             if (lenvis > 32)
               lenvis = 32;
           }
@@ -950,31 +1104,50 @@ void UI_Display_Arp()
       }
       break;
 
-    case SOFT_PAGE3:
+    case SOFT_PAGE3: // Shared Setup (ARP+SEQ): split routing, tempo, transpose
       /*
-        ARP PAGE
-        []  []   [ ]  []  []
         01234567890123456789
-        BPM ARP SEND GRV
-        120 On  On   0
-        Hold = Shift+F1 + F1 LED; no HLD column. CC64 sustain = routing only.
+        MOD SPL BPM TrA TrS
+        AxS ---  120   0   0
+        Shared by both modes. K1 MOD cycles AxS/A/S/S/A (AxS = full keybed, ARP xor SEQ);
+        K2 SPL split note (--- in AxS); K3 BPM (clock-mode label under external clock);
+        K4 TrA arp transpose; K5 TrS seq transpose. Transpose is performance-only (not stored
+        in presets); BPM is the global tempo. GRV/SEND moved off here (GRV -> Phase 2 SWG,
+        SEND -> CONFIGURE MISC page).
       */
-
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
       DOUT_PinSet1(DIN_ConfigMap[DIN_ARP].dout_pin);     // ON
+      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
 
       if (SoftPanel.IsNewPage)
       {
-        //1st line
         LCD_Clear();
-        LCD_CursorSet(0 + LCD_Offset);
-        lcd.print(F("BPM ARP SEND GRV    "));
+        lcd.setCursor(0, 0);
+        lcd.print(F("MOD SPL BPM TrA TrS "));
       }
 
-      // BPM column: numeric while encoder is used (short hold), else clock mode for external
-      // clocks (Mid, s24, …). INT = internal clock: no mode label, show BPM when idle.
+      // MOD (K1): split mode
       lcd.setCursor(0, 1);
+      if (ui_SetAB == ROUTER_SPLIT_FULL_KEYBED)
+        lcd.print(F("AxS "));
+      else if (ui_SetAB == ROUTER_SPLIT_ARP_BELOW_SPLIT)
+        lcd.print(F("A/S "));
+      else
+        lcd.print(F("S/A "));
+
+      // SPL (K2): split note (--- when full keybed)
+      lcd.setCursor(4, 1);
+      if (ui_SetAB == ROUTER_SPLIT_FULL_KEYBED)
+        lcd.print(F("--- "));
+      else
+      {
+        lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ui_aSplit]))));
+        lcd.print(F(" "));
+      }
+
+      // BPM (K3): numeric while editing / internal clock, else external clock label
+      lcd.setCursor(8, 1);
       {
         unsigned long now = millis();
         unsigned char show_bpm_numeric =
@@ -988,86 +1161,22 @@ void UI_Display_Arp()
         {
           switch (systmClock)
           {
-            case MIDCLK:
-              lcd.print(F("Mid "));
-              break;
-            case S24CLK:
-              lcd.print(F("s24 "));
-              break;
-            case TRGCLK:
-              lcd.print(F("Trg "));
-              break;
-            case MTRGCLK:
-              lcd.print(F("mTg "));
-              break;
-            default:
-              lcd.print(F("--- "));
-              break;
+            case MIDCLK: lcd.print(F("Mid ")); break;
+            case S24CLK: lcd.print(F("s24 ")); break;
+            case TRGCLK: lcd.print(F("Trg ")); break;
+            case MTRGCLK: lcd.print(F("mTg ")); break;
+            default: lcd.print(F("--- ")); break;
           }
         }
       }
 
-      lcd.setCursor(4, 1);
-      LCD_PrintOnOff(arpRoutingEnabled);
-
-      lcd.setCursor(9, 1);
-      LCD_PrintOnOff(arp_send_notes);
-
-      lcd.setCursor(14, 1); // Groove
-      lcd.print(ui_aGroove, DEC);
-      lcd.print(F(" "));
-
-      break;
-
-    case SOFT_PAGE4: // SAVE and LOAD Arp Pattern + send notes to core out
-      /*
-        ARP PAGE
-        []  []   [ ]  []  []
-        01234567890123456789
-        MOD SPLT TrA TrS SEQ
-        MOD cycles AxS, A/S, S/A (AxS = full keybed, ARP xor SEQ).
-      */
-      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
-      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
-      DOUT_PinSet1(DIN_ConfigMap[DIN_ARP].dout_pin);     // ON
-      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
-      // 1st line
-      if (SoftPanel.IsNewPage)
-      {
-        LCD_Clear();
-        lcd.setCursor(0, 0);
-        lcd.print(F("MOD SPLT TrA TrS SEQ"));
-      }
-      // 2nd line
-      lcd.setCursor(0, 1);
-      if (ui_SetAB == ROUTER_SPLIT_FULL_KEYBED)
-        lcd.print(F("AxS "));
-      else if (ui_SetAB == ROUTER_SPLIT_ARP_BELOW_SPLIT)
-        lcd.print(F("A/S "));
-      else
-        lcd.print(F("S/A "));
-
-      lcd.setCursor(4, 1);
-      if (ui_SetAB == ROUTER_SPLIT_FULL_KEYBED)
-        lcd.print(F("--- "));
-      else
-      {
-        lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ui_aSplit]))));
-        lcd.print(F(" "));
-      }
-
-      lcd.setCursor(9, 1);
+      // TrA (K4) / TrS (K5): performance transpose, center (raw 3) shows "  0"
+      lcd.setCursor(12, 1);
       LCD_Display7BitSigned(ui_TrspA - 3);
       lcd.print(F(" "));
-
-      lcd.setCursor(13, 1);
+      lcd.setCursor(16, 1);
       LCD_Display7BitSigned(ui_TrspB - 3);
       lcd.print(F(" "));
-
-      lcd.setCursor(17, 1);
-      LCD_PrintBCD2(seqNbr);
-      lcd.print(F(" "));
-
       break;
 
     case SOFT_PAGE5: // chord memory
@@ -1135,6 +1244,47 @@ void UI_Display_Arp()
 #endif
       break;
 
+    case SOFT_PAGE6: // ARP/SEQ preset HUB — the ARP landing page (dual column, auto-load on browse)
+      /*
+        01234567890123456789
+        ARP MEM SEQ MEM
+        [v] 14* [v] 10  SAV   (v = DOWN-arrow glyph customChar6)
+        Hub landing when the ARP button is pressed. ARP = K1/K2, SEQ = K3/K4, SAVE = K5.
+        K1 `[down]` jumps to the ARP detail page, K3 `[down]` jumps to the SEQ detail page. The row-0
+        ARP/SEQ header names the target; the bracketed DOWN arrow reads as "press this key to open
+        that page" (bracket = key, matching CHORDS [1][2][3]). Down-arrow (not `>`/play triangle)
+        so it can't be mistaken for activating ARP/SEQ.
+        K2 arms the ARP slot, K4 arms the SEQ slot (LED shows which); turning the encoder browses the
+        armed side and LOADS each slot live (empty user slot = no-op, so live edits survive).
+        K5 SAV writes live state to the armed slot. '*' = empty user slot (slots 9..16).
+      */
+      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);
+      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);
+      DOUT_PinSet1(DIN_ConfigMap[DIN_ARP].dout_pin);
+
+      if (SoftPanel.IsNewPage)
+      {
+        LCD_Clear();
+        lcd.setCursor(0, 0);
+        lcd.print(F("ARP MEM SEQ MEM"));
+        lcd.setCursor(0, 1);          // K1: open ARP detail -> [down]
+        lcd.print('[');
+        lcd.write((byte)6);           // customChar6 = DOWN arrow ("press to open")
+        lcd.print(']');
+        lcd.setCursor(8, 1);          // K3: open SEQ detail -> [down]
+        lcd.print('[');
+        lcd.write((byte)6);
+        lcd.print(']');
+        lcd.setCursor(16, 1);
+        lcd.print(F("SAV"));          // K5: save armed slot
+      }
+
+      lcd.setCursor(4, 1);
+      UI_Arp_PrintPresetSlot(0);      // K2: ARP slot (cols 4-6)
+      lcd.setCursor(12, 1);
+      UI_Arp_PrintPresetSlot(1);      // K4: SEQ slot (cols 12-14)
+      break;
+
     default: break;
   }
 
@@ -1188,30 +1338,20 @@ void UI_Handle_Arp()
       break;
   }
 
-  if (SoftPanel.Page == SOFT_PAGE3) ////////////////// arp page 3 : arp setup //////////////
+  if (SoftPanel.Page == SOFT_PAGE3) ///////// Shared Setup: MOD SPL BPM TrA TrS (both modes) /////////
   {
     switch (SoftPanel.Button)
     {
-      case DIN_PAGE: // next page
-        SoftPanel.Page = SOFT_PAGE4;
+      case DIN_PAGE: // nav: Perform -> Shared Setup -> SEQ
+        SoftPanel.Page = SOFT_PAGE2;
         break;
 
-      case SOFT_EDIT_2: // AB cfg
-        if (arpRoutingEnabled)
-          UI_Arp_DisarmArpRouting();
-        arpRoutingEnabled = !arpRoutingEnabled;
-        if (arpRoutingEnabled)
-          UI_Arp_OnArpRoutingEnabled(1);
+      case SOFT_EDIT_1: // MOD: cycle split mode AxS / A/S / S/A (shared ARP+SEQ routing)
+        ui_SetAB = (unsigned char)((ui_SetAB + 1u) % 3u);
+        ArpParameters[device][5] = ui_SetAB;
+        if (UI_Arp_SplitModeIsFullKeybed())
+          UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed();
         SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_3:  // SEND: toggle arp_send_notes
-        arp_send_notes = !arp_send_notes;
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_4: // swing time
-        // SEE BELOW
         break;
 
       default:
@@ -1220,21 +1360,13 @@ void UI_Handle_Arp()
 
     switch (SoftPanel.EditButton)
     {
-      case Edit4:
-        SetEncoderValueARP(&ui_aGroove, 127);
-        // rules:
-        if (ui_aGate > 0 && ui_aGroove > (ui_aGate - 1))
-          ui_aGroove = ui_aGate - 1;
-        if (ui_aGroove == 255)
-        {
-          ui_aGroove = 0;
-          ui_aGate = 1;
-        }
+      case Edit2: // SPL: split note (+ pitch learn via NoteOn)
+        SetEncoderValueARP(&ui_aSplit, 127);
+        ui_aSplitLearning = true;
         break;
 
-      case Edit1:
-        // Saturating BPM: SetEncoderValueARP only moves when 0 < bpm < BPM_Max, so out-of-range
-        // values (e.g. 0 or 255 from storage) would ignore the encoder entirely.
+      case Edit3: // BPM: global tempo. Saturating: out-of-range stored values (0/255) would
+                  // otherwise ignore the encoder; clamp first, then apply the delta.
         if (bpm < BPM_min)
           bpm = BPM_min;
         else if (bpm > BPM_Max)
@@ -1256,16 +1388,24 @@ void UI_Handle_Arp()
         }
         break;
 
+      case Edit4: // TrA: arp transpose (performance-only, not stored in presets)
+        SetEncoderValueARP(&ui_TrspA, 6);
+        break;
+
+      case Edit5: // TrS: seq transpose (performance-only, not stored in presets)
+        SetEncoderValueARP(&ui_TrspB, 6);
+        break;
+
       default:
         break;
     }
   }
-  else if (SoftPanel.Page == SOFT_PAGE1) /////////////// arp page1 : ARP ///////////////////
+  else if (SoftPanel.Page == SOFT_PAGE1) /////////////// arp page1 : ARP Perform ///////////////////
   {
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE2; // go to seq page2
+        SoftPanel.Page = SOFT_PAGE3; // Perform -> Shared Setup
         break;
 
       default:
@@ -1275,7 +1415,7 @@ void UI_Handle_Arp()
     switch (SoftPanel.EditButton)
     {
       case Edit1:
-        SetEncoderValueARP(&ui_aMotif, 5);
+        SetEncoderValueARP(&ui_aMotif, 9); // 0..9: Ordr Up Down Bnce UpDn Rand Conv BncD DnUp Divg
         break;
 
       case Edit2:
@@ -1306,102 +1446,90 @@ void UI_Handle_Arp()
     // rules :
     if (arp_div_index == 255) arp_div_index = 0;
     if (ui_aGate < 0) ui_aGate = 0;
-    if (ui_aGate > arp_div_index) ui_aGate = arp_div_index;
+    /* Gate is a tick count within the step; clamp to the step period (arp_div[] ticks), not the raw
+       index (aDiv now = arp_div[index], so the old index clamp capped gate at ~13 and forced legato). */
+    {
+      unsigned int stepTicks = arp_div[(arp_div_index <= 13) ? arp_div_index : 0];
+      if ((unsigned int)ui_aGate > stepTicks) ui_aGate = (unsigned char)stepTicks;
+    }
     if (ui_aGroove < 0)
       ui_aGroove = 0;
     if (ui_aGate > 0 && ui_aGroove > (ui_aGate - 1))
       ui_aGroove = ui_aGate - 1;
 
   }
-  else if (SoftPanel.Page == SOFT_PAGE4) ////////////////////// arp page4 : transpose, load ////////////////////
-  { // pattern saved in ext eeprom
-
-    switch (SoftPanel.Button)
-    {
-      case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE5; // go to chord page
-        break;
-
-      case SOFT_EDIT_INC: //
-        break;
-
-      case SOFT_EDIT_DEC: //
-        break;
-
-      case SOFT_EDIT_1:
-        ui_SetAB = (unsigned char)((ui_SetAB + 1u) % 3u);
-        ArpParameters[device][5] = ui_SetAB;
-        if (UI_Arp_SplitModeIsFullKeybed())
-          UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed();
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      default:
-        break;
-    }
-
-    switch (SoftPanel.EditButton)
-    {
-
-      case Edit2:
-        SetEncoderValueARP(&ui_aSplit, 127);
-
-        // here we could implement a midi learn of the pitch for split (only by NoteOn msg)
-        ui_aSplitLearning = true;
-        break;
-
-      case Edit3:
-        SetEncoderValueARP(&ui_TrspA, 6);
-        break;
-
-      case Edit4:
-        SetEncoderValueARP(&ui_TrspB, 6);
-        break;
-
-      case Edit5:
-        SetEncoderValueARP(&seqNbr, SEQ_PRESET_ENCODER_MAX);
-        if (seqNbr > SEQ_PRESET_ENCODER_MAX)
-          seqNbr = SEQ_PRESET_ENCODER_MAX;
-        DefaultSeq_Load(seqNbr);
-        ArpParameters[device][9]  = seqNbr;
-        ArpParameters[device][19] = seqLength;
-        UI_Display_Arp();
-        break;
-
-      default:
-        break;
-    }
-  }
   else if (SoftPanel.Page == SOFT_PAGE2) //////////////////////////////////// arp page : SEQ ////////////////////////
   {
     switch (SoftPanel.EditButton)
     {
       case Edit1:
-        SetEncoderValueARP(&seqSpeed, 96);
-        if (seqSpeed == 0)
-          seqSpeed = 1;
-        UI_Display_Arp();
+        /* SPD snaps through the musical grid (seq_speed_div[]) instead of sweeping every integer. */
+        if (SoftPanel.EncoderValue != 0)
+        {
+          UI_Seq_StepSpeedGrid(SoftPanel.EncoderValue > 0 ? (signed char)1 : (signed char)-1);
+          UI_Display_Arp();
+        }
         break;
 
       case Edit5:
-        if (!ui_seqRec && !ui_seqPlay)
+        /* LN: encoder resizes the loop whenever LN is armed (idle OR play). Non-destructive — only
+           the loop boundary moves, so shorten-to-test then re-enlarge restores the notes. During
+           PLAY the loop span changes live; UI_Seq_SetLength re-clamps the play cursor into the new
+           span so the counter stays valid. Not while REC (length is grow-only there and -/+ browse
+           the record cursor). */
+        if (!ui_seqRec && SoftPanel.EncoderValue != 0)
         {
-          SetEncoderValue(&seqLength, 32);
-          if (seqLength > 32)
-            seqLength = 32;
-          ArpParameters[device][19] = seqLength;
+          /* seqLength 0 is the "unset -> full 32" sentinel; edit from the displayed 32 and never
+             store 0 (min 1) so shrinking can't wrap back to a full-length loop. */
+          int base = (seqLength == 0) ? 32 : (int)seqLength;
+          int v = base + (int)SoftPanel.EncoderValue;
+          if (v < 1)
+            v = 1;
+          if (v > 32)
+            v = 32;
+          UI_Seq_SetLength((unsigned char)v);
           UI_Display_Arp();
         }
         break;
 
       default:
+        if (ui_seqRec)
+        {
+          /* REC, nothing armed: encoder browses the record cursor through existing steps (mirrors -/+).
+             Forward stops at the append slot (== seqLength, capped 32); back clamps at 0. Length stays
+             grow-only in REC, so this only moves the cursor, never the loop boundary. */
+          if (SoftPanel.EncoderValue != 0)
+          {
+            int maxCur = (seqLength < 32) ? (int)seqLength : 32;
+            int cur = (int)seqRecStep + (int)SoftPanel.EncoderValue;
+            if (cur < 0)
+              cur = 0;
+            if (cur > maxCur)
+              cur = maxCur;
+            seqRecStep = (unsigned char)cur;
+            UI_Display_Arp();
+          }
+        }
+        else if (ui_seqPlay && SoftPanel.EncoderValue != 0)
+        {
+          /* PLAY, nothing armed: encoder scrubs the play position one step (mirrors -/+). Actively
+             triggered -> defer to the tick boundary (skipSeqStep, relative to current, avoids stuck
+             notes). Engaged but idle (no key held) -> move the cue immediately so the readout tracks
+             and the idle reset can't snap it to 0. */
+          signed char d = (SoftPanel.EncoderValue > 0) ? (signed char)1 : (signed char)-1;
+          if (seqTriggerActive)
+            skipSeqStep = d;
+          else
+            SEQ_ScrubCue(d);
+          UI_Display_Arp();
+        }
         break;
     }
 
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE3;
+        SoftPanel.Page = SOFT_PAGE5; // SEQ -> CHORD (Shared Setup precedes SEQ)
         break;
 
       case SOFT_EDIT_1: //
@@ -1417,51 +1545,35 @@ void UI_Handle_Arp()
         }
         break;
 
-      case SOFT_EDIT_2: //
-        /* REC off: commit length from take (same as KEY3 stop path). REC on: Init only then. */
+      case SOFT_EDIT_2: // REC toggle
         if (ui_seqRec)
         {
-          if (seqRecStep > 0)
-            seqLength = seqRecStep;
-          else
-            seqLength = 0;
+          /* REC off: commit the take. seqLength already tracks the true (grow-only) length, so just
+             clamp and store — do NOT derive it from the cursor (would truncate after -/+ review).
+             ui_seqPlay (F2 engaged) is left untouched; seqTick realign lets playback resume if the
+             SEQ is engaged + triggered/latched. */
           if (seqLength > 32)
             seqLength = 32;
           ArpParameters[device][19] = seqLength;
+          ui_seqRec = false;
+          seqTick = 0;
+          UI_Seq_SetPlayCursorOnRecExit();
+          SEQ_ClearTriggerReleasePending();
         }
         else
-          Init_Seq();
-        ui_seqRec = !ui_seqRec;
-        if (ui_seqRec)
-          UI_Arp_OnSeqRoutingEnabled();
-
-#if DEBUG_SEQ
-        Serial.print(F("systmClock = ")); Serial.println(systmClock, DEC);
-        Serial.print(F("ui_seqRec = ")); Serial.println(ui_seqRec, DEC);
-        Serial.print(F("ui_seqPlay = ")); Serial.println(ui_seqPlay, DEC);
-#endif
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_3: // stop record sequence & play/stop sequence
         {
-          const unsigned char was_rec = ui_seqRec;
-          if (was_rec)
-          {
-            if (seqRecStep > 0)
-              seqLength = seqRecStep;
-            else
-              seqLength = 0;
-            if (seqLength > 32)
-              seqLength = 32;
-            ArpParameters[device][19] = seqLength;
-          }
-        }
-        ui_seqRec = false;
-        ui_seqPlay = !ui_seqPlay;
-        seqTick = 0;
-        if (ui_seqPlay)
+          /* Plain REC = arm to overdub/replace from step 0, keeping the current pattern + length.
+             Shift+REC = start a fresh pattern (wipe to default, length 0). Entering REC does NOT
+             disengage SEQ (F2 stays on): it only suspends live playback (releasing any sounding note)
+             so recording is silent and playback resumes on REC off. */
+          if (Shift)
+            Init_Seq();
+          else
+            seqRecStep = 0;
+          ui_seqRec = true;
+          SEQ_SuspendPlaybackForRecord();
           UI_Arp_OnSeqRoutingEnabled();
+        }
 
 #if DEBUG_SEQ
         Serial.print(F("systmClock = ")); Serial.println(systmClock, DEC);
@@ -1470,35 +1582,69 @@ void UI_Handle_Arp()
 #endif
         SoftPanel_AckSoftKeyActivity();
         break;
+
+      /* K3 PLAY removed: playback is F2 (mirrors ARP ON/OFF moving to F1). K3 is now the NOTE
+         readout column only; pressing it does nothing. The REC->PLAY commit moved into
+         UI_Arp_ToggleSeqPlay (F2), guarded so a fresh take is not overwritten. */
 
       case SOFT_EDIT_4:
-        // silence if shift = 0 , Tie if Shift = 128 (only while recording)
-        Insert_SeqRest(Shift << 7);
         if (ui_seqRec)
+        {
+          /* REC: KEY4 = Rest (velocity 0); Shift+KEY4 = Tie (velocity 128 -> playback extends the
+             previous note). Row-1 [R]/[T] shows the pending step live. Explicit 0/128 avoids relying
+             on SHIFT_VALUE (9) truncating through (9<<7)&0xFF == 128. */
+          Insert_SeqRest(Shift ? 128 : 0);
           SoftPanel_AckSoftKeyActivity();
+        }
+        else
+        {
+          /* Not REC (idle/play): cycle play direction forward-only, matching the MOD split-mode key
+             (K1) convention — Shift is not a reverse-cycle anywhere in the UI. Only 4 directions, so
+             any is ≤3 presses away. Ping-pong travel self-corrects in SEQ_AdvancePlayStep. Stored with
+             the preset on SAVE. */
+          seqPlayDir = (unsigned char)((seqPlayDir + 1u) % SEQ_DIR_COUNT);
+          UI_Display_Arp();
+        }
         break;
 
       case SOFT_EDIT_5:
-        DefaultSeq_Load(seqNbr);
-        ArpParameters[device][9]  = seqNbr;
-        ArpParameters[device][19] = seqLength;
-        /* No Ack: keep Edit5 armed for encoder length edit when idle. */
+        /* Idle: K5 arms the LN (length) encoder. No Ack keeps Edit5 armed. Legacy DefaultSeq_Load
+           reload removed: SEQ presets now load only from the global preset hub (SOFT_PAGE6). */
         break;
 
       case SOFT_EDIT_INC: // increment
         if (ui_seqRec)
         {
-          ++seqRecStep;
-          if (seqRecStep > 32)
-            seqRecStep = 0;
-          seqLength = seqRecStep;
+          /* Move the record cursor forward through existing steps (review/replace). Stop at the end
+             (== seqLength, the append slot). LN is NOT touched — length only grows on record. */
+          if (seqRecStep < seqLength && seqRecStep < 32)
+            ++seqRecStep;
           UI_Display_Arp();
         }
-        if (ui_seqPlay)
+        else if (SoftPanel.EditButton == Edit1)
         {
-          skipSeqStep = +1;
-          if (seqLength > 0 && seqPlayStep > seqLength)
-            seqPlayStep = 0;
+          /* SPD armed: -/+ step the musical grid, mirroring the encoder. */
+          UI_Seq_StepSpeedGrid((signed char)1);
+          UI_Display_Arp();
+        }
+        else if (SoftPanel.EditButton == Edit5)
+        {
+          /* LN armed (idle OR play): enlarge the loop by one step (non-destructive). Takes priority
+             over the play-step nudge so -/+ resize the loop instead of scrubbing the counter. From
+             the 0="unset->32" sentinel, edit relative to the displayed 32. */
+          unsigned char base = (seqLength == 0) ? 32 : seqLength;
+          if (base < 32)
+            UI_Seq_SetLength((unsigned char)(base + 1));
+          UI_Display_Arp();
+        }
+        else if (ui_seqPlay)
+        {
+          /* No LN arm: scrub the play position one step forward. Triggered -> defer to the next step
+             boundary (relative to current). Idle (engaged, no key) -> move the cue now. */
+          if (seqTriggerActive)
+            skipSeqStep = +1;
+          else
+            SEQ_ScrubCue(+1);
           UI_Display_Arp();
         }
         break;
@@ -1506,17 +1652,35 @@ void UI_Handle_Arp()
       case SOFT_EDIT_DEC: // decrement
         if (ui_seqRec)
         {
-          --seqRecStep;
-          if (seqRecStep == 255)
-            seqRecStep = 0;
-          seqLength = seqRecStep;
+          /* Move the record cursor back through existing steps; clamp at 0. LN unchanged. */
+          if (seqRecStep > 0)
+            --seqRecStep;
           UI_Display_Arp();
         }
-        if (ui_seqPlay)
+        else if (SoftPanel.EditButton == Edit1)
         {
-          skipSeqStep = -1;
-          if (seqPlayStep == 255)
-            seqPlayStep = (seqLength > 0) ? (unsigned char)(seqLength - 1) : 0;
+          /* SPD armed: -/+ step the musical grid, mirroring the encoder. */
+          UI_Seq_StepSpeedGrid((signed char)-1);
+          UI_Display_Arp();
+        }
+        else if (SoftPanel.EditButton == Edit5)
+        {
+          /* LN armed (idle OR play): shorten the loop by one step (non-destructive; tail kept in the
+             buffer for re-enlarge). Priority over the play-step nudge (see INC). Never below 1 (0 is
+             the "unset->32" sentinel); from 0 edit relative to the displayed 32. */
+          unsigned char base = (seqLength == 0) ? 32 : seqLength;
+          if (base > 1)
+            UI_Seq_SetLength((unsigned char)(base - 1));
+          UI_Display_Arp();
+        }
+        else if (ui_seqPlay)
+        {
+          /* No LN arm: scrub the play position one step back. Triggered -> defer to the next step
+             boundary (relative to current). Idle (engaged, no key) -> move the cue now. */
+          if (seqTriggerActive)
+            skipSeqStep = -1;
+          else
+            SEQ_ScrubCue(-1);
           UI_Display_Arp();
         }
         break;
@@ -1556,10 +1720,75 @@ void UI_Handle_Arp()
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case DIN_PAGE:
+      case DIN_PAGE: // CHORDS is the last detail page (terminal, no wrap; ARP button returns to hub)
         break;
 
       default: break;
+    }
+  }
+  else if (SoftPanel.Page == SOFT_PAGE6) //////////////////// page6 : ARP/SEQ PRESET HUB (landing) ////////////////////
+  {
+    switch (SoftPanel.Button)
+    {
+      case DIN_PAGE: // hub -> Perform (PAGE walks 1 -> 3 Shared Setup -> 2 SEQ -> 5 CHORD, no wrap)
+        SoftPanel.Page = SOFT_PAGE1;
+        break;
+
+      case SOFT_EDIT_1: // K1: jump straight to the ARP detail page
+        SoftPanel.Page = SOFT_PAGE1;
+        SoftPanel.EditButton = Edit0;
+        break;
+
+      case SOFT_EDIT_3: // K3: jump straight to the SEQ detail page
+        SoftPanel.Page = SOFT_PAGE2;
+        SoftPanel.EditButton = Edit0;
+        break;
+
+      case SOFT_EDIT_2: // K2: arm ARP side (selects the side; does NOT load, to preserve live edits)
+        // No Ack here: acking a soft-key row press outside Cfg makes SoftPanel_Handler clear
+        // EditButton, cancelling the arm. Let the post-handler ack path keep Edit2 armed.
+        arp_preset_active_side = 0;
+        break;
+
+      case SOFT_EDIT_4: // K4: arm SEQ side (selects the side; does NOT load; see SOFT_EDIT_2)
+        arp_preset_active_side = 1;
+        break;
+
+      case SOFT_EDIT_5: // K5: SAVE live state into armed side's slot (immediate, overwrites)
+        if (arp_preset_active_side)
+          SeqPreset_SaveFromLive(arp_preset_sel[1]);
+        else
+          ArpPreset_SaveFromLive(arp_preset_sel[0]);
+        // Re-arm active side so the encoder keeps browsing it after SAVE. No Ack: acking would
+        // let SoftPanel_Handler clear EditButton back to Edit0 (see SOFT_EDIT_2).
+        SoftPanel.EditButton = arp_preset_active_side ? Edit4 : Edit2;
+        UI_Display_Arp();
+        break;
+
+      default:
+        break;
+    }
+
+    // Encoder browses the armed side (K2=ARP / K4=SEQ) and auto-loads on change.
+    // Loading an empty user slot is a no-op, so parking on one preserves live edits for SAVE.
+    if (SoftPanel.EditButton == Edit2 || SoftPanel.EditButton == Edit4)
+    {
+      unsigned char side    = (SoftPanel.EditButton == Edit4) ? 1 : 0;
+      unsigned char maxSlot = (unsigned char)((side ? SEQ_PRESET_COUNT : ARP_PRESET_COUNT) - 1);
+      unsigned char before  = arp_preset_sel[side];
+      SetEncoderValue(&arp_preset_sel[side], maxSlot);
+      if (arp_preset_sel[side] > maxSlot)
+        arp_preset_sel[side] = maxSlot;
+      arp_preset_active_side = side;
+
+      if (arp_preset_sel[side] != before)
+      {
+        if (side)
+          SeqPreset_LoadToLive(arp_preset_sel[1]);
+        else
+          ArpPreset_LoadToLive(arp_preset_sel[0]);
+      }
+      UI_Display_Arp();
     }
   }
   else

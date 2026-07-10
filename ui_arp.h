@@ -17,6 +17,7 @@ void UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed(void);
 void UI_Arp_OnArpRoutingEnabled(unsigned char enabled);
 void UI_Arp_OnSeqRoutingEnabled(void);
 void UI_Arp_ResetRuntime(void);
+void UI_Arp_SyncPresetSelToLastUsed(void); /* boot: point hub selection at recalled ARP/SEQ slots */
 void Reset_UI_ARP(void);
 /* Persisted UI flags (bankstick); LED feedback in LivePanel_BlinkLEDs. */
 void UI_Arp_SetSeqLatch(bool latchOn);

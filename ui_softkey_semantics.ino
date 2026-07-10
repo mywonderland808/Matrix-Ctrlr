@@ -79,26 +79,29 @@ unsigned char SoftPanel_EncoderArmPinAllowed(unsigned char din_pin)
 
     case Arp:
       if (SoftPanel.Page == SOFT_PAGE1)
-        return 1;
+        return 1; // Perform: TYP DIV MLT GAT OCT all encoder-armed
       if (SoftPanel.Page == SOFT_PAGE2)
         return (unsigned char)(din_pin == DIN_OSCILLATORS || din_pin == DIN_MATRIX);
       if (SoftPanel.Page == SOFT_PAGE3)
-        return (unsigned char)(din_pin == DIN_OSCILLATORS || din_pin == DIN_KEYBOARD);
-      if (SoftPanel.Page == SOFT_PAGE4)
+        // Shared Setup: K2 SPL, K3 BPM, K4 TrA, K5 TrS armed; K1 MOD is a toggle (not armed).
         return (unsigned char)(din_pin == DIN_FILTER || din_pin == DIN_ENVELOPES || din_pin == DIN_KEYBOARD || din_pin == DIN_MATRIX);
+      if (SoftPanel.Page == SOFT_PAGE6)
+        return (unsigned char)(din_pin == DIN_FILTER || din_pin == DIN_KEYBOARD); // K2 arms ARP slot, K4 arms SEQ slot (K1/K3 = page jumps, K5 = SAVE)
       return 0;
 
     case Cfg:
       if (SoftPanel.Page == SOFT_PAGE3)
-        return (unsigned char)(din_pin == DIN_OSCILLATORS);
+        return 0; // GLB mirror page: XCC/ECC/P2D/N2D are all toggles, none encoder-armed
       if (SoftPanel.Page == SOFT_PAGE12
           || SoftPanel.Page == SOFT_PAGE13 || SoftPanel.Page == SOFT_PAGE14
           || SoftPanel.Page == SOFT_PAGE15 || SoftPanel.Page == SOFT_PAGE16)
         return (unsigned char)(din_pin != DIN_MATRIX);
       if (SoftPanel.Page == SOFT_PAGE2)
-        return (unsigned char)(din_pin == DIN_OSCILLATORS);
+        // GLB basics: K1 CH, K3 CLK, K4 AdF armed; K2 LOC / K5 Enc are toggles
+        return (unsigned char)(din_pin == DIN_OSCILLATORS || din_pin == DIN_ENVELOPES || din_pin == DIN_KEYBOARD);
       if (SoftPanel.Page == SOFT_PAGE24)
-        return (unsigned char)(din_pin == DIN_OSCILLATORS || din_pin == DIN_KEYBOARD);
+        // GLB zone quick: K2 ZId, K4 LO, K5 HI armed; K1 ZOn toggle / K3 >>> nav
+        return (unsigned char)(din_pin == DIN_FILTER || din_pin == DIN_KEYBOARD || din_pin == DIN_MATRIX);
       if (SoftPanel.Page == SOFT_PAGE22)
         return 1;
       if (SoftPanel.Page == SOFT_PAGE4)
@@ -153,7 +156,8 @@ signed char SoftPanel_IncDecAsEncoderStep(unsigned char din_pin)
         return 0;
       if (SoftPanel.Page == SOFT_PAGE24)
       {
-        if (SoftPanel.EditButton == Edit1 || SoftPanel.EditButton == Edit4)
+        /* Zone quick: DATA +/- step the armed field — K2 ZId, K4 LO, K5 HI. */
+        if (SoftPanel.EditButton == Edit2 || SoftPanel.EditButton == Edit4 || SoftPanel.EditButton == Edit5)
           return step;
         return 0;
       }

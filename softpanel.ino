@@ -14,6 +14,7 @@ extern bool RefreshSoftPanel;
 
 SoftPanel_t SoftPanel;
 enum PanelMode_t getpanelmode();
+static unsigned char arp_shift_prev_page(void);
 
 void handle_patch(void);
 void handle_edit(void);
@@ -276,7 +277,12 @@ void SoftPanel_Handler(unsigned char pin, signed char encval)
      (no wrap to last page). Cfg uses local SHIFT+PAGE handlers instead. */
   if (SoftPanel.Button == DIN_PAGE && Shift && SoftPanel.Mode != Cfg)
   {
-    if (SoftPanel.Page > SOFT_PAGE1)
+    /* ARP nav is non-sequential (hub 6 -> 1 Perform -> 3 Shared Setup -> 2 SEQ -> 5 CHORD), so
+       back-step follows an explicit chain, not a plain page decrement. Perform/hub are terminal
+       (no wrap); the ARP button returns to the hub. Other modes are sequential: --page to page 1. */
+    if (SoftPanel.Mode == Arp)
+      SoftPanel.Page = arp_shift_prev_page();
+    else if (SoftPanel.Page > SOFT_PAGE1)
       --SoftPanel.Page;
 
     SoftPanel.Button = 255; // consume button to avoid normal DIN_PAGE forward handling
@@ -439,9 +445,9 @@ static unsigned char cfg_plain_page_advances(void)
     case SOFT_PAGE13:   /* MST vibrato amp -> MIDI */
     case SOFT_PAGE14:   /* MST MIDI -> pedals */
     case SOFT_PAGE15:   /* MST pedals -> misc globals */
-    case SOFT_PAGE2:    /* GLB hub -> CLK / zones */
-    case SOFT_PAGE24:   /* CLK -> keyboard zones */
-    case SOFT_PAGE22:   /* zones -> MISC (AdF/Enc) */
+    case SOFT_PAGE2:    /* GLB basics -> mirror/routing */
+    case SOFT_PAGE3:    /* GLB mirror/routing -> zone quick */
+    case SOFT_PAGE24:   /* GLB zone quick -> full zone editor */
       return 1;
     default:
       return 0;
@@ -458,13 +464,26 @@ static unsigned char cfg_shift_page_can_go_back(void)
     case SOFT_PAGE14:   /* -> vibrato amp */
     case SOFT_PAGE15:   /* -> MIDI */
     case SOFT_PAGE16:   /* -> pedals */
-    case SOFT_PAGE24:   /* back to GLB CH/LOC/… hub */
-    case SOFT_PAGE22:   /* back to CLK / split */
-    case SOFT_PAGE3:    /* back to keyboard zones */
+    case SOFT_PAGE3:    /* back to GLB basics (CH/LOC/CLK/AdF/Enc) */
+    case SOFT_PAGE24:   /* back to mirror/routing */
+    case SOFT_PAGE22:   /* back to zone quick page */
     case SOFT_PAGE51:   /* EEPROM ops -> CONFIGURE hub */
       return 1;
     default:
       return 0;
+  }
+}
+
+/* ARP SHIFT+PAGE back-step along the non-sequential chain hub(6) -> 1 Perform -> 3 Shared Setup
+   -> 2 SEQ -> 5 CHORD. Perform (page 1) and the hub are terminal (no wrap); ARP button -> hub. */
+static unsigned char arp_shift_prev_page(void)
+{
+  switch (SoftPanel.Page)
+  {
+    case SOFT_PAGE5: return SOFT_PAGE2; // CHORD -> SEQ
+    case SOFT_PAGE2: return SOFT_PAGE3; // SEQ -> Shared Setup
+    case SOFT_PAGE3: return SOFT_PAGE1; // Shared Setup -> Perform
+    default:         return SoftPanel.Page; // Perform / hub: terminal
   }
 }
 
@@ -474,6 +493,10 @@ static unsigned char shift_page_can_go_back(enum PanelMode_t mode)
     return 0;
   if (mode == Cfg)
     return cfg_shift_page_can_go_back();
+  if (mode == Arp)
+    /* Back allowed on detail pages that have a predecessor: Shared Setup (3), SEQ (2), CHORD (5).
+       Perform (page 1) and the hub (page 6) are terminal. Page 4 is retired. */
+    return (unsigned char)(SoftPanel.Page > SOFT_PAGE1 && SoftPanel.Page < SOFT_PAGE6);
   return SoftPanel.Page > SOFT_PAGE1;
 }
 
@@ -492,7 +515,9 @@ static unsigned char plain_page_advances(enum PanelMode_t mode)
       return (SoftPanel.Page <= SOFT_PAGE4) ? 1 : 0;
 
     case Arp:
-      return (SoftPanel.Page <= SOFT_PAGE4) ? 1 : 0;
+      /* ARP nav: hub (6) -> 1 Perform -> 3 Shared Setup -> 2 SEQ -> 5 CHORD. PAGE advances from the
+         hub and pages 1/3/2; CHORDS (page 5) is terminal (no wrap). ARP button returns to the hub. */
+      return (SoftPanel.Page != SOFT_PAGE5) ? 1 : 0;
 
     case Oscillators:
     case Filter:
@@ -531,26 +556,34 @@ void SoftPanel_RefreshPageLed(void)
 /////////////////////////////////////////////////////////////////////////////
 void scan_edit_buttons()
 {
+  enum EditButton_t requested = Edit0;
+  unsigned char is_edit_key = 0;
+
   switch (SoftPanel.Button)
   {
     case SOFT_EDIT_1:
-      SoftPanel.EditButton = Edit1;
+      requested = Edit1;
+      is_edit_key = 1;
       break;
 
     case SOFT_EDIT_2:
-      SoftPanel.EditButton = Edit2;
+      requested = Edit2;
+      is_edit_key = 1;
       break;
 
     case SOFT_EDIT_3:
-      SoftPanel.EditButton = Edit3;
+      requested = Edit3;
+      is_edit_key = 1;
       break;
 
     case SOFT_EDIT_4:
-      SoftPanel.EditButton = Edit4;
+      requested = Edit4;
+      is_edit_key = 1;
       break;
 
     case SOFT_EDIT_5:
-      SoftPanel.EditButton = Edit5;
+      requested = Edit5;
+      is_edit_key = 1;
       break;
 
     case SOFT_EDIT_SHIFT:
@@ -568,6 +601,19 @@ void scan_edit_buttons()
 
     default:
       break;
+  }
+
+  if (is_edit_key)
+  {
+    /* Re-press to disarm: tapping the already-armed column key again clears the arm, so the
+       encoder and +/- fall back to idle/no-op on that page (frees them for context actions like
+       the SEQ play-step nudge). Only applies to keys that actually arm on this page; toggle/action
+       keys are not arm-able, so they keep their normal handler path (which acks and clears anyway). */
+    if (requested == SoftPanel.EditButton
+        && SoftPanel_EncoderArmPinAllowed(din_pin_for_edit_button(requested)))
+      SoftPanel.EditButton = Edit0;
+    else
+      SoftPanel.EditButton = requested;
   }
   
 #if(DEBUG_softpanel)
@@ -661,8 +707,9 @@ enum PanelMode_t getpanelmode()
   {
     unsigned char from_edit_hub = (unsigned char)(SoftPanel.Mode == Edit && SoftPanel.Page == SOFT_PAGE1);
 
-    // Menu key press always returns to the first page of targeted menu.
-    SoftPanel.Page = SOFT_PAGE1;
+    // Menu key press returns to the menu's landing page. ARP lands on its preset
+    // hub (SOFT_PAGE6); K2/K4 there jump into the ARP/SEQ detail chain.
+    SoftPanel.Page = (mode == Arp) ? SOFT_PAGE6 : SOFT_PAGE1;
     /* Avoid carrying Edit1..Edit5 into a new mode (stale encoder routing / hub edge cases). */
     SoftPanel.EditButton = Edit0;
     /* Same DIN as KEY1..5: do not run submenu handler for this press (navigation only). */
