@@ -34,48 +34,23 @@ static void cfg_zone_show_overlap_rejected(void)
   elapsedTime = 0;
 }
 
-/* Trial encoder edit; commit only if no rCH + Lo..Hi clash with another zone. */
-static bool cfg_zone_apply_encoder_edit(unsigned char zone)
+/* Trial-edit one ZONE field by the current encoder delta; commit only if no rCH + Lo..Hi clash with
+   another zone. Field is passed explicitly so the same logic serves the full editor (SOFT_PAGE22)
+   and the zone quick page (SOFT_PAGE24), where LO/HI sit on different soft keys. */
+static bool cfg_zone_commit_field(unsigned char zone, unsigned char field, unsigned char maxval)
 {
   unsigned char trial[5];
 
   if (SoftPanel.EncoderValue == 0 || zone > ZONED)
     return true;
 
-  for (unsigned char field = 0; field < 5; ++field)
-    trial[field] = ZONE[zone][field];
+  for (unsigned char f = 0; f < 5; ++f)
+    trial[f] = ZONE[zone][f];
 
-  if (SoftPanel.EditButton == Edit3)
-  {
-    if (!SetEncoderValue(&trial[Z_RCH], 16))
-      return true;
-    if (trial[Z_RCH] == 0)
-      trial[Z_RCH] = 1;
-  }
-  else if (SoftPanel.EditButton == Edit1)
-  {
-    if (!SetEncoderValue(&trial[Z_LOW], 127))
-      return true;
-  }
-  else if (SoftPanel.EditButton == Edit5)
-  {
-    if (!SetEncoderValue(&trial[Z_TRANSPOSE], 10))
-      return true;
-  }
-  else if (SoftPanel.EditButton == Edit2)
-  {
-    if (!SetEncoderValue(&trial[Z_HIGH], 127))
-      return true;
-  }
-  else if (SoftPanel.EditButton == Edit4)
-  {
-    if (!SetEncoderValue(&trial[Z_TCH], 16))
-      return true;
-    if (trial[Z_TCH] == 0)
-      trial[Z_TCH] = 1;
-  }
-  else
+  if (!SetEncoderValue(&trial[field], maxval))
     return true;
+  if ((field == Z_RCH || field == Z_TCH) && trial[field] == 0)
+    trial[field] = 1; // channels are 1..16
 
   if (!ZONE_TryCommitRow(zone, trial))
   {
@@ -83,6 +58,20 @@ static bool cfg_zone_apply_encoder_edit(unsigned char zone)
     return false;
   }
   return true;
+}
+
+/* Zone editor (SOFT_PAGE22): map the armed soft key K1..K5 to its zone field. */
+static bool cfg_zone_apply_encoder_edit(unsigned char zone)
+{
+  switch (SoftPanel.EditButton)
+  {
+    case Edit1: return cfg_zone_commit_field(zone, Z_LOW, 127);
+    case Edit2: return cfg_zone_commit_field(zone, Z_HIGH, 127);
+    case Edit3: return cfg_zone_commit_field(zone, Z_RCH, 16);
+    case Edit4: return cfg_zone_commit_field(zone, Z_TCH, 16);
+    case Edit5: return cfg_zone_commit_field(zone, Z_TRANSPOSE, 10);
+    default: return true;
+  }
 }
 
 const char * const VIB_Waves_Name[] PROGMEM = {
@@ -164,18 +153,19 @@ static void cfg_systm_clock_retreat(void)
     --systmClock;
 }
 
-static void cfg_lcd_softkey2_wall(void)
+/* Clock-source tag at the cursor. INT uClock; Mid UART F8; s24 jack; Trg gate; mTg; Sys legacy; ??? unknown. */
+static void cfg_lcd_print_systm_clock_tag(void)
 {
-  lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-  lcd.print(F("|||"));
-  lcd.setCursor(LCD_SOFTKEY_COL2, 1);
-  lcd.print(F("|||"));
-}
-
-static void cfg_lcd_row_trailing_wall(unsigned char row)
-{
-  lcd.setCursor(LCD_COLUMNS - 1, row);
-  lcd.write('|');
+  switch (systmClock)
+  {
+    case INTCLK: lcd.print(F("INT")); break;
+    case MIDCLK: lcd.print(F("Mid")); break;
+    case S24CLK: lcd.print(F("s24")); break;
+    case TRGCLK: lcd.print(F("Trg")); break;
+    case MTRGCLK: lcd.print(F("mTg")); break;
+    case SYSCLK: lcd.print(F("Sys")); break;
+    default: lcd.print(F("???")); break;
+  }
 }
 
 static void cfg_ui_zone_step(signed char delta)
@@ -196,8 +186,10 @@ static void cfg_persist_systm_clock(void)
 static void cfg_core_mirror_toggle(unsigned char single_bit_mask)
 {
   coreMirrorFlags ^= single_bit_mask;
-  coreMirrorFlags &= (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV);
+  coreMirrorFlags &= CORE_MIRROR_ALL;
   EEPROM.update(EEPROM_CORE_MIRROR, coreMirrorFlags);
+  /* Keep the arp/seq engine bool in sync with the N2D mirror bit (harmless for ECC/P2D toggles). */
+  arp_send_notes = (coreMirrorFlags & CORE_MIRROR_ARPSEQ_NOTES) != 0;
 }
 
 static void cfg_masters_commit_after_edit(void)
@@ -343,17 +335,19 @@ void UI_Cfg_FlushOnExitCfg(unsigned char page)
   switch (page)
   {
     case SOFT_PAGE2:
+      /* Basics: CH + CLK persist on nav/exit (AdF filter_ratio and Enc dir persist live on change). */
       EEPROM.update(EEPROM_MIDI_CHANNEL, MIDI_CHANNEL);
+      EEPROM.update(EEPROM_SYS_CLK, systmClock);
       break;
     case SOFT_PAGE24:
-      EEPROM.update(EEPROM_SYS_CLK, systmClock);
+      /* Zone quick page now edits LO/HI: persist the zone config on exit. */
+      ZONE_SaveIfValid();
       break;
     case SOFT_PAGE22:
       ZONE_SaveIfValid();
       break;
     case SOFT_PAGE3:
-      EEPROM.update(EEPROM_FILTER_RATIO, filter_ratio);
-      EEPROM.update(EEPROM_ENCODER_INVERTED, encoder_inverted);
+      /* Mirror/routing toggles (XCC/ECC/P2D/N2D) persist live on each toggle; nothing pending. */
       break;
     case SOFT_PAGE12:
     case SOFT_PAGE13:
@@ -567,7 +561,8 @@ void UI_Display_Cfg()
       break;
 
     case SOFT_PAGE2:
-      /* GLB hub 1/4: CH, LOC, XCC / ECC / P2D. Row0/1 same columns. */
+      /* GLB 1/4 (basics): CH base MIDI channel (arm K1, enc/±), LOC local control (K2 toggle),
+         CLK clock source (arm K3, enc/±), AdF pot ADC blend 1..9 (arm K4, enc/±), Enc dir (K5 toggle). */
       cfg_prepare_cfg_display(0);
 
       if (SoftPanel.IsNewPage)
@@ -578,69 +573,62 @@ void UI_Display_Cfg()
       lcd.setCursor(LCD_SOFTKEY_COL2, 0);
       lcd.print(F("LOC"));
       lcd.setCursor(LCD_SOFTKEY_COL3, 0);
-      lcd.print(F("XCC"));
+      lcd.print(F("CLK"));
       lcd.setCursor(LCD_SOFTKEY_COL4, 0);
-      lcd.print(F("ECC"));
+      lcd.print(F("AdF"));
       lcd.setCursor(LCD_SOFTKEY_COL5, 0);
-      lcd.print(F("P2D"));
+      lcd.print(F("Enc"));
       cfg_lcd_blank_row(1);
       lcd.setCursor(LCD_SOFTKEY_COL1, 1);
       LCD_PrintBCD2(MIDI_CHANNEL);
       lcd.setCursor(LCD_SOFTKEY_COL2, 1);
       LCD_PrintOnOff(localControl != 0);
       lcd.setCursor(LCD_SOFTKEY_COL3, 1);
-      LCD_PrintOnOff(mThru_XCc != 0);
+      cfg_lcd_print_systm_clock_tag();
       lcd.setCursor(LCD_SOFTKEY_COL4, 1);
-      LCD_PrintOnOff((coreMirrorFlags & CORE_MIRROR_INCOMING_CC) != 0);
+      LCD_PrintBCD2(filter_ratio);
       lcd.setCursor(LCD_SOFTKEY_COL5, 1);
-      LCD_PrintOnOff((coreMirrorFlags & CORE_MIRROR_PATCH_NAV) != 0);
+      lcd.print(encoder_inverted ? F("INV") : F("NOR"));
       break;
 
     case SOFT_PAGE24:
-      /* GLB 2/4: K1 CLK | K2 ||| | K3 ZOn | K4 ZId | K5 --> (zone page follows). */
+      /* GLB 3/4 (zone quick): K1 ZOn toggle zActive, K2 ZId select A-D (enc/±), K3 >>> full editor,
+         K4 LO / K5 HI = selected zone split range (enc/±). '!' after the zone letter = rCH/range overlap. */
       cfg_prepare_cfg_display(0);
       if (SoftPanel.IsNewPage)
         LCD_Clear();
       cfg_lcd_blank_row(0);
       lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-      lcd.print(F("CLK"));
-      cfg_lcd_softkey2_wall();
-      lcd.setCursor(LCD_SOFTKEY_COL3, 0);
       lcd.print(F("ZOn"));
-      lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+      lcd.setCursor(LCD_SOFTKEY_COL2, 0);
       lcd.print(F("ZId"));
+      lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+      lcd.print(F(">>>"));
+      lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+      lcd.print(F("LO"));
       lcd.setCursor(LCD_SOFTKEY_COL5, 0);
-      lcd.print(F("-->"));
+      lcd.print(F("HI"));
       cfg_lcd_blank_row(1);
       lcd.setCursor(LCD_SOFTKEY_COL1, 1);
-      /* Tags: INT uClock; Mid UART F8; s24 jack; Trg gate; mTg; Sys EEPROM legacy; ??? = corrupt/unknown. */
-      switch (systmClock)
-      {
-        case INTCLK: lcd.print(F("INT")); break;
-        case MIDCLK: lcd.print(F("Mid")); break;
-        case S24CLK: lcd.print(F("s24")); break;
-        case TRGCLK: lcd.print(F("Trg")); break;
-        case MTRGCLK: lcd.print(F("mTg")); break;
-        case SYSCLK: lcd.print(F("Sys")); break;
-        default: lcd.print(F("???")); break;
-      }
-      cfg_lcd_softkey2_wall();
-      lcd.setCursor(LCD_SOFTKEY_COL3, 1);
       LCD_PrintOnOff(zActive != 0);
-      lcd.setCursor(LCD_SOFTKEY_COL4 + 1, 1);
+      lcd.setCursor(LCD_SOFTKEY_COL2, 1);
       lcd.print((char)((unsigned char)'A' + ui_Zone));
       if (zActive && ZONE_FirstOverlappingPeer(ui_Zone) != 255)
       {
-        lcd.setCursor(LCD_SOFTKEY_COL4 + 2, 1);
+        lcd.setCursor(LCD_SOFTKEY_COL2 + 1, 1);
         lcd.print(F("!"));
       }
+      lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ZONE[ui_Zone][Z_LOW]]))));
+      lcd.setCursor(LCD_SOFTKEY_COL5, 1);
+      lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ZONE[ui_Zone][Z_HIGH]]))));
       break;
 
     case SOFT_PAGE22:
       cfg_leds_patch_edit_cfg_on_only();
       if (SoftPanel.IsNewPage)
         LCD_Clear();
-      /* GLB 3/4: LO/HI/rC/tC/TRN; value row aligns under header; trailing | at col 19. */
+      /* GLB 4/4 (full zone editor): LO/HI/rC/tC/TRN; value row aligns under header. */
       cfg_lcd_blank_row(0);
       lcd.setCursor(LCD_SOFTKEY_COL1, 0);
       lcd.print(F("LO"));
@@ -652,7 +640,6 @@ void UI_Display_Cfg()
       lcd.print(F("tC"));
       lcd.setCursor(LCD_SOFTKEY_COL5 - 1, 0);
       lcd.print(F("TRN"));
-      cfg_lcd_row_trailing_wall(0);
       cfg_lcd_blank_row(1);
       lcd.setCursor(LCD_SOFTKEY_COL1, 1);
       lcd.print(strcpy_P(bufferProgmem, (PGM_P)pgm_read_word(&(pitchNotation[ZONE[ui_Zone][1]]))));
@@ -669,25 +656,34 @@ void UI_Display_Cfg()
         lcd.setCursor(LCD_COLUMNS - 2, 1);
         lcd.print(F("!"));
       }
-      cfg_lcd_row_trailing_wall(1);
       break;
 
     case SOFT_PAGE3:
-      /* MISC: AdF = pot ADC EMA blend 1..9 (filter_ratio); Enc = encoder direction NOR/INV. */
+      /* GLB 2/4 (Core-OUT mirror/routing toggles): XCC = CC->SysEx thru (mThru_XCc); ECC = mirror
+         inbound CC to Core OUT; P2D = mirror patch/bank nav to Core OUT; N2D = send arp+seq engine
+         notes to Core OUT (global CORE_MIRROR_ARPSEQ_NOTES, was per-patch ASd). All On/Off; K5 free. */
       cfg_leds_patch_edit_cfg_on_only();
 
       if (SoftPanel.IsNewPage)
         LCD_Clear();
       cfg_lcd_blank_row(0);
       lcd.setCursor(LCD_SOFTKEY_COL1, 0);
-      lcd.print(F("AdF"));
+      lcd.print(F("XCC"));
       lcd.setCursor(LCD_SOFTKEY_COL2, 0);
-      lcd.print(F("Enc"));
+      lcd.print(F("ECC"));
+      lcd.setCursor(LCD_SOFTKEY_COL3, 0);
+      lcd.print(F("P2D"));
+      lcd.setCursor(LCD_SOFTKEY_COL4, 0);
+      lcd.print(F("N2D"));
       cfg_lcd_blank_row(1);
       lcd.setCursor(LCD_SOFTKEY_COL1, 1);
-      LCD_PrintBCD2(filter_ratio);
+      LCD_PrintOnOff(mThru_XCc != 0);
       lcd.setCursor(LCD_SOFTKEY_COL2, 1);
-      lcd.print(encoder_inverted ? F("INV") : F("NOR"));
+      LCD_PrintOnOff((coreMirrorFlags & CORE_MIRROR_INCOMING_CC) != 0);
+      lcd.setCursor(LCD_SOFTKEY_COL3, 1);
+      LCD_PrintOnOff((coreMirrorFlags & CORE_MIRROR_PATCH_NAV) != 0);
+      lcd.setCursor(LCD_SOFTKEY_COL4, 1);
+      LCD_PrintOnOff((coreMirrorFlags & CORE_MIRROR_ARPSEQ_NOTES) != 0);
       break;
 
     case SOFT_PAGE4:
@@ -1182,17 +1178,18 @@ void UI_Handle_Cfg()
     if (!cfg_masters_row1_temp_overlay())
       app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE2) { /* GLB 1/4: CH/LOC/XCC/ECC/P2D — see UI_Display_Cfg glossary */
+  else if (SoftPanel.Page == SOFT_PAGE2) { /* GLB 1/4 basics: CH/LOC/CLK/AdF/Enc — see UI_Display_Cfg glossary */
 
     switch (SoftPanel.Button) {
       case DIN_PAGE:
-        if (Shift)
+        if (Shift) /* first GLB page: no back */
           break;
         EEPROM.update(EEPROM_MIDI_CHANNEL, MIDI_CHANNEL);
-        SoftPanel.Page = SOFT_PAGE24;
+        cfg_persist_systm_clock();
+        SoftPanel.Page = SOFT_PAGE3; /* -> mirror/routing toggles */
         break;
 
-      case SOFT_EDIT_1: /* CH: arm encoder → MIDI_CHANNEL 1..16 */
+      case SOFT_EDIT_1: /* CH: arm → encoder / INC/DEC step MIDI_CHANNEL 1..16 */
         DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
@@ -1203,19 +1200,19 @@ void UI_Handle_Cfg()
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_3: /* XCC: CC→SysEx translator path (mThru_XCc) + EEPROM */
-        mThru_XCc = !mThru_XCc;
-        EEPROM.update(EEPROM_MTHRU_XCC, mThru_XCc);
+      case SOFT_EDIT_3: /* CLK: arm → encoder / INC/DEC step systmClock */
+        DOUT_PinSet_Keypanel(0, 0, 1, 0, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: /* ECC: mirror incoming CC to Core OUT */
-        cfg_core_mirror_toggle(CORE_MIRROR_INCOMING_CC);
+      case SOFT_EDIT_4: /* AdF: arm → encoder / INC/DEC step pot ADC blend (filter_ratio) */
+        DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_5: /* P2D: mirror bank/program UI to Core OUT */
-        cfg_core_mirror_toggle(CORE_MIRROR_PATCH_NAV);
+      case SOFT_EDIT_5: /* Enc: toggle encoder direction NOR/INV + EEPROM */
+        encoder_inverted = !encoder_inverted;
+        EEPROM.update(EEPROM_ENCODER_INVERTED, encoder_inverted);
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -1223,13 +1220,6 @@ void UI_Handle_Cfg()
         break;
 
     }
-#if DEBUG_device
-    Serial.print(F("midi channel = ")); Serial.println(MIDI_CHANNEL, DEC);
-    Serial.print(F("MATRIX_MODEL_A = ")); Serial.println(matrix_model_A, DEC);
-    Serial.print(F("MATRIX_MODEL_B = ")); Serial.println(matrix_model_B, DEC);
-    Serial.print(F("MATRIX_MODEL_C = ")); Serial.println(matrix_model_C, DEC);
-    Serial.print(F("MATRIX_MODEL_D = ")); Serial.println(matrix_model_D, DEC);
-#endif
 
     if (SoftPanel.EncoderValue != 0) {
       if (SoftPanel.EditButton == Edit1) {
@@ -1237,33 +1227,28 @@ void UI_Handle_Cfg()
         if (MIDI_CHANNEL < 1)
           MIDI_CHANNEL = 1;
       }
+      else if (SoftPanel.EditButton == Edit3) {
+        if (SoftPanel.EncoderValue > 0)
+          cfg_systm_clock_advance();
+        else
+          cfg_systm_clock_retreat();
+      }
+      else if (SoftPanel.EditButton == Edit4)
+        cfg_filter_ratio_wrap_and_store((int)filter_ratio + (int)SoftPanel.EncoderValue);
     }
     if (!(SoftPanel.Button == DIN_PAGE && Shift))
       app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE24) /* GLB 2/4: CLK/ZId arm; ZOn toggle; encoder/INC/DEC step armed field */
+  else if (SoftPanel.Page == SOFT_PAGE24) /* GLB 3/4 zone quick: ZOn/ZId/>>>/LO/HI; encoder/INC/DEC step armed field */
   {
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        if (Shift)
-        {
-          cfg_persist_systm_clock();
-          SoftPanel.Page = SOFT_PAGE2;
-        }
-        else
-        {
-          cfg_persist_systm_clock();
-          SoftPanel.Page = SOFT_PAGE22;
-        }
+        ZONE_SaveIfValid(); /* best-effort persist LO/HI edits; navigation is not trapped here */
+        SoftPanel.Page = Shift ? SOFT_PAGE3 : SOFT_PAGE22; /* back -> mirrors, forward -> full editor */
         break;
 
-      case SOFT_EDIT_1: /* CLK: arm → encoder / INC/DEC step systmClock */
-        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
-        SoftPanel_AckSoftKeyActivity();
-        break;
-
-      case SOFT_EDIT_3: /* ZOn: zone split / routing enable zActive */
+      case SOFT_EDIT_1: /* ZOn: zone split / routing enable zActive (blocked while config overlaps) */
         if (!zActive && ZONE_ConfigHasOverlap())
         {
           cfg_zone_show_overlap_rejected();
@@ -1274,8 +1259,24 @@ void UI_Handle_Cfg()
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_4: /* ZId: arm → encoder / INC/DEC step ui_Zone A..D */
+      case SOFT_EDIT_2: /* ZId: arm → encoder / INC/DEC step ui_Zone A..D */
+        DOUT_PinSet_Keypanel(0, 1, 0, 0, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_3: /* >>>: jump to the full zone editor (LO HI rC tC TRN) */
+        ZONE_SaveIfValid();
+        SoftPanel.Page = SOFT_PAGE22;
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_4: /* LO: arm → encoder / INC/DEC edit selected zone's low split note */
         DOUT_PinSet_Keypanel(0, 0, 0, 1, 0, 0);
+        SoftPanel_AckSoftKeyActivity();
+        break;
+
+      case SOFT_EDIT_5: /* HI: arm → encoder / INC/DEC edit selected zone's high split note */
+        DOUT_PinSet_Keypanel(0, 0, 0, 0, 1, 0);
         SoftPanel_AckSoftKeyActivity();
         break;
 
@@ -1285,21 +1286,18 @@ void UI_Handle_Cfg()
 
     if (SoftPanel.EncoderValue != 0)
     {
-      if (SoftPanel.EditButton == Edit1)
-      {
-        if (SoftPanel.EncoderValue > 0)
-          cfg_systm_clock_advance();
-        else
-          cfg_systm_clock_retreat();
-      }
-      else if (SoftPanel.EditButton == Edit4)
+      if (SoftPanel.EditButton == Edit2)
         cfg_ui_zone_step(SoftPanel.EncoderValue);
+      else if (SoftPanel.EditButton == Edit4)
+        cfg_zone_commit_field(ui_Zone, Z_LOW, 127);
+      else if (SoftPanel.EditButton == Edit5)
+        cfg_zone_commit_field(ui_Zone, Z_HIGH, 127);
     }
 
     app_flags.Display_DIN_Req = 1;
   }
 
-  else if (SoftPanel.Page == SOFT_PAGE22) /* GLB 3/4: zone Lo/Hi/rC/tC/TRN; zone id on page 24 */
+  else if (SoftPanel.Page == SOFT_PAGE22) /* GLB 4/4 zone editor: Lo/Hi/rC/tC/TRN; zone id on the quick page */
   {
     switch (SoftPanel.Button) {
       case DIN_PAGE:
@@ -1309,9 +1307,8 @@ void UI_Handle_Cfg()
           break;
         }
         if (Shift)
-          SoftPanel.Page = SOFT_PAGE24;
-        else
-          SoftPanel.Page = SOFT_PAGE3;
+          SoftPanel.Page = SOFT_PAGE24; /* back to zone quick page */
+        /* forward: zone editor is the last GLB page (terminal, no wrap) */
         break;
 
       case SOFT_EDIT_1: /* Lo: arm → encoder edits Z_LOW */
@@ -1394,41 +1391,40 @@ void UI_Handle_Cfg()
     }
     app_flags.Display_DIN_Req = 1;
   }
-  else if (SoftPanel.Page == SOFT_PAGE3) { /* GLB 4/4: AdF blend + encoder direction; K1 arm AdF for encoder */
+  else if (SoftPanel.Page == SOFT_PAGE3) { /* GLB 2/4 mirror/routing: XCC/ECC/P2D/N2D toggles (all EEPROM-live) */
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
         if (Shift)
-          SoftPanel.Page = SOFT_PAGE22;
-        /* GLB 4/4 (AdF/Enc): forward PAGE is terminal. */
+          SoftPanel.Page = SOFT_PAGE2;   /* back to basics */
+        else
+          SoftPanel.Page = SOFT_PAGE24;  /* forward to zone quick page */
         break;
 
-      case SOFT_EDIT_1:
-        DOUT_PinSet_Keypanel(1, 0, 0, 0, 0, 0);
-        cfg_filter_ratio_wrap_and_store((int)filter_ratio + 1);
+      case SOFT_EDIT_1: /* XCC: CC→SysEx translator path (mThru_XCc) + EEPROM */
+        mThru_XCc = !mThru_XCc;
+        EEPROM.update(EEPROM_MTHRU_XCC, mThru_XCc);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_2:
-        encoder_inverted = !encoder_inverted;
-        EEPROM.update(EEPROM_ENCODER_INVERTED, encoder_inverted);
+      case SOFT_EDIT_2: /* ECC: mirror inbound CC to Core OUT */
+        cfg_core_mirror_toggle(CORE_MIRROR_INCOMING_CC);
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case SOFT_EDIT_INC:
-      case SOFT_EDIT_DEC:
-      {
-        signed char delta = (SoftPanel.Button == SOFT_EDIT_INC) ? 1 : -1;
-        cfg_filter_ratio_wrap_and_store((int)filter_ratio + delta);
+      case SOFT_EDIT_3: /* P2D: mirror bank/program nav to Core OUT */
+        cfg_core_mirror_toggle(CORE_MIRROR_PATCH_NAV);
         SoftPanel_AckSoftKeyActivity();
         break;
-      }
+
+      case SOFT_EDIT_4: /* N2D: send arp+seq engine notes to Core OUT (global; syncs arp_send_notes) */
+        cfg_core_mirror_toggle(CORE_MIRROR_ARPSEQ_NOTES);
+        SoftPanel_AckSoftKeyActivity();
+        break;
 
       default:
         break;
     }
-    if (SoftPanel.EncoderValue != 0 && SoftPanel.EditButton == Edit1)
-      cfg_filter_ratio_wrap_and_store((int)filter_ratio + (int)SoftPanel.EncoderValue);
 
     app_flags.Display_DIN_Req = 1;
   }
