@@ -22,7 +22,7 @@ extern bool ui_aHold;
 extern bool active_arp;
 extern bool arpRoutingEnabled;
 extern bool router_seq_tag;
-extern bool arp_send_notes;
+extern bool arp_send_notes; // N2D: arp+seq notes to Core OUT; mirror of coreMirrorFlags CORE_MIRROR_ARPSEQ_NOTES (global)
 extern unsigned char pattern_number;
 
 extern unsigned char seqTick;
