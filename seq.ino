@@ -528,6 +528,7 @@ static void SEQ_SendNoteOffForStep(unsigned char stepIndex)
   MatrixDevice_SendNoteOff(device, transposedPitch, 0, MIDI_CHANNEL);
   if (arp_send_notes)
     MIDI3.sendNoteOff(transposedPitch, 0, MIDI_CHANNEL);
+  seqLastSoundingNote = 255;
 }
 
 void SEQ_ClearTriggerReleasePending(void)
@@ -643,8 +644,19 @@ void SEQ_SetTriggerFromKeyEvent(byte pitch, byte velocity, byte channel, bool ty
     playSeqTrigger[3] = type; // = seqTrig (note on/off = true/false)
     if (type)
       seqTriggerReleasePending = 0; // new trigger: keep the play cue until this release is processed
+    else if (!SEQ_LatchMechanismActive())
+    {
+      /* Router clears seqTriggerActive before this call; release immediately — do not wait for
+         SEQ_PlayFromClockTick (it used to return early and leave seqLastSoundingNote stuck). */
+      SEQ_ReleaseSoundingNote();
+      seqTriggerReleasePending = 0;
+      playSeqTrigger[3] = true;
+      seqPlayStep = 0;
+      seqPingDir = 1;
+      skipSeqStep = 0;
+    }
     else
-      seqTriggerReleasePending = 1; // router only calls NoteOff here when not latched
+      seqTriggerReleasePending = 1;
 
     // update display lcd :
     //if (SoftPanel.Mode == Arp) UI_Display_Arp();
@@ -754,27 +766,9 @@ static void SEQ_HandleTriggerKeyRelease(unsigned char &skipBack)
   if (!ui_seqPlay || !seqTriggerReleasePending)
     return;
 
+  (void)skipBack;
   seqTriggerReleasePending = 0;
-
-  if (seqPlayStep >= SeqPlaybackSteps())
-    seqPlayStep = 0;
-  if (sequence[seqPlayStep][1] > 127)
-  {
-    MatrixDevice_SendNoteOff(device, sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
-    if (arp_send_notes)
-    {
-      MIDI3.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
-    }
-  }
-  else if (sequence[seqPlayStep][1] != 0)
-  {
-    MatrixDevice_SendNoteOff(device, sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
-    if (arp_send_notes)
-    {
-      MIDI3.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
-    }
-  }
-
+  SEQ_ReleaseSoundingNote();
   playSeqTrigger[3] = true;
   seqPlayStep = 0;
   seqPingDir = 1;
@@ -800,6 +794,9 @@ void SEQ_PlayFromClockTick(void)
      and seqTick is realigned on REC exit, so playback resumes cleanly. */
   if (ui_seqRec)
     return;
+
+  /* Pending trigger-key release must run even after seqTriggerActive is cleared (INTCLK path). */
+  SEQ_HandleTriggerKeyRelease(skipBack);
 
   if (!(ui_seqPlay && seqTriggerActive))
   {
@@ -902,6 +899,7 @@ void SEQ_PlayFromClockTick(void)
       }
       // reset counter
       skipBack = 0;
+      seqLastSoundingNote = 255;
     }
     else // play note off normally
     {
@@ -910,6 +908,7 @@ void SEQ_PlayFromClockTick(void)
       {
         MIDI3.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
       }
+      seqLastSoundingNote = 255;
     }
 
     // chnage state of released trigger
@@ -1031,6 +1030,7 @@ void SEQ_PlayFromGateEdge(bool gateHigh)
         }
         // reset counter
         skipBack = 0;
+        seqLastSoundingNote = 255;
       }
       else // play note off normally
       {
@@ -1039,6 +1039,7 @@ void SEQ_PlayFromGateEdge(bool gateHigh)
         {
           MIDI3.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
         }
+        seqLastSoundingNote = 255;
       }
 
       // chnage state of released trigger
