@@ -92,12 +92,21 @@ static void ChordHeld_Register(unsigned char pitch, unsigned char velocity, unsi
   }
 
   if (chordHeldTriggerCount >= CHORD_HELD_TRIGGER_MAX)
-    return;
+  {
+    for (index = 0; index + 1 < CHORD_HELD_TRIGGER_MAX; ++index)
+      chordHeldTriggers[index] = chordHeldTriggers[index + 1];
+    chordHeldTriggerCount = CHORD_HELD_TRIGGER_MAX - 1;
+  }
 
   chordHeldTriggers[chordHeldTriggerCount].pitch = pitch;
   chordHeldTriggers[chordHeldTriggerCount].velocity = velocity;
   chordHeldTriggers[chordHeldTriggerCount].mem = chordmem;
   ++chordHeldTriggerCount;
+}
+
+static void ChordHeld_ClearAll(void)
+{
+  chordHeldTriggerCount = 0;
 }
 
 static void ChordHeld_Unregister(unsigned char pitch)
@@ -113,6 +122,56 @@ static void ChordHeld_Unregister(unsigned char pitch)
     chordHeldTriggers[index] = chordHeldTriggers[chordHeldTriggerCount];
     return;
   }
+}
+
+static unsigned char ChordHeld_ResolveMem(unsigned char chordmem, unsigned char fallbackMem)
+{
+  if (chordmem < CHORDS_MEM1 || chordmem > CHORDS_MEM4)
+    return fallbackMem;
+  return chordmem;
+}
+
+static void Chord_ArpRemoveVoicing(unsigned char rootPitch, unsigned char chordmem);
+static void Chord_DirectVoicingOff(unsigned char rootPitch, unsigned char velocity, unsigned char channel, unsigned char chordmem);
+static void Chord_DirectVoicingOn(unsigned char rootPitch, unsigned char velocity, unsigned char channel, unsigned char chordmem);
+
+void ChordMemory_OnArpHoldDisengaged(void)
+{
+  unsigned char heldIndex;
+  unsigned char chordmem;
+  unsigned char releaseCount = chordHeldTriggerCount;
+
+  if (releaseCount == 0 && currentChords == CHORDS_MEM0)
+    return;
+
+  for (heldIndex = 0; heldIndex < releaseCount; ++heldIndex)
+  {
+    chordmem = ChordHeld_ResolveMem(chordHeldTriggers[heldIndex].mem, currentChords);
+    Chord_DirectVoicingOff(chordHeldTriggers[heldIndex].pitch,
+                           chordHeldTriggers[heldIndex].velocity, MIDI_CHANNEL, chordmem);
+    Chord_ArpRemoveVoicing(chordHeldTriggers[heldIndex].pitch, chordmem);
+  }
+
+  ChordHeld_ClearAll();
+  ARP_ClearPendingLatch();
+  ARP_ChordReleaseFinished();
+  ARP_KillLastPlayedNote();
+}
+
+unsigned char ChordMemory_PhysicalTriggerCount(void)
+{
+  return chordHeldTriggerCount;
+}
+
+unsigned char ChordMemory_HoldEngageKeyCount(unsigned char arpStackNoteCount)
+{
+  if (currentChords != CHORDS_MEM0 && arpStackNoteCount > 0)
+  {
+    if (chordHeldTriggerCount > 0)
+      return chordHeldTriggerCount;
+    return 1;
+  }
+  return arpStackNoteCount;
 }
 
 void ChordLearn_ResetWriter(unsigned char chordmem)
@@ -326,6 +385,9 @@ static void Chord_SendVoicing(byte pitch, byte velocity, byte channel, unsigned 
       {
         unsigned char holdKeysDownBefore = ARP_HoldKeysDownCountForChord();
 
+        if (ARP_HoldMechanismActive() && ARP_HoldAwaitingNewChord())
+          ChordHeld_ClearAll();
+
         for (unsigned char noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
         {
           unsigned char chordPitch = Chord_ClampMidiPitch((int)pitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
@@ -335,35 +397,36 @@ static void Chord_SendVoicing(byte pitch, byte velocity, byte channel, unsigned 
         ARP_ChordHoldAfterTriggerOn(holdKeysDownBefore);
       }
       else
-      {
-        for (unsigned char noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
-        {
-          unsigned char chordPitch = Chord_ClampMidiPitch((int)pitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
-          MatrixDevice_SendNoteOn(device, chordPitch, velocity, channel);
-        }
-      }
+        Chord_DirectVoicingOn(pitch, velocity, channel, chordmem);
       break;
 
     case OFF:
       if (arpRoutingEnabled && channel == MIDI_CHANNEL)
       {
-        for (unsigned char noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
+        if (ARP_HoldMechanismActive())
         {
-          unsigned char chordPitch = Chord_ClampMidiPitch((int)pitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
-          ARP_ChordReleasePitch(chordPitch);
+          for (unsigned char noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
+          {
+            unsigned char chordPitch = Chord_ClampMidiPitch((int)pitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
+            ARP_CaptureLatchNoteOff(chordPitch, velocity, channel);
+          }
+          ARP_UpdateTriggerState(pitch, velocity, channel, 0);
+          ARP_ChordHoldAfterTriggerReleased();
         }
-        ARP_UpdateTriggerState(pitch, velocity, channel, 0);
-        ARP_ChordReleaseFinished();
-        ARP_ChordHoldAfterTriggerReleased();
+        else
+        {
+          for (unsigned char noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
+          {
+            unsigned char chordPitch = Chord_ClampMidiPitch((int)pitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
+            ARP_ChordReleasePitch(chordPitch);
+          }
+          ARP_UpdateTriggerState(pitch, velocity, channel, 0);
+          ARP_ChordReleaseFinished();
+          ARP_ChordHoldAfterTriggerReleased();
+        }
       }
       else
-      {
-        for (unsigned char noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
-        {
-          unsigned char chordPitch = Chord_ClampMidiPitch((int)pitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
-          MatrixDevice_SendNoteOff(device, chordPitch, velocity, channel);
-        }
-      }
+        Chord_DirectVoicingOff(pitch, velocity, channel, chordmem);
       break;
 
     default: break;
@@ -395,7 +458,8 @@ void PLAY_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem,
 
     case OFF:
       Chord_SendVoicing(pitch, velocity, channel, chordmem, OFF);
-      ChordHeld_Unregister(pitch);
+      if (!(arpRoutingEnabled && ARP_HoldMechanismActive()))
+        ChordHeld_Unregister(pitch);
 
 #if DEBUG_CHORDM
       //print played notes :
@@ -410,11 +474,215 @@ void PLAY_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem,
   }
 }
 
+static void Chord_DirectVoicingOff(unsigned char rootPitch, unsigned char velocity, unsigned char channel, unsigned char chordmem)
+{
+  unsigned char chordSlotIndex = chordmem - 1;
+  unsigned char noteIndex;
+
+  if (chordmem < CHORDS_MEM1 || chordmem > CHORDS_MEM4)
+    return;
+
+  for (noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
+  {
+    unsigned char chordPitch = Chord_ClampMidiPitch((int)rootPitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
+    MatrixDevice_SendNoteOff(device, chordPitch, velocity, channel);
+  }
+}
+
+static void Chord_DirectVoicingOn(unsigned char rootPitch, unsigned char velocity, unsigned char channel, unsigned char chordmem)
+{
+  unsigned char chordSlotIndex = chordmem - 1;
+  unsigned char noteIndex;
+
+  if (chordmem < CHORDS_MEM1 || chordmem > CHORDS_MEM4)
+    return;
+
+  for (noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
+  {
+    unsigned char chordPitch = Chord_ClampMidiPitch((int)rootPitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
+    MatrixDevice_SendNoteOn(device, chordPitch, velocity, channel);
+  }
+}
+
+static void Chord_ArpRemoveVoicing(unsigned char rootPitch, unsigned char chordmem)
+{
+  unsigned char chordSlotIndex = chordmem - 1;
+  unsigned char noteIndex;
+
+  for (noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
+  {
+    unsigned char chordPitch = Chord_ClampMidiPitch((int)rootPitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
+    ARP_ChordReleasePitch(chordPitch);
+  }
+}
+
+static void Chord_ArpAddVoicing(unsigned char rootPitch, unsigned char velocity, unsigned char chordmem)
+{
+  unsigned char chordSlotIndex = chordmem - 1;
+  unsigned char noteIndex;
+
+  for (noteIndex = 0; noteIndex < chordSize[chordSlotIndex]; ++noteIndex)
+  {
+    unsigned char chordPitch = Chord_ClampMidiPitch((int)rootPitch + chordsMemoArray[chordSlotIndex][noteIndex][0]);
+    ARP_ChordStackAddPitch(chordPitch, velocity);
+  }
+}
+
+void ChordMemory_OnArpRoutingEnabled(void)
+{
+  unsigned char heldIndex;
+  unsigned char heldCount;
+  unsigned char chordmem;
+  ChordHeldTrigger_t heldSnapshot[CHORD_HELD_TRIGGER_MAX];
+
+  if (currentChords == CHORDS_MEM0 || chordHeldTriggerCount == 0)
+    return;
+
+  heldCount = chordHeldTriggerCount;
+  for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+    heldSnapshot[heldIndex] = chordHeldTriggers[heldIndex];
+
+  ARP_ClearPendingLatch();
+
+  for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+  {
+    chordmem = ChordHeld_ResolveMem(heldSnapshot[heldIndex].mem, currentChords);
+    Chord_DirectVoicingOff(heldSnapshot[heldIndex].pitch,
+                           heldSnapshot[heldIndex].velocity, MIDI_CHANNEL, chordmem);
+  }
+
+  for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+  {
+    chordmem = ChordHeld_ResolveMem(heldSnapshot[heldIndex].mem, currentChords);
+    Chord_ArpAddVoicing(heldSnapshot[heldIndex].pitch,
+                        heldSnapshot[heldIndex].velocity, chordmem);
+    ARP_UpdateTriggerState(heldSnapshot[heldIndex].pitch,
+                           heldSnapshot[heldIndex].velocity, MIDI_CHANNEL, 1);
+  }
+
+  if (ARP_HoldMechanismActive())
+  {
+    if (ARP_HoldAwaitingNewChord())
+      ARP_ChordPreserveHoldKeysDown(0);
+    else
+      ARP_ChordPreserveHoldKeysDown(heldCount);
+  }
+}
+
+void ChordMemory_OnArpRoutingDisabled(void)
+{
+  unsigned char heldIndex;
+  unsigned char heldCount;
+  unsigned char chordmem;
+  unsigned char restoreDirect;
+  ChordHeldTrigger_t heldSnapshot[CHORD_HELD_TRIGGER_MAX];
+
+  if (currentChords == CHORDS_MEM0 || chordHeldTriggerCount == 0)
+    return;
+
+  heldCount = chordHeldTriggerCount;
+  for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+    heldSnapshot[heldIndex] = chordHeldTriggers[heldIndex];
+
+  ARP_ClearPendingLatch();
+
+  /* Hold/latch disarm (F1 off clears hold next) must silence — not hand off to direct voicing. */
+  restoreDirect = (unsigned char)(!ARP_HoldMechanismActive());
+
+  for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+  {
+    chordmem = ChordHeld_ResolveMem(heldSnapshot[heldIndex].mem, currentChords);
+    Chord_DirectVoicingOff(heldSnapshot[heldIndex].pitch,
+                           heldSnapshot[heldIndex].velocity, MIDI_CHANNEL, chordmem);
+    Chord_ArpRemoveVoicing(heldSnapshot[heldIndex].pitch, chordmem);
+    ARP_UpdateTriggerState(heldSnapshot[heldIndex].pitch,
+                           heldSnapshot[heldIndex].velocity, MIDI_CHANNEL, 0);
+  }
+
+  ARP_ChordReleaseFinished();
+  ARP_KillLastPlayedNote();
+
+  if (restoreDirect)
+  {
+    for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+    {
+      chordmem = ChordHeld_ResolveMem(heldSnapshot[heldIndex].mem, currentChords);
+      Chord_DirectVoicingOn(heldSnapshot[heldIndex].pitch,
+                            heldSnapshot[heldIndex].velocity, MIDI_CHANNEL, chordmem);
+    }
+  }
+}
+
+void ChordMemory_OnSeqRoutingEnabled(void)
+{
+  unsigned char heldIndex;
+  unsigned char heldCount;
+  unsigned char chordmem;
+  ChordHeldTrigger_t heldSnapshot[CHORD_HELD_TRIGGER_MAX];
+
+  if (currentChords == CHORDS_MEM0 && chordHeldTriggerCount == 0)
+    return;
+
+  heldCount = chordHeldTriggerCount;
+  for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+    heldSnapshot[heldIndex] = chordHeldTriggers[heldIndex];
+
+  learningChord = false;
+
+  for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+  {
+    chordmem = ChordHeld_ResolveMem(heldSnapshot[heldIndex].mem, currentChords);
+    Chord_DirectVoicingOff(heldSnapshot[heldIndex].pitch,
+                           heldSnapshot[heldIndex].velocity, MIDI_CHANNEL, chordmem);
+    if (arpRoutingEnabled)
+    {
+      Chord_ArpRemoveVoicing(heldSnapshot[heldIndex].pitch, chordmem);
+      ARP_UpdateTriggerState(heldSnapshot[heldIndex].pitch,
+                             heldSnapshot[heldIndex].velocity, MIDI_CHANNEL, 0);
+    }
+  }
+
+  if (arpRoutingEnabled)
+  {
+    ARP_ClearPendingLatch();
+    ARP_ChordReleaseFinished();
+    ARP_KillLastPlayedNote();
+  }
+
+  ChordHeld_ClearAll();
+  currentChords = CHORDS_MEM0;
+}
+
+/* Keyboard hold-latch: one trigger root (last playArpTrigger or lowest stack pitch). */
+static void Chord_ApplySlotToLatchedArpStack(unsigned char chordmem)
+{
+  unsigned char rootPitch = 0;
+  unsigned char rootVelocity = 0;
+
+  if (chordmem < CHORDS_MEM1 || chordmem > CHORDS_MEM4)
+    return;
+  if (!arpRoutingEnabled || !ARP_HoldMechanismActive())
+    return;
+  if (ARP_StackNoteCount() == 0 || chordSize[chordmem - 1] == 0)
+    return;
+
+  if (!ARP_LatchedStackTriggerRoot(&rootPitch, &rootVelocity))
+    return;
+
+  ARP_ClearPendingLatch();
+  ARP_ClearNoteStackForHoldReplace();
+  ARP_ChordPreserveHoldKeysDown(0);
+  Chord_ArpAddVoicing(rootPitch, rootVelocity, chordmem);
+  ChordHeld_Register(rootPitch, rootVelocity, chordmem);
+  ARP_UpdateTriggerState(rootPitch, rootVelocity, MIDI_CHANNEL, 1);
+}
+
 void ChordMemory_SetActive(unsigned char newChords)
 {
   unsigned char previousChords;
   unsigned char heldCount;
   unsigned char heldIndex;
+  unsigned char releaseMem;
   ChordHeldTrigger_t heldSnapshot[CHORD_HELD_TRIGGER_MAX];
 
   if (newChords == currentChords)
@@ -427,21 +695,54 @@ void ChordMemory_SetActive(unsigned char newChords)
 
   learningChord = false;
 
+  if (heldCount > 0 && previousChords != CHORDS_MEM0 && newChords != CHORDS_MEM0
+      && arpRoutingEnabled)
+  {
+    ARP_ClearPendingLatch();
+    currentChords = newChords;
+    for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+    {
+      releaseMem = ChordHeld_ResolveMem(heldSnapshot[heldIndex].mem, previousChords);
+      Chord_ArpRemoveVoicing(heldSnapshot[heldIndex].pitch, releaseMem);
+    }
+    for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+      Chord_ArpAddVoicing(heldSnapshot[heldIndex].pitch, heldSnapshot[heldIndex].velocity, newChords);
+
+    ARP_ChordPreserveHoldKeysDown(ARP_HoldKeysDownCountForChord());
+    ARP_ChordReleaseFinished();
+    for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+      ARP_UpdateTriggerState(heldSnapshot[heldIndex].pitch, heldSnapshot[heldIndex].velocity,
+                             MIDI_CHANNEL, (chordSize[newChords - 1] > 0) ? 1 : 0);
+
+    for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
+    {
+      chordHeldTriggers[heldIndex] = heldSnapshot[heldIndex];
+      chordHeldTriggers[heldIndex].mem = newChords;
+    }
+    chordHeldTriggerCount = heldCount;
+    return;
+  }
+
   if (heldCount > 0 && previousChords != CHORDS_MEM0)
   {
     for (heldIndex = 0; heldIndex < heldCount; ++heldIndex)
     {
-      unsigned char releaseMem = heldSnapshot[heldIndex].mem;
-
-      if (releaseMem < CHORDS_MEM1 || releaseMem > CHORDS_MEM4)
-        releaseMem = previousChords;
+      releaseMem = ChordHeld_ResolveMem(heldSnapshot[heldIndex].mem, previousChords);
       Chord_SendVoicing(heldSnapshot[heldIndex].pitch, heldSnapshot[heldIndex].velocity,
                         MIDI_CHANNEL, releaseMem, OFF);
     }
-    chordHeldTriggerCount = 0;
+    if (!(arpRoutingEnabled && ARP_HoldMechanismActive()))
+      chordHeldTriggerCount = 0;
   }
 
   currentChords = newChords;
+
+  if (newChords != CHORDS_MEM0 && arpRoutingEnabled && ARP_HoldMechanismActive()
+      && heldCount == 0 && ARP_StackNoteCount() > 0)
+  {
+    Chord_ApplySlotToLatchedArpStack(newChords);
+    return;
+  }
 
   if (heldCount > 0 && newChords != CHORDS_MEM0)
   {

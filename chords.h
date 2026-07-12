@@ -22,5 +22,11 @@ void ChordEeprom_Load(void);
 void ChordEeprom_ServicePendingSave(void);
 void ChordMemory_SetActive(unsigned char newChords);
 void ChordMemory_ToggleSlot(unsigned char slotMem);
+void ChordMemory_OnArpHoldDisengaged(void);
+void ChordMemory_OnArpRoutingEnabled(void);
+void ChordMemory_OnArpRoutingDisabled(void);
+void ChordMemory_OnSeqRoutingEnabled(void);
+unsigned char ChordMemory_PhysicalTriggerCount(void);
+unsigned char ChordMemory_HoldEngageKeyCount(unsigned char arpStackNoteCount);
 
 #endif
