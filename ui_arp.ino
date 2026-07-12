@@ -475,6 +475,36 @@ static void UI_Arp_ClearSeqRoutingState(void)
   ui_seqPlay = false;
 }
 
+/* Chord memory and SEQ are mutually exclusive; ARP may stay on (chord notes feed the arp stack). */
+static void UI_Arp_DisengageSeqForChordMemory(void)
+{
+  UI_Arp_ClearSeqRoutingState();
+  ArpParameters[device][17] = ui_seqPlay;
+  ArpParametersOrig[17] = ui_seqPlay;
+  app_flags.Display_DIN_Req = 1;
+}
+
+static void UI_Arp_ChordSlotToggled(unsigned char slotMem)
+{
+  unsigned char slotWasActive = (unsigned char)(currentChords == slotMem);
+
+  ChordMemory_ToggleSlot(slotMem);
+  if (!slotWasActive && currentChords != CHORDS_MEM0)
+    UI_Arp_DisengageSeqForChordMemory();
+}
+
+static void UI_Arp_ChordBeginLearn(void)
+{
+  if (currentChords == CHORDS_MEM0)
+    ChordMemory_SetActive(CHORDS_MEM1);
+
+  if (currentChords != CHORDS_MEM0)
+    UI_Arp_DisengageSeqForChordMemory();
+
+  CLEAN_CHORD(currentChords);
+  learningChord = true;
+}
+
 static void UI_Arp_ClearArpRoutingState(void)
 {
   UI_Arp_DisarmArpRouting();
@@ -499,9 +529,13 @@ void UI_Arp_OnArpRoutingEnabled(unsigned char enabled)
 
 void UI_Arp_OnSeqRoutingEnabled(void)
 {
-  if (!UI_Arp_SplitModeIsFullKeybed())
+  if (!(ui_seqRec || ui_seqPlay))
     return;
-  if (ui_seqRec || ui_seqPlay)
+
+  if (currentChords != CHORDS_MEM0)
+    ChordMemory_SetActive(CHORDS_MEM0);
+
+  if (UI_Arp_SplitModeIsFullKeybed())
     UI_Arp_ClearArpRoutingState();
 }
 
@@ -1278,9 +1312,10 @@ void UI_Display_Arp()
     case SOFT_PAGE5: // chord memory
       /*
         01234567890123456789
-        CHD     [1] [2] [3]
-        REC        *   .   .
-        K1 REC (col 0); K3–K5 slot toggle under digit in [n] (cols 10, 14, 18). K2 unused.
+        CHD [1][2][3][4]
+        REC  *  .  .  .
+        K1 REC (col 0); K2–K5 slot toggle (cols 6/10/14/18 under bracket digit).
+        Slot row: `*`=active, `.`=off, `o`=target while REC is on.
       */
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
@@ -1291,25 +1326,26 @@ void UI_Display_Arp()
         LCD_Clear();
         lcd.setCursor(0, 0);
         lcd.print(F("CHD "));
-        lcd.setCursor(9, 0);
+        lcd.setCursor(5, 0);
         lcd.print(F("[1]"));
-        lcd.setCursor(13, 0);
+        lcd.setCursor(9, 0);
         lcd.print(F("[2]"));
-        lcd.setCursor(17, 0);
+        lcd.setCursor(13, 0);
         lcd.print(F("[3]"));
+        lcd.setCursor(17, 0);
+        lcd.print(F("[4]"));
       }
       if (!UI_TempMessageActive())
       {
         lcd.setCursor(0, 1);
-        if (learningChord)
-          lcd.print(F("REC*"));
-        else
-          lcd.print(F("REC"));
+        lcd.print(F("REC "));
 
         {
-          static const unsigned char chordSlotCol[] = {10, 14, 18};
-          static const unsigned char chordSlotMem[] = {CHORDS_MEM1, CHORDS_MEM2, CHORDS_MEM3};
-          for (unsigned char slotIndex = 0; slotIndex < 3; ++slotIndex)
+          static const unsigned char chordSlotCol[] = {6, 10, 14, 18};
+          static const unsigned char chordSlotMem[] = {
+            CHORDS_MEM1, CHORDS_MEM2, CHORDS_MEM3, CHORDS_MEM4
+          };
+          for (unsigned char slotIndex = 0; slotIndex < CHORD_SLOT_COUNT; ++slotIndex)
           {
             lcd.setCursor(chordSlotCol[slotIndex], 1);
             if (currentChords == chordSlotMem[slotIndex] && learningChord)
@@ -1756,27 +1792,31 @@ void UI_Handle_Arp()
       case SOFT_EDIT_1:
         if (learningChord)
         {
+          ChordLearn_Cancel();
           learningChord = false;
           SoftPanel_AckSoftKeyActivity();
         }
         else
         {
-          CLEAN_CHORD(currentChords);
-          learningChord = true;
+          UI_Arp_ChordBeginLearn();
           SoftPanel_AckSoftKeyActivity();
         }
         break;
 
+      case SOFT_EDIT_2:
+        UI_Arp_ChordSlotToggled(CHORDS_MEM1);
+        SoftPanel_AckSoftKeyActivity();
+        break;
       case SOFT_EDIT_3:
-        ChordMemory_ToggleSlot(CHORDS_MEM1);
+        UI_Arp_ChordSlotToggled(CHORDS_MEM2);
         SoftPanel_AckSoftKeyActivity();
         break;
       case SOFT_EDIT_4:
-        ChordMemory_ToggleSlot(CHORDS_MEM2);
+        UI_Arp_ChordSlotToggled(CHORDS_MEM3);
         SoftPanel_AckSoftKeyActivity();
         break;
       case SOFT_EDIT_5:
-        ChordMemory_ToggleSlot(CHORDS_MEM3);
+        UI_Arp_ChordSlotToggled(CHORDS_MEM4);
         SoftPanel_AckSoftKeyActivity();
         break;
 

@@ -110,7 +110,7 @@ unsigned char SoftPanel_EncoderArmPinAllowed(unsigned char din_pin)
       if (SoftPanel.Page == SOFT_PAGE4)
         return (unsigned char)(din_pin == DIN_MATRIX);
       if (SoftPanel.Page == SOFT_PAGE5)
-        return (unsigned char)(din_pin == DIN_FILTER);
+        return 0;
       return 0;
 
     case Patch:
