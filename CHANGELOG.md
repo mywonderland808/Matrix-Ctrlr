@@ -1,6 +1,6 @@
 # Changelog
 
-Firmware version: **1.5** (branch `release/1.43-mega-refactor`)  
+Firmware version: **1.5** (branch `matrix-reloaded`)  
 Compared to: `Matrix-Ctrlr-1.42` (120 commits)
 
 This release focuses on safer boot and storage, clearer CONFIGURE menus, Matrix-1000 **masters** handling, panel usability, factory test mode, and a reworked ARP/sequencer with global presets. Build targets Arduino Mega (see [docs/ARDUINO_CLI_SETUP.md](docs/ARDUINO_CLI_SETUP.md)).

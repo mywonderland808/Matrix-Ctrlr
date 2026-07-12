@@ -2,7 +2,7 @@
 
 Use this checklist **before merging a release branch into `master`**. It is the step-by-step manual for field testers; detailed rationale and edge cases live in [REGRESSION_CHECKLIST.md](REGRESSION_CHECKLIST.md).
 
-**Typical use:** finish development on a release branch (e.g. `release/1.43-mega-refactor`), flash the candidate build, run this plan, sign off at the bottom, then merge.
+**Typical use:** finish development on a release branch (e.g. `matrix-reloaded`), flash the candidate build, run this plan, sign off at the bottom, then merge.
 
 ---
 

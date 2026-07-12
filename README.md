@@ -1,14 +1,32 @@
 # Matrix-Ctrlr
 
-MATRIX-Ctrlr firmware project for Arduino Mega.
+Open-source firmware for the **Matrix-Ctrlr** — a MIDI performance controller for Oberheim Matrix synthesizers (Matrix-6, Matrix-1000, and related setups). Runs on **Arduino Mega** and drives the front-panel LCD, encoders, soft keys, and multi-port DIN MIDI routing.
+
+**Firmware version:** 1.5 · **Branch:** `matrix-reloaded`
+
+## About this repository
+
+This is a development fork of [AlpesMachines/Matrix-Ctrlr](https://github.com/AlpesMachines/Matrix-Ctrlr), extended with performance features, safer boot/storage behavior, and a reworked ARP/sequencer workflow. Upstream created the original hardware and firmware base; this branch carries ongoing firmware work toward release **1.5**.
+
+See [CHANGELOG.md](CHANGELOG.md) for the full release notes (compared to `Matrix-Ctrlr-1.42`).
+
+### Highlights in this branch
+
+- **Global ARP & SEQ presets** — 16 slots per engine in EEPROM, decoupled from patches; preset hub with WYSIWYG load
+- **Chord memory** — four learnable slots (`CHD`), ARP hold integration, chord/SEQ exclusivity
+- **Swing (SWG)** — pair-preserving shuffle shared by ARP and SEQ; transpose on a dedicated page
+- **CONFIGURE rework** — four-page GLB layout, Matrix-1000 masters capture/dump, zone editor, boot test mode (F1+F2)
+- **Sequencer workflow** — REC/play on F2, play direction presets, non-destructive length, scrub engine
+- **Stability** — safer EEPROM init, boot settle, I2C timeout, routing and panel fixes across 140+ commits
 
 ## Clone
 
 The repository directory must match the primary sketch file (`Matrix_Ctrlr.ino`):
 
 ```bash
-git clone <url> Matrix_Ctrlr
+git clone https://github.com/mywonderland808/Matrix-Ctrlr.git Matrix_Ctrlr
 cd Matrix_Ctrlr
+git checkout matrix-reloaded   # firmware 1.5 development line
 ```
 
 ## Hardware MIDI
@@ -38,11 +56,19 @@ Upload and serial monitor (port auto-detect when connected):
 ./tools/serial_monitor.sh                    # monitor only
 ```
 
-## Docs
+## Documentation
 
-- Index: [docs/README.md](docs/README.md)
-- Future work: [TODO.md](TODO.md)
-- Release testing: [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md)
+| Resource | Purpose |
+|----------|---------|
+| [docs/README.md](docs/README.md) | Documentation index |
+| [CHANGELOG.md](CHANGELOG.md) | Release notes (1.5 vs 1.42) |
+| [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md) | Detailed QA and edge cases |
+| [docs/TEST_PLAN.md](docs/TEST_PLAN.md) | Pre-merge tester manual |
+| [TODO.md](TODO.md) | Future ideas backlog |
+
+## License
+
+MIT License — see [LICENSE](LICENSE). Copyright (c) 2017 Alpes Machines.
 
 ## Optional
 
