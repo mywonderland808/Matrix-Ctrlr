@@ -14,6 +14,7 @@
 #include "oner.h"
 #include "Display.h"
 #include "ui_arp.h"
+#include "swing.h"
 #include <uClock.h>
 
 /* PROGMEM labels for vibrato LFO wave (VIB page, row 1). */
@@ -138,11 +139,18 @@ static void cfg_filter_ratio_wrap_and_store(int value)
   EEPROM.update(EEPROM_FILTER_RATIO, filter_ratio);
 }
 
+/* INTCLK pair phase and Trg/mTg defer must not survive a clock-source change. */
+static void cfg_systm_clock_apply(void)
+{
+  Swing_ResetBeatPhase();
+}
+
 static void cfg_systm_clock_advance(void)
 {
   ++systmClock;
   if (systmClock > MTRGCLK)
     systmClock = INTCLK;
+  cfg_systm_clock_apply();
 }
 
 static void cfg_systm_clock_retreat(void)
@@ -151,6 +159,7 @@ static void cfg_systm_clock_retreat(void)
     systmClock = MTRGCLK;
   else
     --systmClock;
+  cfg_systm_clock_apply();
 }
 
 /* Clock-source tag at the cursor. INT uClock; Mid UART F8; s24 jack; Trg gate; mTg; Sys legacy; ??? unknown. */

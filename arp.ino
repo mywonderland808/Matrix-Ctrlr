@@ -17,6 +17,7 @@
 #include "ui_arp.h"
 #include "din.h"
 #include "device.h"
+#include "swing.h"
 #include "define.h"
 #include "chaosmatrix.h"
 #include "Midi.h"
@@ -29,7 +30,6 @@ byte playArpTrigger[4];
 unsigned int ui_aSpeed;
 unsigned char ui_aMotif;
 unsigned char ui_aMltp;
-unsigned char ui_aGroove;
 unsigned char ui_aGate;      // duration of each arpegiated note
 unsigned char ui_aOctave;    // transpose value
 bool ui_aHold; /* ARP hold (Shift+F1); ArpParameters[4]; F1 blinks when on with ACT */
@@ -66,8 +66,6 @@ unsigned char aStep;
 unsigned char aOctave;
 unsigned char aMltp = 1;
 unsigned char aStepMax;
-bool weakTap;
-unsigned char aGroove;
 unsigned char aPattern;
 byte TrspA;
 byte lastNote[4] = {0, 0, 0, 0};
@@ -132,7 +130,7 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
 };
 
 /* Factory ARP demo presets (arpseq_presets, slots 0-7). One row per demo, columns:
-   motif, div_index, mltp, gate, octave, trspA(unused), groove, send(unused), setAB(unused), split(unused).
+   motif, div_index, mltp, gate, octave, trspA(unused), reserved, send(unused), setAB(unused), split(unused).
    BPM and transpose are NOT stored per preset (global tempo / performance-only transpose); split
    MODE/NOTE are shared Setup controls stored per-patch; N2D (send arp+seq notes to Core OUT) is a
    global coreMirrorFlags bit — so columns 5, 7, 8 and 9 are kept for layout but written as reserved 0
@@ -144,7 +142,7 @@ const unsigned char Default_ArpParameters[20][3] PROGMEM = {
    div labels: 0 trg 1 32T 2 1/32 3 16T 4 1/16 5 1/8T 6 1/8 7 1/4T 8 1/4 9 1/4. 10 1/2 11 1/2. 12 1/1 13 1/1.
    motif 0..9 (all selectable): 0 Ordr 1 Up 2 Down 3 Bnce 4 UpDn 5 Rand 6 Conv 7 BncD 8 DnUp 9 Divg. */
 const unsigned char Default_ArpDemo[ARP_PRESET_DEMO_COUNT][10] PROGMEM = {
-  //motif,div,mltp,gate,oct,trspA,grv,send,MOD,split
+  //motif,div,mltp,gate,oct,trspA,rsv,send,MOD,split
   { 1,  6, 1,  6, 1, 0, 0, 1, ROUTER_SPLIT_FULL_KEYBED, 59 }, // 1 Up 1/8
   { 2,  6, 1,  0, 1, 0, 0, 1, ROUTER_SPLIT_FULL_KEYBED, 59 }, // 2 Down 1/8 legato
   { 4,  4, 1,  3, 2, 0, 0, 1, ROUTER_SPLIT_FULL_KEYBED, 59 }, // 3 UpDn 2oct 1/16
@@ -181,7 +179,7 @@ void ArpParameters_Load(unsigned char device)
 
   bpm = ArpParameters[device][1]; uClock.setTempo(bpm);
   /* [2] reserved: N2D (arp+seq notes to Core OUT) is a global coreMirrorFlags bit, not per-patch. */
-  ui_aGroove = ArpParameters[device][3];
+  /* [3] reserved (legacy groove; swing is global ui_swing on SWG page). */
   ui_aHold = ArpParameters[device][4];
   ui_SetAB = ArpParameters[device][5];
   ui_aSplit = ArpParameters[device][6];
@@ -218,7 +216,7 @@ void ArpParameters_Store(unsigned char device)
   ArpParametersOrig[0 ] = ArpParameters[device][0] = systmClock ;// Clock source
     ArpParametersOrig[1 ] = ArpParameters[device][1] = bpm ;
     ArpParametersOrig[2 ] = ArpParameters[device][2] = 0; // reserved (N2D now global in coreMirrorFlags)
-    ArpParametersOrig[3 ] = ArpParameters[device][3] = ui_aGroove ;
+    ArpParametersOrig[3 ] = ArpParameters[device][3] = 0; // reserved (swing is global ui_swing)
     ArpParametersOrig[4 ] = ArpParameters[device][4] = ui_aHold ;
     ArpParametersOrig[5 ] = ArpParameters[device][5] = ui_SetAB ;
     ArpParametersOrig[6 ] = ArpParameters[device][6] = ui_aSplit ;
@@ -256,7 +254,7 @@ void ArpParameters_Init(unsigned char device)
 
   bpm = ArpParameters[device][1]; uClock.setTempo(bpm);
   /* [2] reserved: N2D is global (coreMirrorFlags), not reset by patch init. */
-  ui_aGroove = ArpParameters[device][3];
+  /* [3] reserved (legacy groove; swing is global ui_swing on SWG page). */
   ui_aHold = ArpParameters[device][4];
   ui_SetAB = ArpParameters[device][5];
   ui_aSplit = ArpParameters[device][6];
@@ -589,7 +587,7 @@ void ARP_UpdateTriggerState(byte pitch, byte velocity, byte channel, bool type)
     if (arpNoteCount == 1)
     {
       aTik = 0; // reset arp tick at first note received
-      weakTap = false;
+      Swing_ResetEnginePhase(SWING_ENGINE_ARP);
     }
 #if DEBUG_ARPN
     Serial.print(F("PlayArp()::Note On arpNoteCount = ")); Serial.println(arpNoteCount, DEC); Serial.println();
@@ -661,17 +659,13 @@ void ARP_PlayFromClockTick(void)
 {
   if (active_arp == true)// && (arpNoteCount) && (aChord[aStep][0] != 255)) // single condition only, otherwise problem when aStep == 0
   {
-    ///////////////////////////////////////////
-    // trigger : 1st pass is not weak, 2nd pass is weak, and so on...
-    if (aTik == (0 + aGroove * weakTap))
+    /* Step boundary: recompute aDiv from arp_div[] (swing preserves pair length 2*baseDiv). */
+    if (aTik == 0)
     {
-      // update parameters :
-      // aGroove = ui_aGroove;
-      /* Step period = musical division in ticks from arp_div[] (24 PPQN), NOT the raw index.
-         Historically aDiv = arp_div_index, which made every step 0..13 ticks (max ~1/8) and left
-         the curated arp_div[] table dead — quarter/half/whole arps were unreachable. Index-bounded
-         so a garbage bankstick div can't read past the table. arp_div max (144) fits unsigned char. */
-      aDiv = (unsigned char)arp_div[(arp_div_index <= 13) ? arp_div_index : 0];
+      unsigned char baseDiv = (unsigned char)arp_div[(arp_div_index <= 13) ? arp_div_index : 0];
+      aDiv = (ui_swing > 0)
+             ? Swing_AdjustStepPeriod(baseDiv, SWING_ENGINE_ARP)
+             : baseDiv;
       aGate = ui_aGate;
       aOctave = ui_aOctave;
       aMltp = ui_aMltp;
@@ -728,9 +722,12 @@ void ARP_PlayFromClockTick(void)
 #endif
     }
 
-    ///////////////////////////////////////////
-    // gate is ending (gate==0 = legato through full subdivision; NoteOff at aDiv boundary below)
-    if (aGate > 0 && aTik == aGate)
+    /* Gate end follows swung step when swing shortens a beat below ui_aGate (matches SEQ). */
+    unsigned char gateEndTick = aGate;
+    if (ui_swing > 0 && aDiv > 0U && aDiv < gateEndTick)
+      gateEndTick = aDiv;
+
+    if (aGate > 0 && aTik == gateEndTick)
     {
       //if(AB_ArpSeq_Cfg)
       MatrixDevice_SendNoteOff(device, aChordPlay[aStep][0], aChordPlay[aStep][1], MIDI_CHANNEL);
@@ -742,9 +739,6 @@ void ARP_PlayFromClockTick(void)
       lastNote[1] = aChordPlay[aStep][1];
       lastNote[2] = MIDI_CHANNEL;
       lastNote[3] = false; // no need to kill the note as it has just been done
-      weakTap = !weakTap; // alternate strong/weak tap (for swing or groove)
-      aGroove = ui_aGroove;
-
 
 #if DEBUG_ARP2
       Serial.println(F("ARP_PlayFromClockTick()"));
@@ -775,10 +769,9 @@ void ARP_PlayFromClockTick(void)
         lastNote[1] = aChordPlay[aStep][1];
         lastNote[2] = MIDI_CHANNEL;
         lastNote[3] = false;
-        weakTap = !weakTap;
-        aGroove = ui_aGroove;
       }
 
+      Swing_NotifyStepAdvanced(SWING_ENGINE_ARP);
       aTik = 0; // reset
 
 #if DEBUG_ARPN
@@ -835,8 +828,6 @@ void ARP_PlayFromClockTick(void)
     aTik = aStep = 0;
     ARP_ResetChordStack();
     lastNote[3] = false;
-    weakTap = !weakTap; // alternate strong/weak tap (swing or groove)
-    aGroove = ui_aGroove;
 
 #if DEBUG_ARP2
     Serial.print(F("kill last note")); Serial.println();

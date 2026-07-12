@@ -8,6 +8,7 @@
 #include "matrix_masters.h"
 #include "arp.h"
 #include "seq.h"
+#include "swing.h"
 #include "oner.h"
 #include "memo.h"
 
@@ -538,8 +539,7 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
   // external midi note trigger (e.g rimshot, note=37, channel=10)
   if (systmClock == MTRGCLK && channel == MIDI_DRUMS_CHANNEL && pitch == MIDI_TRIGGER_NOTE)
   {
-    ARP_PlayFromGateEdge(true);
-    SEQ_PlayFromGateEdge(true);
+    Swing_OnGateRise();
     DOUT_PinSet(DOUT_ACTIVITY2, false); // tempo led
   }
 
@@ -711,8 +711,7 @@ void HandleNoteOn(byte channel, byte pitch, byte velocity)
   // external midi note trigger (e.g rimshot, note=37, channel=10)
   if (systmClock == MTRGCLK && channel == MIDI_DRUMS_CHANNEL && pitch == MIDI_TRIGGER_NOTE)
   {
-    ARP_PlayFromGateEdge(false);
-    SEQ_PlayFromGateEdge(false);
+    Swing_OnGateFall();
     DOUT_PinSet(DOUT_ACTIVITY2, true); // tempo led
   }
 

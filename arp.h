@@ -10,7 +10,6 @@ extern byte mClock; // clock tick
 extern unsigned int ui_aSpeed;
 extern unsigned char ui_aGate;
 extern unsigned char arp_div_index; 
-extern unsigned char ui_aGroove;
 
 extern const unsigned int arp_div[14];
 extern const unsigned char ui_ui_aSpeed[14][5];

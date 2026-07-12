@@ -79,8 +79,7 @@ void Triggers()
       Serial.println(F("TRIG On"));
 #endif
 
-      ARP_PlayFromGateEdge(true);
-      SEQ_PlayFromGateEdge(true);
+      Swing_OnGateRise();
       // display it is a trig On event (like a midi in event) :
       trigger = true;
       DOUT_PinSet(DOUT_ACTIVITY2, trigger); // tempo led
@@ -91,8 +90,7 @@ void Triggers()
       Serial.println(F("TRIG Off"));
 #endif
 
-      ARP_PlayFromGateEdge(false);
-      SEQ_PlayFromGateEdge(false);
+      Swing_OnGateFall();
       DOUT_PinSet(DOUT_ACTIVITY2, trigger); // tempo led
     }
     else

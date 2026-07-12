@@ -10,6 +10,7 @@
 #include "matrix_masters.h"
 #include "chords.h"
 #include "arpseq_presets.h"
+#include "swing.h"
 
 ///////////////////////////////////////////////////////////
 // Boot sequence
@@ -161,6 +162,7 @@ void Boot(void)
      (otherwise the hub shows slot 1 while activation plays the last-used slot). */
   UI_Arp_SyncPresetSelToLastUsed();
   initChords();
+  Swing_Init();
   ChordEeprom_Load();
   delay(200);
 

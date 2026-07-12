@@ -70,6 +70,7 @@
 
 // project internal libraries
 #include "arp.h"
+#include "swing.h"
 #include "din.h"
 #include "Midi.h"
 #include "Display.h"
@@ -522,6 +523,7 @@ void timer3Isr()
 /////////////////////////////////////////////////////////////////////////////
 void Ticker(void)
 {
+  Swing_Service();
   // the timing of delayed midi transmits is a low priority
   LivePanel_HandleTransmitDelay(); // live panel
   MIDI_HandleMatrixModTransmitDelay(INTERFACE_SERIAL); // from soft panel

@@ -3,6 +3,7 @@
 #include "seq.h"
 #include "device.h"
 #include "Midi.h"
+#include "swing.h"
 
 #define seqLengthMAX 32
 
@@ -631,6 +632,9 @@ void SEQ_SetTriggerFromKeyEvent(byte pitch, byte velocity, byte channel, bool ty
     Serial.print(F("seqTriggerKeyHeld = ")); Serial.println(seqTriggerKeyHeld);
 #endif
 
+    if (type && !seqTriggerKeyHeld)
+      Swing_ResetEnginePhase(SWING_ENGINE_SEQ);
+
     seqTick = 0; // reset du sequencer tick
 
     playSeqTrigger[0] = pitch;
@@ -788,9 +792,8 @@ static void SEQ_HandleTriggerKeyRelease(unsigned char &skipBack)
 /////////////////////////////////////////////////////////////////////////////////////////////
 void SEQ_PlayFromClockTick(void)
 {
-  //unsigned char lastPlayedSeqStep=0;
-  // static unsigned char sGate;
   static unsigned char skipBack;
+  static unsigned char seqStepPeriod;
 
   /* REC suspends playback without disengaging SEQ (ui_seqPlay stays set). No step advance / note
      emission while recording; the sounding note is released on REC enter (SEQ_SuspendPlaybackForRecord)
@@ -798,7 +801,14 @@ void SEQ_PlayFromClockTick(void)
   if (ui_seqRec)
     return;
 
-  if (seqTick == 0) // == 0
+  if (!(ui_seqPlay && seqTriggerActive))
+  {
+    if (skipSeqStep != 0)
+      skipSeqStep = 0;
+    return; /* idle: do not advance seqTick or swing phase (would corrupt ARP swing on INTCLK) */
+  }
+
+  if (seqTick == 0)
   {
 #if DEBUG_SEQTIK
     Serial.print(F("seqTick = ")); Serial.println( seqTick);
@@ -807,115 +817,115 @@ void SEQ_PlayFromClockTick(void)
     // update parameters :
     sGate = seqSpeed;
     TrspB = ui_TrspB;
-    /* A pending nudge is applied once at the advance point below (relative to the current step). Only
-       drop it here when the sequencer isn't actively playing, so it can't linger or jump the cursor on
-       the next trigger. */
-    if (!(ui_seqPlay && seqTriggerActive))
-      skipSeqStep = 0;
+    {
+      unsigned char basePeriod = (unsigned char)(sGate + sGate);
+      if (basePeriod == 0)
+        basePeriod = 1;
+      seqStepPeriod = (ui_swing > 0)
+                      ? Swing_AdjustStepPeriod(basePeriod, SWING_ENGINE_SEQ)
+                      : basePeriod;
+    }
+    /* A pending nudge is applied once at the advance point below (relative to the current step). */
 
     // extract an elemnt E contained in sequence, and play it as NoteOn
     // after a certain delay (matches the resolution):
-    if (ui_seqPlay && seqTriggerActive)
+    if (seqPlayStep >= SeqPlaybackSteps())
+      seqPlayStep = 0;
+    //MatrixDevice_SendNoteOn(device, sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
+    // new model with triggers:
+    // pitch = Seq[i] - Seq[0] + trigger
+    // idem velocity,
+    // same channel but we could extract from trigger[3]
+    if (sequence[seqPlayStep][1] == 0)
     {
-      if (seqPlayStep >= SeqPlaybackSteps())
-        seqPlayStep = 0;
-      //MatrixDevice_SendNoteOn(device, sequence[seqPlayStep][0], sequence[seqPlayStep][1], MIDI_CHANNEL); // sequence[seqPlayStep][1] as velocity // works in 0.97b when not using rest/tie parameter
-      // new model with triggers:
-      // pitch = Seq[i] - Seq[0] + trigger
-      // idem velocity,
-      // same channel but we could extract from trigger[3]
-      if (sequence[seqPlayStep][1] == 0)
+      // skip do nothing
+    }
+    else if (sequence[seqPlayStep][1] > 127) // if a silent note or a  tie
+    {
+      // do nothing
+      // if >127 increment a var skipback that you will use in the note off instezad of step-1
+      ++skipBack;
+    }
+    else // else normal note
+    {
+      SEQ_ReleaseSoundingNote();
+      seqLastSoundingNote = sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36);
+      MatrixDevice_SendNoteOn(device, seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
+      if (arp_send_notes)
       {
-        // skip do nothing
+        MIDI3.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
       }
-      else if (sequence[seqPlayStep][1] > 127) // if a silent note or a  tie
-      {
-        // do nothing
-        // if >127 increment a var skipback that you will use in the note off instezad of step-1
-        ++skipBack;
-      }
-      else // else normal note
-      {
-        SEQ_ReleaseSoundingNote();
-        seqLastSoundingNote = sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36);
-        MatrixDevice_SendNoteOn(device, seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
-        if (arp_send_notes)
-        {
-          MIDI3.sendNoteOn(seqLastSoundingNote, sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
-        }
 
-      }
-      // update display lcd on every running step (note/rest/tie), otherwise alternating ties make Len look like 1,3,5...
-      if (SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE2) {
-        app_flags.Display_ARP_Req = 1;
-        //UI_Display_Arp(); // slows emitted BPM too much: 115 instead of 120 -> use flag instead
-      }
+    }
+    // update display lcd on every running step (note/rest/tie), otherwise alternating ties make Len look like 1,3,5...
+    if (SoftPanel.Mode == Arp && SoftPanel.Page == SOFT_PAGE2) {
+      app_flags.Display_ARP_Req = 1;
+      //UI_Display_Arp(); // slows emitted BPM too much: 115 instead of 120 -> use flag instead
+    }
 #if DEBUG_SEQ
-      Serial.print(F("seqPlayStep = ")); Serial.println(seqPlayStep, DEC); Serial.println();
-      Serial.print(F("play_Seq de seq.ino NteOn interface 1 :: pitch: $")); Serial.print(sequence[seqPlayStep][0], HEX); Serial.print(F(" velo: $")); Serial.print(sequence[seqPlayStep][1], HEX); Serial.print(F(" channel: $")); Serial.println (MIDI_CHANNEL, HEX);
+    Serial.print(F("seqPlayStep = ")); Serial.println(seqPlayStep, DEC); Serial.println();
+    Serial.print(F("play_Seq de seq.ino NteOn interface 1 :: pitch: $")); Serial.print(sequence[seqPlayStep][0], HEX); Serial.print(F(" velo: $")); Serial.print(sequence[seqPlayStep][1], HEX); Serial.print(F(" channel: $")); Serial.println (MIDI_CHANNEL, HEX);
 
 #endif
-    }
   }
 
   // before we reach the gate time, we remove our finger from the key, so we need to kill the last note played (or it will sustain) :
   // kill last resting note when latching Key
   SEQ_HandleTriggerKeyRelease(skipBack);
 
-  // we reach gate time :
-  if (seqTick == sGate) // can be modulated by seqSpeed (= 6) || (playSeqTrigger[3] == false)
+  ++seqTick;
+
+  unsigned char gateEndTick = sGate;
+  if (ui_swing > 0 && seqStepPeriod < gateEndTick)
+    gateEndTick = seqStepPeriod;
+
+  if (seqTick == gateEndTick)
   {
 #if DEBUG_SEQTIK
     Serial.print(F("seqTick = ")); Serial.println( seqTick);
 #endif
-    // extract an element E contained in sequence array, and play it as NoteOff after a delay corresponding to sGate
-    if (ui_seqPlay && seqTriggerActive)
+    // NoteOff at gateEndTick (may be below sGate when swing shortens the off-beat).
+    if (seqPlayStep >= SeqPlaybackSteps())
+      seqPlayStep = 0;
+    unsigned char seq_next = SeqWrappedNext(seqPlayStep);
+    if ((sequence[seqPlayStep][1] == 0) || (sequence[seq_next][1] > 127)) // rest or next step is tie (wrapped ring)
     {
-      if (seqPlayStep >= SeqPlaybackSteps())
-        seqPlayStep = 0;
-      unsigned char seq_next = SeqWrappedNext(seqPlayStep);
-      if ((sequence[seqPlayStep][1] == 0) || (sequence[seq_next][1] > 127)) // rest or next step is tie (wrapped ring)
-      {
-        // do nothing
-      }
-      else if (sequence[seqPlayStep][1] > 127) // if it's a 'tie'
-      {
-        // play pitch of previous note with a zero velocity
-        MatrixDevice_SendNoteOff(device, sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
-        if (arp_send_notes)
-        {
-          MIDI3.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
-        }
-        // reset counter
-        skipBack = 0;
-      }
-      else // play note off normally
-      {
-        MatrixDevice_SendNoteOff(device, sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
-        if (arp_send_notes)
-        {
-          MIDI3.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
-        }
-      }
-
-      // chnage state of released trigger
-      playSeqTrigger[3] = true;
-      // move to the next step: honor a pending live nudge (relative to current step), else advance by
-      // the play direction (Fwd/Rev/PingPong/Random). The nudge replaces the advance — never both.
-      SEQ_StepAdvanceOrNudge();
-#if DEBUG_SEQ
-      Serial.print(F("seqPlayStep = ")); Serial.println(seqPlayStep, DEC); Serial.println();
-      Serial.print(F("play_Seq de seq.ino NteOff interface 1 :: pitch: $")); Serial.print(sequence[seqPlayStep][0], HEX); Serial.print(F(" velo: $")); Serial.print(sequence[seqPlayStep][1], HEX); Serial.print(F(" channel: $")); Serial.println (MIDI_CHANNEL, HEX);
-#endif
+      // do nothing
     }
+    else if (sequence[seqPlayStep][1] > 127) // if it's a 'tie'
+    {
+      // play pitch of previous note with a zero velocity
+      MatrixDevice_SendNoteOff(device, sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
+      if (arp_send_notes)
+      {
+        MIDI3.sendNoteOff(sequence[seqPlayStep - skipBack][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), 0, MIDI_CHANNEL);
+      }
+      // reset counter
+      skipBack = 0;
+    }
+    else // play note off normally
+    {
+      MatrixDevice_SendNoteOff(device, sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
+      if (arp_send_notes)
+      {
+        MIDI3.sendNoteOff(sequence[seqPlayStep][0] - sequence[0][0] + playSeqTrigger[0] + ((TrspB << 2) + (TrspB << 3) - 36), sequence[seqPlayStep][1] - sequence[0][1] + playSeqTrigger[1], MIDI_CHANNEL);
+      }
+    }
+
+    // chnage state of released trigger
+    playSeqTrigger[3] = true;
+    // move to the next step: honor a pending live nudge (relative to current step), else advance by
+    // the play direction (Fwd/Rev/PingPong/Random). The nudge replaces the advance — never both.
+    SEQ_StepAdvanceOrNudge();
+#if DEBUG_SEQ
+    Serial.print(F("seqPlayStep = ")); Serial.println(seqPlayStep, DEC); Serial.println();
+    Serial.print(F("play_Seq de seq.ino NteOff interface 1 :: pitch: $")); Serial.print(sequence[seqPlayStep][0], HEX); Serial.print(F(" velo: $")); Serial.print(sequence[seqPlayStep][1], HEX); Serial.print(F(" channel: $")); Serial.println (MIDI_CHANNEL, HEX);
+#endif
   }
 
-  // increment the tick of seq
-  ++seqTick;
-
-  // loop reset :
-  if (seqTick == (sGate + sGate)) // modulated by ui_aSpeed (=24) arp_div[arp_div_index] // no! note length is fixed and reset occurs at double. work on gates instead
+  if (seqTick == seqStepPeriod)
   {
+    Swing_NotifyStepAdvanced(SWING_ENGINE_SEQ);
     seqTick = 0;
   }
 
