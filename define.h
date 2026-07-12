@@ -134,11 +134,11 @@
 #define CORE_MIRROR_ALL (CORE_MIRROR_INCOMING_CC | CORE_MIRROR_PATCH_NAV | CORE_MIRROR_ARPSEQ_NOTES)
 //#define EEPROM_SYS_BPM 44
 
-/* Chord memory slots 1–3 (global, not per-patch): magic + 3×(count + 6 rel pitch + 6 vel) = 40 B. */
+/* Chord memory slots 1–4 (global, not per-patch): magic + 4×(count + 6 rel pitch + 6 vel) = 53 B. */
 #define EEPROM_CHORD_MAGIC   44
 #define CHORD_EEPROM_MAGIC_LEGACY 0x43  /* stored note-60; load migrates to relative intervals */
 #define CHORD_EEPROM_MAGIC        0x44
-#define EEPROM_CHORD_BASE    45  /* ..83 inclusive */
+#define EEPROM_CHORD_BASE    45  /* ..96 inclusive (4 slots × 13 B) */
 
 extern unsigned char coreMirrorFlags;
 

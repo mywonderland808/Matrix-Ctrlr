@@ -1,17 +1,20 @@
 #ifndef CHORDS_H
 #define CHORDS_H
 
-#define CHORDS_MEM0 0
+#define CHORD_SLOT_COUNT 4
+#define CHORDS_MEM0 0  /* inactive — not a stored slot (tap active slot to disable) */
 #define CHORDS_MEM1 1
 #define CHORDS_MEM2 2
 #define CHORDS_MEM3 3
+#define CHORDS_MEM4 4
 
 extern unsigned char currentChords;
 extern bool learningChord;
 
 void initChords(void);
 void CLEAN_CHORD(unsigned char chordmem);
-void LEARN_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem, bool status);
+bool LEARN_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem, bool status);
+void ChordLearn_Cancel(void);
 void PLAY_CHORD(byte pitch, byte velocity, byte channel, unsigned char chordmem, unsigned char noteType);
 
 void ChordLearn_ResetWriter(unsigned char chordmem);

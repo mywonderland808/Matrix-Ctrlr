@@ -336,9 +336,10 @@ void HandleNoteOff(byte channel, byte pitch, byte velocity)
   
   // chords memory
   if (channel == MIDI_CHANNEL && learningChord == true) {
-    LEARN_CHORD(pitch, velocity, channel, currentChords, 0); // stop feeding the chord memo array (see chords.ino) at the first note released
-    learningChord = false; // stop learning midi chords
+    if (LEARN_CHORD(pitch, velocity, channel, currentChords, 0))
+      learningChord = false;
     UI_Display_Arp(); // update display
+    return;
   }
 
 
