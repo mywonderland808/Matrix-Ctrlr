@@ -444,6 +444,9 @@ unsigned char UI_Arp_SplitModeIsFullKeybed(void)
 /* Flush hold/latch and chord stack while routing is still enabled (ReleaseLatched updates aChord). */
 static void UI_Arp_DisarmArpRouting(void)
 {
+  if (arpRoutingEnabled)
+    ChordMemory_OnArpRoutingDisabled();
+
   if (ui_aHold)
     UI_Arp_SetHold(false);
   else if (latchCounter > 0 || cc64ArpSustainActive)
@@ -452,7 +455,6 @@ static void UI_Arp_DisarmArpRouting(void)
     cc64ArpSustainActive = false;
     ARP_SyncHoldStackEngage();
   }
-  cc64ArpSustainActive = false;
   ARP_DisarmPlayback();
 }
 
@@ -521,10 +523,14 @@ void UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed(void)
 
 void UI_Arp_OnArpRoutingEnabled(unsigned char enabled)
 {
+  if (!enabled)
+    return;
+
+  ChordMemory_OnArpRoutingEnabled();
+
   if (!UI_Arp_SplitModeIsFullKeybed())
     return;
-  if (enabled)
-    UI_Arp_ClearSeqRoutingState();
+  UI_Arp_ClearSeqRoutingState();
 }
 
 void UI_Arp_OnSeqRoutingEnabled(void)
@@ -532,8 +538,7 @@ void UI_Arp_OnSeqRoutingEnabled(void)
   if (!(ui_seqRec || ui_seqPlay))
     return;
 
-  if (currentChords != CHORDS_MEM0)
-    ChordMemory_SetActive(CHORDS_MEM0);
+  ChordMemory_OnSeqRoutingEnabled();
 
   if (UI_Arp_SplitModeIsFullKeybed())
     UI_Arp_ClearArpRoutingState();
@@ -588,11 +593,20 @@ void UI_Arp_SetHold(bool holdOn)
 {
   if (ui_aHold == holdOn)
     return;
-  if (!holdOn)
-    ARP_ReleaseLatchedNoteOffs(true);
+
+  unsigned char wasHoldActive = ARP_HoldMechanismActive();
+
   ui_aHold = holdOn;
   ArpParameters[device][4] = ui_aHold;
   ArpParametersOrig[4] = ui_aHold;
+
+  if (wasHoldActive && !ARP_HoldMechanismActive())
+  {
+    ChordMemory_OnArpHoldDisengaged();
+    ARP_SyncHoldStackEngage();
+    return;
+  }
+
   ARP_SyncHoldStackEngage();
 }
 
@@ -774,13 +788,19 @@ unsigned char UI_Arp_Cc64Consumed(bool pedalDown)
 
   if (arpRoutingEnabled)
   {
+    unsigned char flushChordsBeforeSync = 0;
+
     if (pedalDown)
       cc64ArpSustainActive = true;
     else if (cc64ArpSustainActive)
     {
-      ARP_ReleaseLatchedNoteOffs(true);
+      unsigned char wasHoldActive = ARP_HoldMechanismActive();
       cc64ArpSustainActive = false;
+      flushChordsBeforeSync = (wasHoldActive && !ARP_HoldMechanismActive());
     }
+
+    if (flushChordsBeforeSync)
+      ChordMemory_OnArpHoldDisengaged();
     ARP_SyncHoldStackEngage();
     consumed = 1;
   }
