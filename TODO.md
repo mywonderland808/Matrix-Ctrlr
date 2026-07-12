@@ -1,134 +1,110 @@
 # TODO — future work
 
-**Priorities** are ordered product goals. **Backlog** collects smaller items migrated from code comments and docs.
+Product ideas and planned directions. Each entry is enough context to open a **Cursor plan** for implementation — not an implementation plan itself.
 
-**Release QA** stays in [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md) and [docs/TEST_PLAN.md](docs/TEST_PLAN.md) — not duplicated here.
+**Bench / release QA** lives in [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md) and [docs/TEST_PLAN.md](docs/TEST_PLAN.md) only.
 
-**Inline `TODO` / `FIXME` in source** mark work at a specific line (bugs, wiring). This file is for cross-cutting ideas; do not delete in-code markers unless their text was moved here.
+**Inline `TODO` / `FIXME` in source** mark line-local work; this file is for cross-cutting goals.
 
 ---
 
 ## Priorities
 
-### 1. Menu pages (reorder, structure, wording)
+### 1. Menu polish (all modes)
 
-Reorder and restructure CONFIGURE / PATCH / EDIT / ARP / FILTER pages for clearer logic and more intuitive flow. Review labels and status text on every page.
+**Idea:** Reorder and clarify CONFIGURE, PATCH, EDIT, ARP, and FILTER menus — labels, PAGE flow, soft-key semantics, and 20×2 column alignment under keys (see REGRESSION §9).
 
-- UI label rules: [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md) §9
-- Soft-key semantics: `ui_softkey_semantics.h`, `ui_softkey_semantics.ino`
-- LCD/key alignment: REGRESSION §9 (`LCD_SOFTKEY_COL1..5` in `ui_cfg.h`)
+**CONFIGURE focus:** GLB four-page chain, hub wording, EEPROM ops, MST vs GLB, zone editor, PAGE LED hints.
 
-### 2. ARP and SEQ
+**ARP focus:** Residual pass after hub/CHD/SWG — PAGE chain polish, headers, status text, F1/F2 transport wording.
 
-Continue clock/gate/split/preset work; see REGRESSION §13 and §16.
+**EDIT / PATCH / FILTER:** Same column-alignment and arm/disarm conventions as CFG (many EDIT pages predate `LCD_SOFTKEY_COL*`).
 
-- **Pattern modulation:** motif-specific reordering of `aChordPlay` from `aChordSorted` is still unimplemented (`arp.ino` ~687 clock path, ~868 gate path; comment in both).
-- **SEQ shift+scrub audition:** deferred; see [Backlog](#seq-shiftscrub-audition-deferred) below.
+**References:** [docs/REGRESSION_CHECKLIST.md](docs/REGRESSION_CHECKLIST.md) §9; `ui_softkey_semantics.*`; `ui_cfg.h` column constants (CFG already uses them).
 
-### 3. Swing / timing — next phases
+---
 
-**Shipped in 1.43 (regression, not TODO):** global `ui_swing` on SWG page, pair-preserving INTCLK shuffle, per-engine ARP/SEQ phase, Trg/mTg defer, gate clamp on short swung steps. See REGRESSION §13 (SWG bullet) and `swing.ino`.
+### 2. ARP pattern modulation
 
-**Product ideas:**
+**Idea:** Arpeggiator motifs should reorder which chord notes play (`aChordPlay` from sorted chord), not only transpose the held chord. Engine hooks exist but behavior is not wired.
 
-| Idea | Notes |
-|------|--------|
-| **Sub-step NoteOn delay (ARP)** | When `aDiv > 6`, delay NoteOn within the step so shuffle stays at true 1/16 feel at all ARP rates (not only when base period is 6 ticks) |
-| **Perceptual curve** | Optional sqrt or piecewise map on `ui_swing` so low values are gentler before the Linn 50→67% range kicks in audibly |
-| **MID/s24 bar sync** | Long-run DAW grid alignment on external MIDI clock — pair length is conserved per step, but bar phase vs host may still need audit |
-| **Gate path QA** | `Swing_FirstNotePermille()` is shared between INTCLK and Trg/mTg defer; verify all three clock sources audibly match at 25/50/100% swing |
-| **Humanize layer** | Small random micro-delay on off-beats only, separate from deterministic swing |
+**Open:** Which motifs need custom order vs transpose-only; gate-clock path parity with internal clock.
 
-**Engine / UI refactors:**
+---
 
-| Item | Notes |
-|------|--------|
-| **ARP page-nav table** | Add `arp_page_next()` beside `arp_shift_prev_page()` in `softpanel.ino`; replace hand-coded `DIN_PAGE` targets in `ui_arp.ino` |
-| **`LCD_SOFTKEY_COL*` on ARP pages** | SWG (TrA/TrS), hub arrows/slots, Shared Setup BPM still use magic columns; CHD row 1 uses digit offset (10/14/18) by design |
-| **ARP idle fast-path** | Mirror SEQ early return in `ARP_PlayFromClockTick` when `!active_arp` (audit `lastNote` cleanup on deactivation) |
-| **Gate fan-out guards** | Skip `ARP_PlayFromGateEdge` / `SEQ_PlayFromGateEdge` when that engine is inactive |
-| **Hub save overlay** | Use `LCD_PrintTempRow()` instead of manual row-1 blank in `UI_Arp_HubShowSaveMessage()` |
-| **Swing reset on transport / patch clock** | `Swing_ResetBeatPhase()` runs on CFG CLK change; also consider `ArpParameters_Load` when `systmClock` changes, `onClockStart()`, Trg BPM change |
-| **Shared timing helpers** | Gate clamp is inline in ARP and SEQ today; optional extract: `Arp_BaseStepTicks`, `Seq_BaseStepTicks`, `Timing_GateEndTick` |
+### 3. SEQ shift+scrub audition
 
-### 4. Chord mode — ideas
+**Idea:** While browsing steps (REC cursor or idle play cue), **Shift + encoder / ±** plays a short preview of that step; plain scrub stays silent. No preview during latched or running playback.
 
-- Learn on lowest-note-off vs all-notes-off
-- Per-interval velocity
+**Open:** Preview pitch when no trigger key yet; rest/tie handling; Core OUT routing (N2D).
 
-(CHD page slot UI `[1][2][3]` with symbols under digits is done — REGRESSION §13.)
+---
 
-### 5. Dead code and French leftovers
+### 4. Swing — next phases
 
-Extend [docs/DEAD_CODE_REVIEW_REPORT.md](docs/DEAD_CODE_REVIEW_REPORT.md) per removal batch (compile + regression).
+**Ideas:**
 
-**French / legacy comment sweep (examples):**
+| Idea | Why |
+|------|-----|
+| Finer shuffle at slow ARP rates | Keep a musical 1/16 feel when step periods are longer than a 16th |
+| Gentler low-end curve | Low swing values audible too late; optional perceptual mapping |
+| External clock bar phase | Long DAW runs — does pair-wise shuffle stay grid-aligned? |
+| Cross-clock consistency | INTCLK, Trg, and mTg should feel similar at the same swing setting |
+| Humanize | Optional small random off-beat delay, separate from deterministic swing |
 
-- `ADC.ino`, `router.ino` — `Globales variables` → English section headers
-- `seq.ino` ~482 — `liaison` → “tie”
+**Hygiene (only when editing timing/UI code):** keep ARP PAGE nav, column layout, inactive-engine gate handling, and swing phase reset consistent across pages.
 
-### 6. User manual
+---
 
-Add `docs/USER_MANUAL.md` (or split by mode: PATCH, EDIT, ARP, CFG). Link from [README.md](README.md) when started.
+### 5. Chord mode
+
+**Ideas:**
+
+- **Relative velocity voicing:** scale learned per-note velocities against a reference (e.g. lowest note) so trigger velocity sets overall level but keeps learned balance (e.g. stronger 5th). Ratio form: `played[i] = clamp(trigger × stored[i] / stored[ref])`; equal stored values → same as today. Clamp 1–127; guard zero stored velocities
+
+---
+
+### 6. User manual and release notes
+
+**Idea:** End-user guide covering PATCH, EDIT, ARP/SEQ (hub, presets, CHD, SWG, REC/PLAY/latch), and CONFIGURE (GLB, MST, zones, mirrors, FORMAT). Link from [README.md](README.md).
+
+**Idea:** Keep [CHANGELOG.md](CHANGELOG.md) and regression checklist aligned with behavior users actually see on hardware.
+
+---
 
 ### 7. Patch morph mode
 
-**Design-first / large.** Instead of device A/B/C/D as four synths, use front-panel keys to pick four **patch corners**; encoder morphs blend A→B→C→D; LEDs show blend position.
+**Idea:** Use four soft keys as **patch corners** (A/B/C/D of sound, not four Matrix ports). Encoder blends between corners; LEDs show position. Large RAM and SysEx cost — design before any code.
 
-- RAM: up to four edit buffers or bankstick slots
-- Touch: `ui_patch.ino`, `device.ino`, soft-panel mode
-- Open: which parameters morph, per-patch vs global mode, SysEx rate to Matrix on morph
+**Open:** Which parameters morph; bankstick vs RAM for corners; live morph rate to Matrix; UI mode vs existing PATCH flow.
 
-### 8. Memory and efficiency
+---
 
-If RAM/flash become tight:
+### 8. Code hygiene
 
-- `SOFTSERIAL_ENABLED` — ~1 KB for two extra MIDI ports (`Matrix_Ctrlr.ino` ~46)
-- Four `EditBuffer` + ARP/SEQ/chord state — quantify before morph
-- PROGMEM vs RAM for LCD / factory tables
-- Debug flags; duplicate macros (`define.h` vs `chaosmatrix.h`) — see Backlog
+**Idea:** Incremental dead-code removal per [docs/DEAD_CODE_REVIEW_REPORT.md](docs/DEAD_CODE_REVIEW_REPORT.md) (compile + regression each batch).
 
-Run `arduino-cli compile --fqbn arduino:avr:mega .` and review RAM/flash report before dropping features.
+**Idea:** English comment sweep in older files (French section headers, legacy terms).
+
+---
+
+### 9. Memory and efficiency
+
+**Idea:** If RAM/flash tighten after morph or new features — quantify `EditBuffer`, ARP/SEQ/chord state, optional soft-serial MIDI ports, PROGMEM vs RAM for tables, debug build flags.
+
+**Trigger:** Run `arduino-cli compile` and review usage before dropping or gating features.
 
 ---
 
 ## Backlog
 
-Smaller implementation gaps not covered above. Hardware QA steps stay in REGRESSION only (e.g. §16.8 bankstick stress).
+Smaller gaps. Hardware stress tests (e.g. bankstick GET under load) stay in REGRESSION §16 only.
 
-| Item | Notes |
-|------|--------|
-| Persist voice group (`ui_groupMode` / `groupMode`, DEV CFG page, 0..5) | Runtime-only today (`group.ino`, `ui_cfg.ino`); pick EEPROM byte, load in `Boot`, save on encoder / exit CFG |
-| EDIT **KEYBOARD** — possible UI additions (see list below) | Today: portamento + keyboard mode only (`ui_keyboard.ino` pages 1–2) |
-| Consolidate overlapping macros `define.h` vs `chaosmatrix.h` | Dedicated pass; avoid semantic drift ([DEAD_CODE_REVIEW_REPORT.md](docs/DEAD_CODE_REVIEW_REPORT.md)) |
-
-### EDIT KEYBOARD — possible future additions
-
-**Already on panel:** portamento mode / rate / velocity-rate; keyboard mode (REASSIGN, ROTATE, UNISON, REAS/ROB); unison legato on/off.
-
-**Synth parameters not in EDIT today (candidates):**
-
-- **Spillover** (Matrix master **M13**, `spillover_enable` in packed masters ~byte 29) — documented in [docs/MATRIX6_MIDI_SYSEX.md](docs/MATRIX6_MIDI_SYSEX.md); not in `EditBuffer` or MST pages 12–17. Could live on EDIT KEYBOARD or **CFG → MST** with omni/mono.
-- **MIDI mono / related globals** — overlap with **MST page 14** (`CH`, omni, CC, PC); avoid duplicating unless EDIT should mirror a subset for patch-editing context.
-
-### SEQ shift+scrub audition (deferred)
-
-**Goal:** Hear the step under the cursor while editing or scrubbing, without MIDI on every encoder detent. Plain scrub stays silent; **Shift + encoder** or **Shift + −/+** triggers a short preview note.
-
-| Mode | Cursor | Shift+scrub behavior |
-|------|--------|----------------------|
-| REC | `seqRecStep` | Preview step at cursor (before overwrite) |
-| PLAY idle (F2, not triggered) | `seqPlayStep` | Preview scrubbed cue |
-| PLAY while running / latched live | — | **No audition** (would fight live output) |
-
-**Pitch / velocity:** Match playback transposition when a trigger exists (`playSeqTrigger[0]` + `ui_TrspB`); otherwise pick a fixed preview root and document on the SEQ page. Rest → silence; tie → silence in v1.
-
-**Implementation sketch:**
-
-1. `SEQ_PreviewStep(stepIndex, …)` in `seq.ino` — non-blocking NoteOff (~80–120 ms via tick counter, not `delay()`).
-2. Hooks in `ui_arp.ino` SOFT_PAGE2 encoder and INC/DEC when Shift held.
-3. Clear preview in `SEQ_SuspendPlaybackForRecord`, `UI_Seq_StopPlayback`, REC off; call `SEQ_ReleaseSoundingNote()` before preview if playback is sounding.
-
-**Complexity:** medium — UI gating + one preview helper + non-blocking NoteOff. No EEPROM or preset changes.
-
-**Out of scope (later):** audition on column-key arm; preview routing via N2D; ARP-style hold preview on PATCH page.
+| Item | Idea |
+|------|------|
+| **Voice group persistence** | DEV page group mode (0–5) is runtime-only; needs EEPROM slot and boot recall |
+| **EDIT KEYBOARD extras** | Patch keyboard mode (P48) is on EDIT KEYBOARD; **spillover** (Matrix master param M13) has no UI yet — decide CFG MST vs EDIT coverage, avoid duplicate controls |
+| **Macro consolidation** | `define.h` vs `chaosmatrix.h` — audit duplicated constants/enums in one pass |
+| **Matrix send policy audit** | Centralize when soft UI may call `SendEditBuffer` / bank dumps (REGRESSION optional note: `SoftUiMatrixOutputAllowed`) |
+| **Soft MIDI thru** | `softMIDITHRU` is off by default (`#customerrequest`); product decision whether to expose on CFG |
+| **`LCD_Display()` stub** | Empty function in `Display.ino` — implement, wire, or delete |
