@@ -344,6 +344,17 @@ Reach **CFG → SYS (KEY5) → EEPROM OPERATIONS**. Every destructive action req
 - [ ] Slot symbols **`*` / `.` / `o`** sit under digits **1 / 2 / 3 / 4** (cols 6/10/14/18).
 - [ ] **K2–K5** toggle slots 1–4; tap active slot again → disables chord memory (no separate master-off key).
 - [ ] Learn ≥2 notes; release **all** held notes → learn completes (not on first note-off). Cancel REC → slot cleared.
+- [ ] **ARP ACT + Shift+F1 hold:** trigger chord root, release → voicing stays in arp stack and keeps arping; **hold off → arp stops** (no lingering chord voicing).
+- [ ] **ARP hold + slot change while trigger held:** re-voices in stack; release after switch latches the **new** slot voicing.
+- [ ] **ARP hold + slot change after trigger released (latched):** stack re-voices to new slot without re-pressing roots.
+- [ ] **CHD trigger held, then F1 (ACT):** no stuck direct notes; voicing moves into arp stack.
+- [ ] **CHD trigger held (no ARP hold), then F1 off:** direct voicing restored; no stuck arp notes.
+- [ ] **CHD + ARP hold/latch, then F1 off:** all notes stop; no stuck direct or arp voicing.
+- [ ] **Shift+F1** with CHD root held (ARP was off): hold key count stays one-per-trigger, not per interval.
+- [ ] **Hold-latched arp stack, then enable CHD slot:** stack re-voices to slot intervals at latched trigger root (lowest pitch when no playArpTrigger).
+- [ ] **Multiple CHD triggers latched → F1 off → F1 on:** all triggers restore into arp stack.
+- [ ] **Disable CHD (tap active slot) under ARP hold, then re-enable slot:** triggers still registered; no re-press required.
+- [ ] **CC64-only hold** with CHD latch: pedal up stops arp (CHD flush before latch release).
 
 ### P.7 WYSIWYG activation (F1 / F2)
 
@@ -395,6 +406,8 @@ Reach **CFG → SYS (KEY5) → EEPROM OPERATIONS**. Every destructive action req
 
 ### P.13 SEQ regression (field test)
 
+- [ ] **SEQ play (no latch):** release trigger key before step gate ends → sequence note stops (no stuck note on INTCLK).
+- [ ] **SEQ play:** F2 off while running → all sequence notes stop.
 - [ ] SEQ play + clock; hold **two** keys in SEQ zone (split) → **no** stuck notes on retrigger/overlap.
 - [ ] High swing + short SEQ steps → no stuck notes (gate clamp on swung off-beats).
 
@@ -477,10 +490,10 @@ Reach **CFG → SYS (KEY5) → EEPROM OPERATIONS**. Every destructive action req
 - [ ] ARP hub: boot slot sync + WYSIWYG F1/F2 activation (§P.1, §P.7)  
 - [ ] ARP menu PAGE / Shift+PAGE chain (§P.2, §K)  
 - [ ] SWG swing: straight / ~50% / 100% on INTCLK; idle SEQ does not break ARP swing (§P.5)  
-- [ ] CHD slot UI alignment + toggle-off (§P.6, §Q)  
+- [ ] CHD slot UI + ARP hold handoff (§P.6, §Q)  
 - [ ] ARP 10 notes / 11th steal / no split double NoteOn (§P.8)  
 - [ ] AxS F1↔F2 mutual activation (§P.7)  
-- [ ] SEQ REC/PLAY/latch + DIR preset recall (§P.9)  
+- [ ] SEQ REC/PLAY/latch + DIR preset recall; trigger release / F2 off leave no stuck notes (§P.13)  
 - [ ] Chord on selected port + power-cycle recall (§Q)  
 - [ ] CFG PAGE / MST GET / LCD temp text clean (§I)  
 
