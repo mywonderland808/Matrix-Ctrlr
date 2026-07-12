@@ -14,7 +14,6 @@
 #include "ui_arp.h"
 #include "seq.h"
 #include "arp.h"
-#include "ui_arp.h"
 #include "din.h"
 #include "device.h"
 #include "swing.h"
@@ -56,6 +55,12 @@ byte aChordSorted[ARP_MAX_NOTES][2];
 byte aChordPlay[ARP_CHORD_PLAY_SLOT_COUNT][2]; // played chord
 byte aChordLatch[ARP_MAX_NOTES][3]; /* notes to release when (un)latching */
 unsigned char latchCounter; // counter for latch release
+
+void ARP_ClearPendingLatch(void)
+{
+  latchCounter = 0;
+}
+
 static bool arpHoldWasActive;
 static bool arpHoldAwaitingNewChord; /* all keys up while hold on → next chord replaces stack */
 static unsigned char arpHoldKeysDownCount;
@@ -343,7 +348,7 @@ void ARP_DisarmPlayback(void)
 static void ARP_ClearStackForHoldReplace(void)
 {
   ARP_KillLastPlayedNote();
-  latchCounter = 0;
+  ARP_ClearPendingLatch();
   arpNoteCount = 0;
   aStep = 0;
   aTik = 0;
@@ -355,12 +360,61 @@ static void ARP_ClearStackForHoldReplace(void)
   }
 }
 
+void ARP_ClearNoteStackForHoldReplace(void)
+{
+  ARP_ClearStackForHoldReplace();
+}
+
+unsigned char ARP_StackNoteCount(void)
+{
+  return arpNoteCount;
+}
+
+unsigned char ARP_LatchedStackTriggerRoot(unsigned char *rootPitch, unsigned char *rootVelocity)
+{
+  unsigned char noteIndex;
+  unsigned char lowestPitch = 127;
+  unsigned char lowestVelocity = 0;
+  bool foundLowest = false;
+
+  if (rootPitch == 0 || rootVelocity == 0)
+    return 0;
+
+  if (playArpTrigger[2] == MIDI_CHANNEL && playArpTrigger[3])
+  {
+    *rootPitch = playArpTrigger[0];
+    *rootVelocity = playArpTrigger[1];
+    return 1;
+  }
+
+  for (noteIndex = 0; noteIndex < arpNoteCount; ++noteIndex)
+  {
+    if (aChord[noteIndex][0] < lowestPitch)
+    {
+      lowestPitch = aChord[noteIndex][0];
+      lowestVelocity = aChord[noteIndex][1];
+      foundLowest = true;
+    }
+  }
+
+  if (!foundLowest)
+    return 0;
+
+  *rootPitch = lowestPitch;
+  *rootVelocity = lowestVelocity;
+  return 1;
+}
+
+static unsigned char ARP_HoldKeysDownCountForEngage(void)
+{
+  return ChordMemory_HoldEngageKeyCount(arpNoteCount);
+}
+
 static void ARP_OnHoldEngaged(void)
 {
-  /* New hold session: keep current stack; discard pending latch from the previous session. */
-  latchCounter = 0;
+  ARP_ClearPendingLatch();
   arpHoldAwaitingNewChord = (arpNoteCount == 0);
-  arpHoldKeysDownCount = arpNoteCount;
+  arpHoldKeysDownCount = ARP_HoldKeysDownCountForEngage();
 }
 
 static void ARP_OnHoldDisengaged(void)
@@ -374,8 +428,8 @@ void ARP_InitHoldStackState(void)
 {
   arpHoldWasActive = (ARP_HoldMechanismActive() != 0);
   arpHoldAwaitingNewChord = (arpNoteCount == 0);
-  arpHoldKeysDownCount = arpHoldWasActive ? arpNoteCount : 0;
-  latchCounter = 0;
+  arpHoldKeysDownCount = arpHoldWasActive ? ARP_HoldKeysDownCountForEngage() : 0;
+  ARP_ClearPendingLatch();
 }
 
 void ARP_SyncHoldStackEngage(void)
@@ -440,13 +494,63 @@ static void ARP_RemovePitchFromStack(unsigned char pitch)
   }
 }
 
-/* Chord trigger release: always remove from stack (ignore hold latch) and stop sounding notes. */
+/* Chord interval release without hold: remove from stack immediately. */
 void ARP_ChordReleasePitch(unsigned char pitch)
 {
   if (!arpRoutingEnabled)
     return;
 
   ARP_RemovePitchFromStack(pitch);
+}
+
+static bool ARP_AppendPitchToStack(unsigned char pitch, unsigned char velocity)
+{
+  for (unsigned char noteIndex = 0; noteIndex < arpNoteCount; ++noteIndex)
+  {
+    if (pitch == aChord[noteIndex][0])
+    {
+      aChord[noteIndex][1] = velocity;
+      return false;
+    }
+  }
+
+  if (arpNoteCount < ARP_MAX_NOTES)
+  {
+    aChord[arpNoteCount][0] = pitch;
+    aChord[arpNoteCount][1] = velocity;
+    ++arpNoteCount;
+  }
+  else
+  {
+    for (unsigned char shiftIndex = 0; shiftIndex + 1 < ARP_MAX_NOTES; ++shiftIndex)
+    {
+      aChord[shiftIndex][0] = aChord[shiftIndex + 1][0];
+      aChord[shiftIndex][1] = aChord[shiftIndex + 1][1];
+    }
+    aChord[ARP_MAX_NOTES - 1][0] = pitch;
+    aChord[ARP_MAX_NOTES - 1][1] = velocity;
+  }
+  return true;
+}
+
+/* Slot re-voice: add interval without hold-replace or key-down counting. */
+void ARP_ChordStackAddPitch(unsigned char pitch, unsigned char velocity)
+{
+  if (!arpRoutingEnabled)
+    return;
+
+  ARP_AppendPitchToStack(pitch, velocity);
+  if (arpNoteCount > 0)
+    active_arp = true;
+}
+
+void ARP_ChordPreserveHoldKeysDown(unsigned char keysDownCount)
+{
+  if (!ARP_HoldMechanismActive())
+    return;
+
+  arpHoldKeysDownCount = keysDownCount;
+  arpHoldAwaitingNewChord = (keysDownCount == 0);
 }
 
 void ARP_ChordReleaseFinished(void)
@@ -486,6 +590,11 @@ unsigned char ARP_HoldKeysDownCountForChord(void)
   return arpHoldKeysDownCount;
 }
 
+unsigned char ARP_HoldAwaitingNewChord(void)
+{
+  return (unsigned char)arpHoldAwaitingNewChord;
+}
+
 void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned char channel, unsigned char type)
 {
   // updating the notestack
@@ -503,22 +612,7 @@ void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned c
         return;
       }
 
-      // remove element from aChord
-      for (unsigned char i = 0; i < arpNoteCount; i++) // compare all ARP notes to find the NoteOff to remove
-      {
-        if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
-        {
-          for (unsigned char j = i; (j + 1) < arpNoteCount; j++)
-          {
-            aChord [j][0] = aChord [j + 1][0];
-            aChord [j][1] = aChord [j + 1][1];
-          }
-          // decrease length
-          --arpNoteCount; // there are null elements in the chord (arpNoteCount = 0)
-          if (arpNoteCount == 255) arpNoteCount = 0;
-          break; // return;
-        }
-      }
+      ARP_RemovePitchFromStack(pitch);
       break;
 
     case 1: // noteOn
@@ -531,57 +625,13 @@ void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned c
           arpHoldKeysDownCount = 0;
         }
       }
-      for (unsigned char i = 0; i < arpNoteCount; i++)
-      {
-        if (pitch == aChord[i][0])
-        {
-          aChord[i][1] = velocity; // re-press: update velocity only, do not count as new key down
-          return;
-        }
-      }
-      /* New pitch — count it now, after confirming it is not a re-press. */
-      if (ARP_HoldMechanismActive())
-      {
-        if (arpHoldKeysDownCount < 255)
-          ++arpHoldKeysDownCount;
-      }
-      if (arpNoteCount < ARP_MAX_NOTES)
-      {
-        aChord[arpNoteCount][0] = pitch;
-        aChord[arpNoteCount][1] = velocity;
-        ++arpNoteCount;
-      }
-      else
-      {
-        /* Stack full: drop oldest (FIFO) so new key still enters the arp. */
-        for (unsigned char shiftIndex = 0; shiftIndex + 1 < ARP_MAX_NOTES; ++shiftIndex)
-        {
-          aChord[shiftIndex][0] = aChord[shiftIndex + 1][0];
-          aChord[shiftIndex][1] = aChord[shiftIndex + 1][1];
-        }
-        aChord[ARP_MAX_NOTES - 1][0] = pitch;
-        aChord[ARP_MAX_NOTES - 1][1] = velocity;
-      }
+      if (ARP_AppendPitchToStack(pitch, velocity) && ARP_HoldMechanismActive()
+          && arpHoldKeysDownCount < 255)
+        ++arpHoldKeysDownCount;
       break;
 
     case 3: // HOLD Notes released (act like notesOff events)
-      // remove element from aChord
-      for (unsigned char i = 0; i < arpNoteCount; i++) // compare all ARP notes to find the NoteOff to remove
-      {
-        if (aChord[i][0] == pitch) // replace i-th note by i+1-th until end of array
-        {
-          for (unsigned char j = i; (j + 1) < arpNoteCount; j++)
-          {
-            aChord [j][0] = aChord [j + 1][0];
-            aChord [j][1] = aChord [j + 1][1];
-          }
-          // decrease length
-          --arpNoteCount; // there are null elements in the chord (arpNoteCount = 0)
-          //if (arpNoteCount < 0) arpNoteCount = 0; <- warning: comparison is always false for unsigned type
-          if (arpNoteCount == 255) arpNoteCount = 0;
-          break; // return;
-        }
-      }
+      ARP_RemovePitchFromStack(pitch);
       break;
 
     default:

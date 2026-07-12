@@ -36,6 +36,13 @@ extern void ARP_PlayFromClockTick(void);
 extern void ARP_PlayFromGateEdge(bool gateHigh);
 extern void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned char channel, unsigned char type);
 extern void ARP_ChordReleasePitch(unsigned char pitch);
+extern void ARP_ChordStackAddPitch(unsigned char pitch, unsigned char velocity);
+extern void ARP_ChordPreserveHoldKeysDown(unsigned char keysDownCount);
+extern unsigned char ARP_HoldAwaitingNewChord(void);
+extern void ARP_ClearPendingLatch(void);
+extern void ARP_ClearNoteStackForHoldReplace(void);
+extern unsigned char ARP_StackNoteCount(void);
+extern unsigned char ARP_LatchedStackTriggerRoot(unsigned char *rootPitch, unsigned char *rootVelocity);
 extern void ARP_ChordReleaseFinished(void);
 extern void ARP_ChordHoldAfterTriggerOn(unsigned char holdKeysDownBefore);
 extern void ARP_ChordHoldAfterTriggerReleased(void);
@@ -48,6 +55,8 @@ extern void ARP_SyncHoldStackEngage(void);
 extern void ARP_InitHoldStackState(void);
 extern void ARP_KillLastPlayedNote(void);
 extern void ARP_DisarmPlayback(void);
+
+extern unsigned char ChordMemory_HoldEngageKeyCount(unsigned char arpStackNoteCount);
 
 extern void Active_Arp(unsigned char state);
 extern void ArpegiateOption(unsigned char device_arp, unsigned char evnt0, unsigned char evnt1, unsigned char evnt2, unsigned char option);
