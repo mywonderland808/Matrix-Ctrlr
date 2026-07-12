@@ -421,6 +421,71 @@ void Active_Arp(unsigned char state)
 /////////////////////////////////////////////////////////////////////////////////////
 // update aChord array (from router.ino)
 /////////////////////////////////////////////////////////////////////////////////////
+static void ARP_RemovePitchFromStack(unsigned char pitch)
+{
+  for (unsigned char noteIndex = 0; noteIndex < arpNoteCount; ++noteIndex)
+  {
+    if (aChord[noteIndex][0] != pitch)
+      continue;
+
+    for (unsigned char shiftIndex = noteIndex; (shiftIndex + 1) < arpNoteCount; ++shiftIndex)
+    {
+      aChord[shiftIndex][0] = aChord[shiftIndex + 1][0];
+      aChord[shiftIndex][1] = aChord[shiftIndex + 1][1];
+    }
+    --arpNoteCount;
+    if (arpNoteCount == 255)
+      arpNoteCount = 0;
+    return;
+  }
+}
+
+/* Chord trigger release: always remove from stack (ignore hold latch) and stop sounding notes. */
+void ARP_ChordReleasePitch(unsigned char pitch)
+{
+  if (!arpRoutingEnabled)
+    return;
+
+  ARP_RemovePitchFromStack(pitch);
+}
+
+void ARP_ChordReleaseFinished(void)
+{
+  if (arpNoteCount != 0)
+    return;
+
+  active_arp = false;
+  aTik = 0;
+  aStep = 0;
+  ARP_KillLastPlayedNote();
+}
+
+void ARP_ChordHoldAfterTriggerReleased(void)
+{
+  if (!ARP_HoldMechanismActive())
+    return;
+
+  if (arpHoldKeysDownCount > 0)
+    --arpHoldKeysDownCount;
+  if (arpHoldKeysDownCount == 0)
+    arpHoldAwaitingNewChord = true;
+}
+
+/* Chord trigger = one physical key; undo per-interval hold increments from ARP_UpdateNoteStack. */
+void ARP_ChordHoldAfterTriggerOn(unsigned char holdKeysDownBefore)
+{
+  if (!ARP_HoldMechanismActive())
+    return;
+
+  if (arpHoldKeysDownCount > holdKeysDownBefore)
+    arpHoldKeysDownCount = holdKeysDownBefore + 1;
+}
+
+unsigned char ARP_HoldKeysDownCountForChord(void)
+{
+  return arpHoldKeysDownCount;
+}
+
 void ARP_UpdateNoteStack(unsigned char pitch, unsigned char velocity, unsigned char channel, unsigned char type)
 {
   // updating the notestack
