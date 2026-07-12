@@ -340,10 +340,10 @@ Reach **CFG → SYS (KEY5) → EEPROM OPERATIONS**. Every destructive action req
 
 ### P.6 CHD page (page 5)
 
-- [ ] Row 0: `CHD` + `[1][2][3]`; row 1: **K1 REC** (`REC*` while learning).
-- [ ] Slot symbols **`*` / `.` / `o`** sit under digits **1 / 2 / 3** (not under `[`).
-- [ ] **K3–K5** toggle slots; tap active slot again → disables chord memory (no separate master-off key).
-- [ ] **K2** has no action.
+- [ ] Row 0: `CHD [1][2][3][4]`; row 1: **K1 REC** (fixed `REC ` label).
+- [ ] Slot symbols **`*` / `.` / `o`** sit under digits **1 / 2 / 3 / 4** (cols 6/10/14/18).
+- [ ] **K2–K5** toggle slots 1–4; tap active slot again → disables chord memory (no separate master-off key).
+- [ ] Learn ≥2 notes; release **all** held notes → learn completes (not on first note-off). Cancel REC → slot cleared.
 
 ### P.7 WYSIWYG activation (F1 / F2)
 
@@ -414,7 +414,7 @@ Reach **CFG → SYS (KEY5) → EEPROM OPERATIONS**. Every destructive action req
 
 - [ ] PATCH receive with STORE mode from Core IN → patch on bankstick; MIDI not stalled during I2C.
 - [ ] **100-patch bank GET** on port A → F1 LED progress; all 100 slots on bankstick; no misalignment.
-- [ ] Learn chord slots 1–3; power-cycle → recall still works.
+- [ ] Learn chord slots 1–4; power-cycle → recall still works.
 
 ---
 
