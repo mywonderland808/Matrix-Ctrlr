@@ -3,7 +3,7 @@
 
 
     Created by Julien VOIRIN on 07/02/11. on midibox plateform
-    Copyright 2011 __MyCompanyName__. All rights reserved.
+    Copyright 2017 Alpes Machines. All rights reserved.
 
 */
 #ifndef MEMO_H
