@@ -9,6 +9,9 @@
 #include "memo.h"
 #include "seq.h"
 #include "arpseq_presets.h"
+#include "Display.h"
+#include "chords.h"
+#include "swing.h"
 
 #define BPM_Max 230 // less than 255
 #define BPM_min 20 // more than 0
@@ -369,9 +372,60 @@ static unsigned char arp_snap_page = 255;
 
 // PRESET page (SOFT_PAGE6): dual-column ARP/SEQ manager.
 //   arp_preset_active_side: 0 = ARP column (K1), 1 = SEQ column (K5) — LOAD/SAVE act on it.
-//   arp_preset_sel[side]: browsed slot per side (0..15). K1/K5 arm the slot-select encoder.
+//   arp_preset_sel[side]: browsed slot per side (0..15). K2/K4 arm the slot-select encoder.
 static unsigned char arp_preset_active_side = 0;
 static unsigned char arp_preset_sel[2] = {0, 0};
+
+static void UI_Arp_PrintPresetSlot(unsigned char side);
+
+static void UI_Arp_HubPaintDownArrow(unsigned char column)
+{
+  lcd.setCursor(column, 1);
+  lcd.print('[');
+  lcd.write((byte)6);
+  lcd.print(']');
+}
+
+static void UI_Arp_HubPaintRow1(void)
+{
+  if (Shift)
+  {
+    lcd.setCursor(0, 1);
+    lcd.print(F("SAV"));
+    lcd.setCursor(8, 1);
+    lcd.print(F("SAV"));
+  }
+  else
+  {
+    UI_Arp_HubPaintDownArrow(0);
+    UI_Arp_HubPaintDownArrow(8);
+  }
+  UI_Arp_HubPaintDownArrow(16);
+  lcd.setCursor(4, 1);
+  UI_Arp_PrintPresetSlot(0);
+  lcd.setCursor(12, 1);
+  UI_Arp_PrintPresetSlot(1);
+}
+
+static void UI_Arp_HubShowSaveMessage(unsigned char side)
+{
+  lcd.setCursor(0, 1);
+  lcd.print(F("                    "));
+  lcd.setCursor(0, 1);
+  if (side)
+  {
+    lcd.print(F("SEQ slot "));
+    LCD_PrintBCD2((unsigned char)(arp_preset_sel[1] + 1));
+    lcd.print(F(" saved"));
+  }
+  else
+  {
+    lcd.print(F("ARP slot "));
+    LCD_PrintBCD2((unsigned char)(arp_preset_sel[0] + 1));
+    lcd.print(F(" saved"));
+  }
+  elapsedTime = 0;
+}
 
 // BPM field on ARP setup page: show numeric value while turning (and briefly after); idle shows
 // external clock labels (Mid, s24, …). INT is internal clock — no separate label, show BPM when idle.
@@ -761,8 +815,13 @@ static void UI_Arp_UpdateEncoderFocusFromSelection(void)
         arp_encoder_focus = Edit5;
       break;
     case SOFT_PAGE3:
-      // Shared Setup: K2 SPL, K3 BPM, K4 TrA, K5 TrS are encoder-armed (K1 MOD is a toggle).
-      if (SoftPanel.EditButton >= Edit2 && SoftPanel.EditButton <= Edit5)
+      // Shared Setup: K2 SPL, K3 BPM are encoder-armed (K1 MOD is a toggle).
+      if (SoftPanel.EditButton == Edit2 || SoftPanel.EditButton == Edit3)
+        arp_encoder_focus = SoftPanel.EditButton;
+      break;
+    case SOFT_PAGE4:
+      if (SoftPanel.EditButton == Edit1 || SoftPanel.EditButton == Edit4
+          || SoftPanel.EditButton == Edit5)
         arp_encoder_focus = SoftPanel.EditButton;
       break;
     case SOFT_PAGE6:
@@ -929,7 +988,7 @@ void UI_Display_Arp()
       lcd.print(F("x"));
       LCD_PrintBCD1(ui_aMltp);
 
-      // groove
+      // gate (GAT column)
       lcd.setCursor(13, 1);
       LCD_PrintBCD2(ui_aGate);
 
@@ -1104,16 +1163,12 @@ void UI_Display_Arp()
       }
       break;
 
-    case SOFT_PAGE3: // Shared Setup (ARP+SEQ): split routing, tempo, transpose
+    case SOFT_PAGE3: // Shared Setup (ARP+SEQ): split routing and tempo
       /*
         01234567890123456789
-        MOD SPL BPM TrA TrS
-        AxS ---  120   0   0
-        Shared by both modes. K1 MOD cycles AxS/A/S/S/A (AxS = full keybed, ARP xor SEQ);
-        K2 SPL split note (--- in AxS); K3 BPM (clock-mode label under external clock);
-        K4 TrA arp transpose; K5 TrS seq transpose. Transpose is performance-only (not stored
-        in presets); BPM is the global tempo. GRV/SEND moved off here (GRV -> Phase 2 SWG,
-        SEND -> CONFIGURE MISC page).
+        MOD SPL BPM
+        AxS ---  120
+        K1 MOD cycles AxS/A/S/S/A; K2 SPL split note; K3 BPM. TrA/TrS on SWG page.
       */
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
@@ -1124,7 +1179,7 @@ void UI_Display_Arp()
       {
         LCD_Clear();
         lcd.setCursor(0, 0);
-        lcd.print(F("MOD SPL BPM TrA TrS "));
+        lcd.print(F("MOD SPL BPM       "));
       }
 
       // MOD (K1): split mode
@@ -1169,34 +1224,73 @@ void UI_Display_Arp()
           }
         }
       }
+      break;
 
-      // TrA (K4) / TrS (K5): performance transpose, center (raw 3) shows "  0"
-      lcd.setCursor(12, 1);
-      LCD_Display7BitSigned(ui_TrspA - 3);
-      lcd.print(F(" "));
-      lcd.setCursor(16, 1);
-      LCD_Display7BitSigned(ui_TrspB - 3);
-      lcd.print(F(" "));
+    case SOFT_PAGE4: // performance: swing + transpose (not stored in presets)
+      /*
+        01234567890123456789
+        SWG         TrA TrS
+         54%         0   0
+        K1 SWG (col 0); K4 TrA / K5 TrS at cols 12/16 (keys 13/17).
+      */
+      DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);
+      DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);
+      DOUT_PinSet1(DIN_ConfigMap[DIN_ARP].dout_pin);
+      DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
+      if (SoftPanel.IsNewPage)
+      {
+        LCD_Clear();
+        lcd.setCursor(0, 0);
+        lcd.print(F("SWG "));
+        lcd.setCursor(12, 0);
+        lcd.print(F("TrA "));
+        lcd.setCursor(16, 0);
+        lcd.print(F("TrS "));
+      }
+      if (!UI_TempMessageActive())
+      {
+        lcd.setCursor(0, 1);
+        if (ui_swing >= 100)
+          lcd.print(F("100%"));
+        else if (ui_swing >= 10)
+        {
+          lcd.print(' ');
+          LCD_PrintBCD2(ui_swing);
+          lcd.print('%');
+        }
+        else
+        {
+          lcd.print(F("  "));
+          lcd.print((char)('0' + ui_swing));
+          lcd.print('%');
+        }
+        lcd.setCursor(4, 1);
+        lcd.print(F("        "));
+        lcd.setCursor(12, 1);
+        LCD_Display7BitSigned(ui_TrspA - 3);
+        lcd.print(F(" "));
+        lcd.setCursor(16, 1);
+        LCD_Display7BitSigned(ui_TrspB - 3);
+        lcd.print(F(" "));
+      }
       break;
 
     case SOFT_PAGE5: // chord memory
       /*
-        ARP PAGE
-        []  []   [ ]  []  []
         01234567890123456789
-        CHORDS   [1][2][3]
-        REC       *  .  .
+        CHD     [1] [2] [3]
+        REC        *   .   .
+        K1 REC (col 0); K3–K5 slot toggle under digit in [n] (cols 10, 14, 18). K2 unused.
       */
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);   // off
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);    // off
       DOUT_PinSet1(DIN_ConfigMap[DIN_ARP].dout_pin);
       DOUT_PinSet_Keypanel(0, 0, 0, 0, 0, 0);
-      // 1st line
       if (SoftPanel.IsNewPage)
       {
         LCD_Clear();
         lcd.setCursor(0, 0);
-        lcd.print(F("CHORDS"));
+        lcd.print(F("CHD "));
         lcd.setCursor(9, 0);
         lcd.print(F("[1]"));
         lcd.setCursor(13, 0);
@@ -1204,38 +1298,28 @@ void UI_Display_Arp()
         lcd.setCursor(17, 0);
         lcd.print(F("[3]"));
       }
-      // 2nd line
-      lcd.setCursor(0, 1);
-      lcd.print(F("REC      "));
+      if (!UI_TempMessageActive())
+      {
+        lcd.setCursor(0, 1);
+        if (learningChord)
+          lcd.print(F("REC*"));
+        else
+          lcd.print(F("REC"));
 
-      // mem1
-      lcd.setCursor(9, 1);
-      if (currentChords == CHORDS_MEM1 && learningChord) {
-        lcd.print(F(" o "));
-      } else if (currentChords == CHORDS_MEM1) {
-        lcd.print(F(" * "));
-      } else {
-        lcd.print(F(" . "));
-      }
-
-      // mem2
-      lcd.setCursor(13, 1);
-      if (currentChords == CHORDS_MEM2 && learningChord) {
-        lcd.print(F(" o "));
-      } else if (currentChords == CHORDS_MEM2) {
-        lcd.print(F(" * "));
-      } else {
-        lcd.print(F(" . "));
-      }
-
-      // mem3
-      lcd.setCursor(17, 1);
-      if (currentChords == CHORDS_MEM3 && learningChord) {
-        lcd.print(F(" o "));
-      } else if (currentChords == CHORDS_MEM3) {
-        lcd.print(F(" * "));
-      } else {
-        lcd.print(F(" . "));
+        {
+          static const unsigned char chordSlotCol[] = {10, 14, 18};
+          static const unsigned char chordSlotMem[] = {CHORDS_MEM1, CHORDS_MEM2, CHORDS_MEM3};
+          for (unsigned char slotIndex = 0; slotIndex < 3; ++slotIndex)
+          {
+            lcd.setCursor(chordSlotCol[slotIndex], 1);
+            if (currentChords == chordSlotMem[slotIndex] && learningChord)
+              lcd.print('o');
+            else if (currentChords == chordSlotMem[slotIndex])
+              lcd.print('*');
+            else
+              lcd.print('.');
+          }
+        }
       }
 
 #if DEBUG_CHORDM
@@ -1247,16 +1331,12 @@ void UI_Display_Arp()
     case SOFT_PAGE6: // ARP/SEQ preset HUB — the ARP landing page (dual column, auto-load on browse)
       /*
         01234567890123456789
-        ARP MEM SEQ MEM
-        [v] 14* [v] 10  SAV   (v = DOWN-arrow glyph customChar6)
-        Hub landing when the ARP button is pressed. ARP = K1/K2, SEQ = K3/K4, SAVE = K5.
-        K1 `[down]` jumps to the ARP detail page, K3 `[down]` jumps to the SEQ detail page. The row-0
-        ARP/SEQ header names the target; the bracketed DOWN arrow reads as "press this key to open
-        that page" (bracket = key, matching CHORDS [1][2][3]). Down-arrow (not `>`/play triangle)
-        so it can't be mistaken for activating ARP/SEQ.
-        K2 arms the ARP slot, K4 arms the SEQ slot (LED shows which); turning the encoder browses the
-        armed side and LOADS each slot live (empty user slot = no-op, so live edits survive).
-        K5 SAV writes live state to the armed slot. '*' = empty user slot (slots 9..16).
+        ARP MEM SEQ MEM CHD
+        [v] 14* [v] 10  [v]   (v = DOWN-arrow glyph customChar6)
+        Hub landing when the ARP button is pressed. K1/K3 `[down]` jump to ARP/SEQ detail pages;
+        Shift+K1/K3 save the live preset into the displayed slot (row-1 temp message, full row cleared).
+        With Shift held, row-1 K1/K3 labels show SAV instead of [v]. K5 always [v] -> CHD.
+        K2/K4 arm slot browse (encoder auto-loads). K5 `[down]` jumps to CHD page. '*' = empty user slot.
       */
       DOUT_PinSet0(DIN_ConfigMap[DIN_PATCH].dout_pin);
       DOUT_PinSet0(DIN_ConfigMap[DIN_EDIT].dout_pin);
@@ -1267,22 +1347,12 @@ void UI_Display_Arp()
         LCD_Clear();
         lcd.setCursor(0, 0);
         lcd.print(F("ARP MEM SEQ MEM"));
-        lcd.setCursor(0, 1);          // K1: open ARP detail -> [down]
-        lcd.print('[');
-        lcd.write((byte)6);           // customChar6 = DOWN arrow ("press to open")
-        lcd.print(']');
-        lcd.setCursor(8, 1);          // K3: open SEQ detail -> [down]
-        lcd.print('[');
-        lcd.write((byte)6);
-        lcd.print(']');
-        lcd.setCursor(16, 1);
-        lcd.print(F("SAV"));          // K5: save armed slot
+        lcd.setCursor(16, 0);
+        lcd.print(F("CHD"));
       }
 
-      lcd.setCursor(4, 1);
-      UI_Arp_PrintPresetSlot(0);      // K2: ARP slot (cols 4-6)
-      lcd.setCursor(12, 1);
-      UI_Arp_PrintPresetSlot(1);      // K4: SEQ slot (cols 12-14)
+      if (!UI_TempMessageActive())
+        UI_Arp_HubPaintRow1();
       break;
 
     default: break;
@@ -1338,12 +1408,11 @@ void UI_Handle_Arp()
       break;
   }
 
-  if (SoftPanel.Page == SOFT_PAGE3) ///////// Shared Setup: MOD SPL BPM TrA TrS (both modes) /////////
+  if (SoftPanel.Page == SOFT_PAGE3) ///////// Shared Setup: MOD SPL BPM (both modes) /////////
   {
     switch (SoftPanel.Button)
     {
-      case DIN_PAGE: // nav: Perform -> Shared Setup -> SEQ
-        SoftPanel.Page = SOFT_PAGE2;
+      case DIN_PAGE: // terminal: last page in ARP PAGE chain
         break;
 
       case SOFT_EDIT_1: // MOD: cycle split mode AxS / A/S / S/A (shared ARP+SEQ routing)
@@ -1388,14 +1457,6 @@ void UI_Handle_Arp()
         }
         break;
 
-      case Edit4: // TrA: arp transpose (performance-only, not stored in presets)
-        SetEncoderValueARP(&ui_TrspA, 6);
-        break;
-
-      case Edit5: // TrS: seq transpose (performance-only, not stored in presets)
-        SetEncoderValueARP(&ui_TrspB, 6);
-        break;
-
       default:
         break;
     }
@@ -1405,7 +1466,7 @@ void UI_Handle_Arp()
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE3; // Perform -> Shared Setup
+        SoftPanel.Page = SOFT_PAGE2; // Perform -> SEQ
         break;
 
       default:
@@ -1438,10 +1499,6 @@ void UI_Handle_Arp()
 
       default:
         break;
-
-        ui_aSpeedGateGrooveLimits();
-        if (ui_aOctave > 5)
-          ui_aOctave = 1;
     }
     // rules :
     if (arp_div_index == 255) arp_div_index = 0;
@@ -1452,10 +1509,6 @@ void UI_Handle_Arp()
       unsigned int stepTicks = arp_div[(arp_div_index <= 13) ? arp_div_index : 0];
       if ((unsigned int)ui_aGate > stepTicks) ui_aGate = (unsigned char)stepTicks;
     }
-    if (ui_aGroove < 0)
-      ui_aGroove = 0;
-    if (ui_aGate > 0 && ui_aGroove > (ui_aGate - 1))
-      ui_aGroove = ui_aGate - 1;
 
   }
   else if (SoftPanel.Page == SOFT_PAGE2) //////////////////////////////////// arp page : SEQ ////////////////////////
@@ -1529,7 +1582,7 @@ void UI_Handle_Arp()
     switch (SoftPanel.Button)
     {
       case DIN_PAGE:
-        SoftPanel.Page = SOFT_PAGE5; // SEQ -> CHORD (Shared Setup precedes SEQ)
+        SoftPanel.Page = SOFT_PAGE5; // SEQ -> CHORD
         break;
 
       case SOFT_EDIT_1: //
@@ -1701,11 +1754,18 @@ void UI_Handle_Arp()
     switch (SoftPanel.Button)
     {
       case SOFT_EDIT_1:
-        CLEAN_CHORD(currentChords);
-        learningChord = true;
-        SoftPanel_AckSoftKeyActivity();
+        if (learningChord)
+        {
+          learningChord = false;
+          SoftPanel_AckSoftKeyActivity();
+        }
+        else
+        {
+          CLEAN_CHORD(currentChords);
+          learningChord = true;
+          SoftPanel_AckSoftKeyActivity();
+        }
         break;
-      //case SOFT_EDIT_2: learningChord = false; CLEAN_CHORD(currentChords); /*currentChords == CHORDS_MEM0;*/ break;
 
       case SOFT_EDIT_3:
         ChordMemory_ToggleSlot(CHORDS_MEM1);
@@ -1720,28 +1780,80 @@ void UI_Handle_Arp()
         SoftPanel_AckSoftKeyActivity();
         break;
 
-      case DIN_PAGE: // CHORDS is the last detail page (terminal, no wrap; ARP button returns to hub)
+      case DIN_PAGE: // CHORD -> SWG
+        SoftPanel.Page = SOFT_PAGE4;
         break;
 
       default: break;
+    }
+  }
+  else if (SoftPanel.Page == SOFT_PAGE4) //////////////////// page4 : SWG + TrA/TrS ////////////////////
+  {
+    switch (SoftPanel.Button)
+    {
+      case DIN_PAGE:
+        SoftPanel.Page = SOFT_PAGE3; // SWG -> Shared Setup
+        break;
+
+      default:
+        break;
+    }
+
+    switch (SoftPanel.EditButton)
+    {
+      case Edit1:
+        if (SoftPanel.EncoderValue != 0)
+          SetEncoderValue(&ui_swing, 100);
+        break;
+
+      case Edit4:
+        SetEncoderValueARP(&ui_TrspA, 6);
+        break;
+
+      case Edit5:
+        SetEncoderValueARP(&ui_TrspB, 6);
+        break;
+
+      default:
+        break;
     }
   }
   else if (SoftPanel.Page == SOFT_PAGE6) //////////////////// page6 : ARP/SEQ PRESET HUB (landing) ////////////////////
   {
     switch (SoftPanel.Button)
     {
-      case DIN_PAGE: // hub -> Perform (PAGE walks 1 -> 3 Shared Setup -> 2 SEQ -> 5 CHORD, no wrap)
+      case DIN_PAGE: // hub -> Perform (PAGE: 1 -> 2 -> 5 -> 4 -> 3)
         SoftPanel.Page = SOFT_PAGE1;
         break;
 
-      case SOFT_EDIT_1: // K1: jump straight to the ARP detail page
-        SoftPanel.Page = SOFT_PAGE1;
-        SoftPanel.EditButton = Edit0;
+      case SOFT_EDIT_1: // K1: jump to ARP detail, or Shift+K1 save ARP slot
+        if (Shift)
+        {
+          ArpPreset_SaveFromLive(arp_preset_sel[0]);
+          arp_preset_active_side = 0;
+          SoftPanel.EditButton = Edit2;
+          UI_Arp_HubShowSaveMessage(0);
+        }
+        else
+        {
+          SoftPanel.Page = SOFT_PAGE1;
+          SoftPanel.EditButton = Edit0;
+        }
         break;
 
-      case SOFT_EDIT_3: // K3: jump straight to the SEQ detail page
-        SoftPanel.Page = SOFT_PAGE2;
-        SoftPanel.EditButton = Edit0;
+      case SOFT_EDIT_3: // K3: jump to SEQ detail, or Shift+K3 save SEQ slot
+        if (Shift)
+        {
+          SeqPreset_SaveFromLive(arp_preset_sel[1]);
+          arp_preset_active_side = 1;
+          SoftPanel.EditButton = Edit4;
+          UI_Arp_HubShowSaveMessage(1);
+        }
+        else
+        {
+          SoftPanel.Page = SOFT_PAGE2;
+          SoftPanel.EditButton = Edit0;
+        }
         break;
 
       case SOFT_EDIT_2: // K2: arm ARP side (selects the side; does NOT load, to preserve live edits)
@@ -1754,15 +1866,9 @@ void UI_Handle_Arp()
         arp_preset_active_side = 1;
         break;
 
-      case SOFT_EDIT_5: // K5: SAVE live state into armed side's slot (immediate, overwrites)
-        if (arp_preset_active_side)
-          SeqPreset_SaveFromLive(arp_preset_sel[1]);
-        else
-          ArpPreset_SaveFromLive(arp_preset_sel[0]);
-        // Re-arm active side so the encoder keeps browsing it after SAVE. No Ack: acking would
-        // let SoftPanel_Handler clear EditButton back to Edit0 (see SOFT_EDIT_2).
-        SoftPanel.EditButton = arp_preset_active_side ? Edit4 : Edit2;
-        UI_Display_Arp();
+      case SOFT_EDIT_5: // K5: jump to CHD page
+        SoftPanel.Page = SOFT_PAGE5;
+        SoftPanel.EditButton = Edit0;
         break;
 
       default:
@@ -1770,7 +1876,6 @@ void UI_Handle_Arp()
     }
 
     // Encoder browses the armed side (K2=ARP / K4=SEQ) and auto-loads on change.
-    // Loading an empty user slot is a no-op, so parking on one preserves live edits for SAVE.
     if (SoftPanel.EditButton == Edit2 || SoftPanel.EditButton == Edit4)
     {
       unsigned char side    = (SoftPanel.EditButton == Edit4) ? 1 : 0;
@@ -1788,7 +1893,8 @@ void UI_Handle_Arp()
         else
           ArpPreset_LoadToLive(arp_preset_sel[0]);
       }
-      UI_Display_Arp();
+      if (!UI_TempMessageActive())
+        UI_Display_Arp();
     }
   }
   else
@@ -1798,20 +1904,19 @@ void UI_Handle_Arp()
 
   UI_Arp_UpdateEncoderFocusFromSelection();
 
-  // rules between speed gate and groove
-  ui_aSpeedGateGrooveLimits();
+  ui_aSpeedDivLimits();
 }
 
 ///////////////////////////////////////////////////////////////////////////////////
-// rules between speed gate and groove
+// Clamp arp_div_index and mirror arp_div[] into ui_aSpeed (debug / legacy mirror).
 ///////////////////////////////////////////////////////////////////////////////////
-void ui_aSpeedGateGrooveLimits()
+void ui_aSpeedDivLimits(void)
 {
   if (arp_div_index > 13) arp_div_index = 13;
   ui_aSpeed = arp_div[arp_div_index];
 
 #if DEBUG_ARP
-  Serial.println(F("ui_aSpeedGateGrooveLimits() happened"));
+  Serial.println(F("ui_aSpeedDivLimits() happened"));
 #endif
 }
 

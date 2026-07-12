@@ -277,9 +277,8 @@ void SoftPanel_Handler(unsigned char pin, signed char encval)
      (no wrap to last page). Cfg uses local SHIFT+PAGE handlers instead. */
   if (SoftPanel.Button == DIN_PAGE && Shift && SoftPanel.Mode != Cfg)
   {
-    /* ARP nav is non-sequential (hub 6 -> 1 Perform -> 3 Shared Setup -> 2 SEQ -> 5 CHORD), so
-       back-step follows an explicit chain, not a plain page decrement. Perform/hub are terminal
-       (no wrap); the ARP button returns to the hub. Other modes are sequential: --page to page 1. */
+    /* ARP nav is non-sequential; back-step follows arp_shift_prev_page(): Perform → SEQ → CHORD →
+       SWG → Shared Setup (Perform is terminal). Other modes: --page to page 1. */
     if (SoftPanel.Mode == Arp)
       SoftPanel.Page = arp_shift_prev_page();
     else if (SoftPanel.Page > SOFT_PAGE1)
@@ -474,15 +473,16 @@ static unsigned char cfg_shift_page_can_go_back(void)
   }
 }
 
-/* ARP SHIFT+PAGE back-step along the non-sequential chain hub(6) -> 1 Perform -> 3 Shared Setup
-   -> 2 SEQ -> 5 CHORD. Perform (page 1) and the hub are terminal (no wrap); ARP button -> hub. */
+/* ARP SHIFT+PAGE back-step: hub(6) is outside the chain. Detail pages:
+   1 Perform -> 2 SEQ -> 5 CHORD -> 4 SWG -> 3 Shared Setup (terminal forward). */
 static unsigned char arp_shift_prev_page(void)
 {
   switch (SoftPanel.Page)
   {
+    case SOFT_PAGE3: return SOFT_PAGE4; // Shared Setup -> SWG
+    case SOFT_PAGE4: return SOFT_PAGE5; // SWG -> CHORD
     case SOFT_PAGE5: return SOFT_PAGE2; // CHORD -> SEQ
-    case SOFT_PAGE2: return SOFT_PAGE3; // SEQ -> Shared Setup
-    case SOFT_PAGE3: return SOFT_PAGE1; // Shared Setup -> Perform
+    case SOFT_PAGE2: return SOFT_PAGE1; // SEQ -> Perform
     default:         return SoftPanel.Page; // Perform / hub: terminal
   }
 }
@@ -494,8 +494,7 @@ static unsigned char shift_page_can_go_back(enum PanelMode_t mode)
   if (mode == Cfg)
     return cfg_shift_page_can_go_back();
   if (mode == Arp)
-    /* Back allowed on detail pages that have a predecessor: Shared Setup (3), SEQ (2), CHORD (5).
-       Perform (page 1) and the hub (page 6) are terminal. Page 4 is retired. */
+    /* Back allowed on detail pages with a predecessor (Perform..Shared Setup). Hub (6) is terminal. */
     return (unsigned char)(SoftPanel.Page > SOFT_PAGE1 && SoftPanel.Page < SOFT_PAGE6);
   return SoftPanel.Page > SOFT_PAGE1;
 }
@@ -515,9 +514,9 @@ static unsigned char plain_page_advances(enum PanelMode_t mode)
       return (SoftPanel.Page <= SOFT_PAGE4) ? 1 : 0;
 
     case Arp:
-      /* ARP nav: hub (6) -> 1 Perform -> 3 Shared Setup -> 2 SEQ -> 5 CHORD. PAGE advances from the
-         hub and pages 1/3/2; CHORDS (page 5) is terminal (no wrap). ARP button returns to the hub. */
-      return (SoftPanel.Page != SOFT_PAGE5) ? 1 : 0;
+      /* ARP nav: hub (6) -> 1 Perform -> 2 SEQ -> 5 CHORD -> 4 SWG -> 3 Shared Setup (terminal).
+         ARP button returns to the hub. */
+      return (SoftPanel.Page != SOFT_PAGE3) ? 1 : 0;
 
     case Oscillators:
     case Filter:

@@ -11,7 +11,7 @@ extern bool ui_seqLatch;
 void UI_Display_Arp(void);
 void UI_Handle_Arp(void);
 void UI_Arp_PollBpmDisplay(void);
-void ui_aSpeedGateGrooveLimits(void);
+void ui_aSpeedDivLimits(void);
 unsigned char UI_Arp_SplitModeIsFullKeybed(void);
 void UI_Arp_EnforceMutualExclusiveArpSeqInFullKeybed(void);
 void UI_Arp_OnArpRoutingEnabled(unsigned char enabled);

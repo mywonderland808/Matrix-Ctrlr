@@ -13,7 +13,8 @@
 
    ARP preset bytes:  0 motif, 1 div, 2 mltp, 3 gate, 4 octave,
                       5 reserved (was transposeA; transpose is performance-only, not stored),
-                      6 groove, 7 send-notes, 8 split-mode, 9 split-note,
+                      6 reserved (legacy groove; swing is global ui_swing), 7 send-notes,
+                      8 split-mode, 9 split-note,
                       10 reserved (was bpm; tempo is global, not stored per preset),
                       11 used-flag (ARPSEQ_PRESET_USED_MAGIC = filled).
    SEQ preset bytes:  0..63 sequence[32][2] (even=pitch, odd=type),
@@ -100,7 +101,7 @@ void ArpPreset_LoadToLive(unsigned char slot)
   ui_aGate       = arpseq_clamp(EEPROM.read(a + 3), 0, 127);
   ui_aOctave     = arpseq_clamp(EEPROM.read(a + 4), 0, 3);
   /* byte 5 reserved: transpose is a performance-only control, not recalled by presets. */
-  ui_aGroove     = arpseq_clamp(EEPROM.read(a + 6), 0, 127);
+  /* byte 6 reserved (legacy groove; swing is global ui_swing). */
   /* byte 7 reserved: N2D (send arp+seq notes to Core OUT) is a global coreMirrorFlags bit, not per preset. */
   /* bytes 8/9 reserved: split MODE and split NOTE are shared (ARP+SEQ) Setup controls stored
      per-patch (ArpParameters[device][5]/[6]), NOT per preset. Recalling them here made loading an
@@ -108,7 +109,7 @@ void ArpPreset_LoadToLive(unsigned char slot)
      still active — cancel ARP activation. Left to the user / patch. */
   /* byte 10 reserved: tempo is a global performance parameter, not recalled here. */
 
-  ui_aSpeedGateGrooveLimits();
+  ui_aSpeedDivLimits();
   /* Keep the ArpParameters[device] bankstick mirror consistent with the new live state. Split mode
      is untouched here, so no mutual-exclusion re-enforce is needed (activation handles that). */
   ArpParameters_Store(device);
@@ -128,7 +129,7 @@ void ArpPreset_SaveFromLive(unsigned char slot)
   EEPROM.update(a + 3, ui_aGate);
   EEPROM.update(a + 4, ui_aOctave);
   EEPROM.update(a + 5, 0);                                   // reserved (transpose not stored)
-  EEPROM.update(a + 6, ui_aGroove);
+  EEPROM.update(a + 6, 0); // reserved (swing is global ui_swing)
   EEPROM.update(a + 7, 0);                                   // reserved (N2D send is global in coreMirrorFlags)
   EEPROM.update(a + 8, 0);                                   // reserved (split MODE is per-patch/shared)
   EEPROM.update(a + 9, 0);                                   // reserved (split NOTE is per-patch/shared)
@@ -221,7 +222,7 @@ static void ArpSeqPreset_WriteFactoryDefaults(void)
     EEPROM.update(a + 3, pgm_read_byte_near(&Default_ArpDemo[slot][3])); // gate
     EEPROM.update(a + 4, pgm_read_byte_near(&Default_ArpDemo[slot][4])); // octave
     EEPROM.update(a + 5, 0);                                             // reserved (transpose not stored)
-    EEPROM.update(a + 6, pgm_read_byte_near(&Default_ArpDemo[slot][6])); // groove
+    EEPROM.update(a + 6, 0); // reserved (swing is global ui_swing)
     EEPROM.update(a + 7, 0);                                             // reserved (N2D send is global in coreMirrorFlags)
     EEPROM.update(a + 8, 0);                                             // reserved (split MODE is per-patch/shared)
     EEPROM.update(a + 9, 0);                                             // reserved (split NOTE is per-patch/shared)
